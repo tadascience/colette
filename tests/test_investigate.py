@@ -47,4 +47,4 @@ def test_private_repositories_are_dropped_even_when_a_wildcard_matches(fake_gh):
         private=["example/secret"],
     )
     e = investigate.gather(config.load(), date(2026, 12, 10), gh)
-    assert [i.ref for i in e.prs_opened] == ["example/open"]
+    assert [i.ref for i in e.prs_opened] == ["example/open#1"]
