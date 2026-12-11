@@ -191,7 +191,7 @@ def entry_branch(config: Config, day: date, proposal: Proposal, sandbox: Path, n
     """
     journal = config.journal
     git.git(["fetch", "--quiet", "origin"], cwd=journal)
-    base = git.git(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"], cwd=journal).removeprefix("origin/")
+    base = git.default_branch(journal)
     branch = f"colette/{day.isoformat()}"
     worktree = Path(tempfile.mkdtemp(prefix=f"journal-{day.isoformat()}-", dir=sandbox))
     try:

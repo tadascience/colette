@@ -97,7 +97,8 @@ def test_the_pull_request_is_opened_from_a_throwaway_worktree(tmp_path):
     run(checkout, "add", "-A")
     run(checkout, "commit", "-m", "first")
     run(checkout, "push", "-u", "origin", "main")
-    run(checkout, "remote", "set-head", "origin", "main")
+    # no `origin/HEAD` here, as in a checkout not made by `git clone`: the default branch comes from the remote
+    assert subprocess.run(["git", "symbolic-ref", "refs/remotes/origin/HEAD"], cwd=checkout, capture_output=True).returncode != 0
 
     cfg = config.parse(
         '[assignment]\norganisation="x"\npersona="a/b"\n[author]\ngithub="z"\n[sources]\nrepos=["a/*"]\n'
@@ -139,3 +140,16 @@ def test_prompt_contains_only_cleared_passages(tmp_path):
     assert "cleared words" in text and "CONVENTIONS" in text and "EVIDENCE" in text
     assert "does not exist yet" in text
     assert "(none: write no reflection" in journal.prompt(persona, config.load(), date(2026, 12, 11), "C", "E", [], None)
+
+
+def test_the_default_branch_comes_from_the_remote(tmp_path):
+    from colette import git
+
+    origin = tmp_path / "origin.git"
+    run(tmp_path, "init", "--bare", "--initial-branch=trunk", str(origin))
+    checkout = tmp_path / "c"
+    run(tmp_path, "init", "--initial-branch=trunk", str(checkout))
+    run(checkout, "remote", "add", "origin", str(origin))
+    run(checkout, "commit", "--allow-empty", "-m", "first")
+    run(checkout, "push", "origin", "trunk")
+    assert git.default_branch(checkout) == "trunk"
