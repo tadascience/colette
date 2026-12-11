@@ -74,6 +74,17 @@ def gather(config: Config, day: date, gh: GhRunner = github.run_gh) -> Evidence:
     return evidence
 
 
+def by_repo(e: Evidence) -> list[tuple[str, list[int]]]:
+    """Counts per repository: PRs opened, merged, closed unmerged, issues opened, closed by the author, commits.
+
+    The journal states these per repository. They are computed here, once, so that nobody (a model
+    included) has to count them again.
+    """
+    columns = [e.prs_opened, e.prs_merged, e.prs_closed_unmerged, e.issues_opened, e.issues_closed, e.commits]
+    repos = sorted({x.repo for column in columns for x in column})
+    return [(repo, [sum(x.repo == repo for x in column) for column in columns]) for repo in repos]
+
+
 def _link(item: Item) -> str:
     return f"[{item.ref}]({item.url}) {item.title}"
 
@@ -94,6 +105,13 @@ def render(evidence: Evidence) -> str:
         f"| {len(e.issues_opened)} | {len(e.issues_closed)} | {len(e.commits)} |",
         "",
     ]
+    lines += [
+        "## By repository\n",
+        "| Repository | PRs opened | merged | closed unmerged | issues opened | closed by the author | commits |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    lines += [f"| {repo} | " + " | ".join(map(str, counts)) + " |" for repo, counts in by_repo(e)]
+    lines.append("")
     sections = [
         ("Pull requests opened", e.prs_opened),
         ("Pull requests merged", e.prs_merged),

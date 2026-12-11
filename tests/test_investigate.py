@@ -32,6 +32,18 @@ def test_gather_counts_only_sources_and_the_authors_closures(fake_gh):
     assert [(i.ref, who) for i, who in e.issues_closed_by_others] == [("other/kept#6", "bob")]
 
 
+def test_counts_by_repository(fake_gh):
+    gh = fake_gh(
+        answers={
+            "is:pr created:": [issue_row("example/a", 1, pr=True), issue_row("example/b", 2, pr=True)],
+            "is:pr is:merged": [issue_row("example/a", 1, pr=True, merged_at="2026-12-10T09:00:00Z")],
+        }
+    )
+    e = investigate.gather(config.load(), date(2026, 12, 10), gh)
+    assert investigate.by_repo(e) == [("example/a", [1, 1, 0, 0, 0, 0]), ("example/b", [1, 0, 0, 0, 0, 0])]
+    assert "| example/a | 1 | 1 | 0 | 0 | 0 | 0 |" in investigate.render(e)
+
+
 def test_render_has_counts_and_links(fake_gh):
     gh = fake_gh(answers={"is:pr created:": [issue_row("example/a", 1, title="Add x", pr=True)]})
     text = investigate.render(investigate.gather(config.load(), date(2026, 12, 10), gh))

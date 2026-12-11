@@ -57,14 +57,17 @@ def test_problems_keep_a_persons_edit():
     assert any("since revised" in p for p in journal.problems(old, "# 10 December 2026\n\n*Edited by Romain.*\n"))
 
 
-def test_problems_an_existing_page_is_only_added_to():
-    old = "# 10 December 2026\n\nline one\nline two\n\n*Draft by Codex.*\n"
-    added = "# 10 December 2026\n\nline one\nline two\nnew line\n\n*Draft by Codex and Colette.*\n"
-    assert journal.problems(old, added) == []
-    reworded = "# 10 December 2026\n\nline 1\nline two\n\n*Draft by Colette.*\n"
-    assert any("changed or removed" in p for p in journal.problems(old, reworded))
-    dropped = "# 10 December 2026\n\nline two\n\n*Draft by Colette.*\n"
-    assert any("changed or removed" in p for p in journal.problems(old, dropped))
+def test_colette_may_revise_a_page_but_not_the_authors_first_person_words():
+    old = "# 10 December 2026\n\nThe day was busy.\n\nI think the split will pay off.\nIt adds some sync cost.\n\n*Draft by Codex.*\n"
+    revised = "# 10 December 2026\n\nA different summary.\n\n## Reflections\n\nI think the split will pay off.\nIt adds some sync cost.\n\n*Draft by Codex and Colette.*\n"
+    assert journal.problems(old, revised) == []  # reworded summary, reorganised, own words kept
+    reworded = revised.replace("will pay off", "is worthwhile")
+    assert any("own words" in p for p in journal.problems(old, reworded))
+    dropped = "# 10 December 2026\n\nA different summary.\n\n*Draft by Colette.*\n"
+    assert any("own words" in p for p in journal.problems(old, dropped))
+    # a line wrapped differently is still the same words
+    rewrapped = revised.replace("pay off.\nIt adds", "pay off. It adds")
+    assert journal.problems(old, rewrapped) == []
 
 
 def test_problems_keep_earlier_credits():

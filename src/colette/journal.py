@@ -9,7 +9,6 @@ Whether Colette may open the pull request is the assignment's decision
 as edited by a person.
 """
 
-import difflib
 import re
 import shutil
 import tempfile
@@ -65,9 +64,12 @@ def prompt(
     parts.append(
         "# Your task\n\n"
         "Write the complete entry as the journal's conventions require, from the evidence.\n\n"
-        "- If an entry exists, **only insert** lines into it. Do not alter, rewrap, reorder, reword or remove any "
-        "existing line, and do not recompute its numbers; only its final status line may change. A check refuses "
-        "the draft otherwise. If nothing needs adding, return the entry unchanged.\n"
+        "- **You write the day's summary** (`## summary`): what the day was about and why it matters, without a "
+        "subject, from the evidence and the cleared passages, as the chronicle method says.\n"
+        "- If an entry exists you may revise and reorganise it so that it is accurate and clear. But "
+        f"every paragraph in the first person is {config.interviewee}'s own words: keep each one verbatim (you may move it, for "
+        "example under a heading for their reflections). A check refuses the draft otherwise.\n"
+        "- Numbers come from the evidence's per-repository table. Do not count again.\n"
         "- Use only the evidence and the cleared passages above. Add no fact, link, number or reflection that is "
         "not in them. Link every issue and pull request as the conventions say.\n"
         f"- The author's cleared words go in as they said them, verbatim, in the first person, attributed as the "
@@ -80,6 +82,25 @@ def prompt(
         "- Reply with JSON: `entry` (the whole page) and `summary` (one sentence saying what you added or changed).\n"
     )
     return "\n".join(parts)
+
+
+def _normal(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def first_person_paragraphs(text: str) -> list[str]:
+    """Paragraphs written in the first person: the author's own reflections, which stay in their words.
+
+    The journal's rule is that reflections are first person and are not reworded. A paragraph with
+    "I", "I'm", "I've", "my" or "me" counts as one, quotations from interviews aside.
+    """
+    found = []
+    for paragraph in re.split(r"\n\s*\n", text):
+        if paragraph.lstrip().startswith((">", "#", "|", "*", "-")):
+            continue
+        if re.search(r"\b(I|I'm|I've|I'll|my|me)\b", paragraph):
+            found.append(paragraph)
+    return found
 
 
 def problems(old: str | None, new: str) -> list[str]:
@@ -102,12 +123,11 @@ def problems(old: str | None, new: str) -> list[str]:
     if old and "dited by" not in old.strip().splitlines()[-1] and "dited by" in last:
         found.append("the page was marked as edited by a person, who did not say so")
     if old:
-        # An existing page is only added to: what a person wrote, and what stood before, stays as it was.
-        before, after = old.rstrip().splitlines()[:-1], new.rstrip().splitlines()
-        for op, i1, i2, _, _ in difflib.SequenceMatcher(None, before, after, autojunk=False).get_opcodes():
-            if op in ("replace", "delete"):
-                found.append(f"existing text was changed or removed, from: {before[i1][:80]!r}")
-                break
+        # Colette may revise a page, but the author's own words are not hers to change.
+        kept = _normal(new)
+        for paragraph in first_person_paragraphs(old):
+            if _normal(paragraph) not in kept:
+                found.append(f"the author's own words were changed or removed: {paragraph.strip()[:80]!r}")
     # A reference such as owner/repo#12 outside a Markdown link: GitHub does not link it in a file.
     bare = re.sub(r"\[[^\]]*\]\([^)]*\)", "", new)
     for m in re.finditer(r"(?<![\w/\[])[\w.-]+/[\w.-]+#\d+", bare):

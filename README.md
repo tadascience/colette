@@ -107,11 +107,18 @@ interview passages marked `public`, following the journal's own
 `AGENTS.md` and `README.md`. Nothing else reaches the journal: not
 `internal` passages, not off-record ones, not private repositories.
 
+Colette writes the day's `## summary`. She may revise and reorganise an
+existing entry, but every paragraph the author wrote **in the first person**
+stays verbatim: it is their own words. At the end of an interview she asks
+whether they want to add something to the entry; it goes in, in their words,
+only if they started it with `/public`. Counts come from the evidence's
+per-repository table, not from the model.
+
 A mechanical check refuses a draft that does not end with a status line,
 has no title in the journal's form, leaves a reference unlinked, marks a page
-as edited by a person who did not say so, or **changes or removes any
-existing line** of an entry (an existing page is only added to, and keeps
-every earlier credit in its status line).
+as edited by a person who did not say so, changes or removes a first-person
+paragraph of the existing page, or drops an earlier credit from its status
+line.
 
 **Whether Colette opens a pull request is the assignment's decision**
 (`[journal] pull_request`, default `false`). When it is `true`, she commits
