@@ -14,6 +14,7 @@ an issue closure counts only when the author closed it, and others'
 closures are listed apart.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 from zoneinfo import ZoneInfo
@@ -37,7 +38,7 @@ class Evidence:
     commits: list[Commit] = field(default_factory=list)  # without merge commits
 
 
-def gather(config: Config, day: date, gh: GhRunner = github.run_gh) -> Evidence:
+def gather(config: Config, day: date, gh: GhRunner = github.run_gh, note: Callable[[str], None] = lambda text: None) -> Evidence:
     window = github.search_range(day, config.zone())
     who = f"author:{config.author}"
     public: dict[str, bool] = {}
@@ -47,10 +48,12 @@ def gather(config: Config, day: date, gh: GhRunner = github.run_gh) -> Evidence:
         if not config.covers(repo):
             return False
         if repo not in public:
+            note(f"checking that {repo} is public")
             public[repo] = github.is_public(repo, gh)
         return public[repo]
 
     def items(extra: str) -> list[Item]:
+        note("searching " + extra.split(" created:")[0].split(" merged:")[0].split(" closed:")[0])
         found = github.search_items(f"{who} {extra}", gh)
         return sorted((i for i in found if covered(i.repo)), key=lambda i: (i.repo, i.number))
 
@@ -60,12 +63,14 @@ def gather(config: Config, day: date, gh: GhRunner = github.run_gh) -> Evidence:
     evidence.prs_closed_unmerged = items(f"is:pr is:closed is:unmerged closed:{window}")
     evidence.issues_opened = items(f"is:issue created:{window}")
     for issue in items(f"is:issue is:closed closed:{window}"):
+        note(f"who closed {issue.ref}")
         closer = github.closed_by(issue.repo, issue.number, gh)
         if closer == config.author:
             evidence.issues_closed.append(issue)
         else:
             evidence.issues_closed_by_others.append((issue, closer))
 
+    note("searching commits")
     commits = github.search_commits(f"{who} author-date:{window}", gh)
     evidence.commits = sorted(
         (c for c in commits if not c.is_merge and covered(c.repo)),

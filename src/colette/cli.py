@@ -4,14 +4,13 @@ import argparse
 import dataclasses
 import sys
 import textwrap
-import threading
-import time
 from datetime import UTC, date, datetime
 
 from colette import config as config_module
 from colette import github, shell
 from colette import interview as interview_module
 from colette import investigate, journal as journal_module, memory, persona as persona_module, providers
+from colette.progress import Progress, with_events
 from colette.shell import CommandError
 
 
@@ -54,28 +53,6 @@ def cmd_investigate(args: argparse.Namespace) -> int:
     return 0
 
 
-def with_clock(provider, label: str):
-    """Wrap a provider so that the terminal shows it is alive: a model session prints nothing while it works."""
-
-    def run(session):
-        stop, start = threading.Event(), time.monotonic()
-
-        def tick():
-            while not stop.wait(1):
-                print(f"  {label} {int(time.monotonic() - start)}s", end="\r", file=sys.stderr, flush=True)
-
-        ticker = threading.Thread(target=tick, daemon=True)
-        ticker.start()
-        try:
-            return provider(session)
-        finally:
-            stop.set()
-            ticker.join()
-            print(" " * 50, end="\r", file=sys.stderr, flush=True)
-
-    return run
-
-
 def _ask() -> str | None:
     try:
         return input("\n> ")
@@ -98,23 +75,29 @@ def cmd_interview(args: argparse.Namespace) -> int:
 
     run_dir = config.workspace / "runs" / f"interview-{day.isoformat()}-{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
     run_dir.mkdir(parents=True)
-    print(f"Preparing: evidence of {day.isoformat()}, persona, memory...", file=sys.stderr)
-    evidence = investigate.render(investigate.gather(config, day))
+    progress = Progress()
+    with progress.step(f"Gathering the evidence of {day.isoformat()} from GitHub"):
+        evidence = investigate.render(investigate.gather(config, day, note=progress.detail))
     (run_dir / "evidence.md").write_text(evidence)
-    persona = persona_module.fetch(config, config.workspace, run_dir / "persona")
+    with progress.step("Fetching Colette's persona"):
+        persona = persona_module.fetch(config, config.workspace, run_dir / "persona")
     base = interview_module.instructions(persona, config, day, args.kind, args.focus) + "\n" + interview_module.briefing(
         evidence, memory.previous_interviews(config.memory, day), memory.recent_journal(config.journal, day)
     )
     (run_dir / "prompt.md").write_text(base)
 
-    thinking = with_clock(provider, "Colette is thinking...")
+    model = with_events(provider, progress)
+
+    def thinking(session):
+        with progress.step("Colette is thinking"):
+            return model(session)
 
     turns, results = interview_module.conduct(base, config, run_dir, thinking, _ask, _say, args.model)
     interview_module.save_transcript(run_dir, turns, config.interviewee)
     if not any(t.speaker == "interviewee" for t in turns):
         print("\nNo answers: no record written.", file=sys.stderr)
         return 0
-    print("\nWriting the record...", file=sys.stderr)
+    print(file=sys.stderr)
     text, unverified = interview_module.write_record(base, config, run_dir, thinking, turns, results, day, args.kind, persona, args.model)
     (run_dir / "record.md").write_text(text)
     for quote in unverified:
@@ -139,13 +122,20 @@ def cmd_daily(args: argparse.Namespace) -> int:
     provider = providers.get(args.provider)
     run_dir = config.workspace / "runs" / f"daily-{day.isoformat()}-{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
     run_dir.mkdir(parents=True)
-    print(f"Preparing: evidence of {day.isoformat()}, persona, interview passages...", file=sys.stderr)
-    evidence = investigate.render(investigate.gather(config, day))
-    persona = persona_module.fetch(config, config.workspace, run_dir / "persona")
+    progress = Progress()
+    with progress.step(f"Gathering the evidence of {day.isoformat()} from GitHub"):
+        evidence = investigate.render(investigate.gather(config, day, note=progress.detail))
+    with progress.step("Fetching Colette's persona"):
+        persona = persona_module.fetch(config, config.workspace, run_dir / "persona")
     passages = memory.latest_public_passages(config.memory, day)
     print(f"{len(passages)} passage(s) marked public.", file=sys.stderr)
-    print("Colette is drafting the entry: a long prompt, usually one to three minutes.", file=sys.stderr)
-    proposal = journal_module.draft(config, persona, day, evidence, passages, with_clock(provider, "drafting..."), run_dir, args.model)
+    model = with_events(provider, progress)
+
+    def drafting(session):
+        with progress.step("Colette is drafting the entry (a long prompt: one to three minutes)"):
+            return model(session)
+
+    proposal = journal_module.draft(config, persona, day, evidence, passages, drafting, run_dir, args.model)
     (run_dir / "entry.md").write_text(proposal.text)
     print(proposal.text)
     print(f"Summary: {proposal.summary}", file=sys.stderr)

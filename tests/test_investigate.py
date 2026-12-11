@@ -60,3 +60,11 @@ def test_private_repositories_are_dropped_even_when_a_wildcard_matches(fake_gh):
     )
     e = investigate.gather(config.load(), date(2026, 12, 10), gh)
     assert [i.ref for i in e.prs_opened] == ["example/open#1"]
+
+
+def test_gather_reports_what_it_is_doing(fake_gh):
+    notes = []
+    gh = fake_gh(answers={"is:issue is:closed": [issue_row("example/a", 5)]}, closers={"example/a#5": "alice"})
+    investigate.gather(config.load(), date(2026, 12, 10), gh, note=notes.append)
+    assert any("searching" in n for n in notes) and "who closed example/a#5" in notes and "searching commits" in notes
+    assert "checking that example/a is public" in notes

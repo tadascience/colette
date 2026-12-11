@@ -70,6 +70,16 @@ colette investigate                    # today, on the author's calendar
 colette investigate --date 2026-12-10
 ```
 
+### Progress
+
+Slow steps show that something is happening. On a terminal, a status line
+updated in place gives the step, the seconds elapsed and what it is doing now
+(which GitHub search, which persona file, which command a model session runs);
+when it ends it prints `step: done (12.3s)`. When the output is a pipe or a
+log, each step prints two plain lines. A model session prints nothing while
+it generates its answer, so there the line is a clock: a long journal prompt
+takes one to three minutes.
+
 ### Interview
 
 ```sh
