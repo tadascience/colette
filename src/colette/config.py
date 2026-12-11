@@ -13,12 +13,16 @@ this file, found at `COLETTE_CONFIG`, or else
 
     [author]
     github = "romainfrancois"        # whose activity is chronicled
+    name = "Romain François"         # how they are named in interviews (default: the login)
     timezone = "Europe/Paris"        # the calendar of the days
 
     [sources]
     # Repositories whose activity counts. Required: the logged-in `gh`
     # account may see private repositories that must never reach a public journal.
     repos = ["tadascience/*", "jupyter-xeus/xeus-r"]
+
+    [journal]
+    path = "~/work/journal"          # a checkout of the journal, read for context
 
     [memory]
     path = "~/work/editorial"        # the private editorial memory
@@ -27,7 +31,8 @@ this file, found at `COLETTE_CONFIG`, or else
     forbidden = ['acme/private-repo\b']   # never in published material
 
     [paths]
-    workspace = "~/.local/share/colette"  # runs
+    workspace = "~/.local/share/colette"  # runs and mirrors
+    codex_home = "~/.config/colette/codex" # her own Codex home
 """
 
 import fnmatch
@@ -54,12 +59,19 @@ class Config:
     persona_dir: str = "colette"
     timezone: str = "UTC"
     repos: tuple[str, ...] = ()  # owner/name or owner/*
+    name: str = ""  # the author as named in interviews; the login when empty
+    journal: Path | None = None
     memory: Path | None = None
     forbidden: tuple[str, ...] = ()
     workspace: Path = Path.home() / ".local" / "share" / "colette"
+    codex_home: Path = Path.home() / ".config" / "colette" / "codex"
 
     def zone(self) -> ZoneInfo:
         return ZoneInfo(self.timezone)
+
+    @property
+    def interviewee(self) -> str:
+        return self.name or self.author
 
     def covers(self, repo: str) -> bool:
         """Whether a repository (`owner/name`) is in the assignment's sources."""
@@ -96,7 +108,7 @@ def parse(text: str) -> Config:
         except re.error as error:
             raise ConfigError(f"colette.toml: [privacy] forbidden: {pattern!r}: {error}") from error
     defaults = Config("", "a/b", "")
-    paths, memory = data.get("paths", {}), data.get("memory", {})
+    paths, memory, journal = data.get("paths", {}), data.get("memory", {}), data.get("journal", {})
     return Config(
         organisation=assignment["organisation"],
         persona=assignment["persona"],
@@ -105,9 +117,12 @@ def parse(text: str) -> Config:
         author=author["github"],
         timezone=zone,
         repos=tuple(data.get("sources", {}).get("repos", [])),
+        name=author.get("name", ""),
+        journal=_path(journal["path"]) if "path" in journal else None,
         memory=_path(memory["path"]) if "path" in memory else None,
         forbidden=forbidden,
         workspace=_path(paths["workspace"]) if "workspace" in paths else defaults.workspace,
+        codex_home=_path(paths["codex_home"]) if "codex_home" in paths else defaults.codex_home,
     )
 
 

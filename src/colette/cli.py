@@ -1,11 +1,14 @@
 """The `colette` command line."""
 
 import argparse
+import dataclasses
 import sys
-from datetime import date, datetime
+import textwrap
+from datetime import UTC, date, datetime
 
 from colette import config as config_module
-from colette import investigate
+from colette import interview as interview_module
+from colette import investigate, memory, persona as persona_module, providers
 from colette.shell import CommandError
 
 
@@ -22,6 +25,15 @@ def build_parser() -> argparse.ArgumentParser:
 
     inv = commands.add_parser("investigate", help="gather the evidence of a day, without a model")
     inv.add_argument("--date", type=_day, help="the day, YYYY-MM-DD (default: today on the author's calendar)")
+
+    iv = commands.add_parser("interview", help="interview the author, then write the record in the editorial memory")
+    iv.add_argument("--date", type=_day, help="the day, YYYY-MM-DD (default: today on the author's calendar)")
+    iv.add_argument("--kind", choices=interview_module.KINDS, default="daily", help="kind of interview (default: daily)")
+    iv.add_argument("--focus", help="what the interview should explore")
+    iv.add_argument("--provider", default="codex", help="who runs Colette's turns (default and only one so far: codex)")
+    iv.add_argument("--model", help="model to use (default: the provider's)")
+    iv.add_argument("--persona-ref", help="branch of the persona repository, to try a change to a method")
+    iv.add_argument("--dry-run", action="store_true", help="show the record without saving it in the memory")
     return parser
 
 
@@ -32,10 +44,67 @@ def cmd_investigate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _ask() -> str | None:
+    try:
+        return input("\n> ")
+    except EOFError:
+        return None
+
+
+def _say(text: str) -> None:
+    print()
+    for paragraph in text.split("\n"):
+        print(textwrap.fill(paragraph, width=88) if paragraph.strip() else "")
+
+
+def cmd_interview(args: argparse.Namespace) -> int:
+    config = config_module.load()
+    if args.persona_ref:
+        config = dataclasses.replace(config, persona_ref=args.persona_ref)
+    day = args.date or datetime.now(config.zone()).date()
+    provider = providers.get(args.provider)
+
+    run_dir = config.workspace / "runs" / f"interview-{day.isoformat()}-{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
+    run_dir.mkdir(parents=True)
+    print(f"Preparing: evidence of {day.isoformat()}, persona, memory...", file=sys.stderr)
+    evidence = investigate.render(investigate.gather(config, day))
+    (run_dir / "evidence.md").write_text(evidence)
+    persona = persona_module.fetch(config, config.workspace, run_dir / "persona")
+    base = interview_module.instructions(persona, config, day, args.kind, args.focus) + "\n" + interview_module.briefing(
+        evidence, memory.previous_interviews(config.memory, day), memory.recent_journal(config.journal, day)
+    )
+    (run_dir / "prompt.md").write_text(base)
+
+    def thinking(session):
+        print("  Colette is thinking...", end="\r", file=sys.stderr, flush=True)
+        try:
+            return provider(session)
+        finally:
+            print(" " * 30, end="\r", file=sys.stderr, flush=True)
+
+    turns, results = interview_module.conduct(base, config, run_dir, thinking, _ask, _say, args.model)
+    interview_module.save_transcript(run_dir, turns, config.interviewee)
+    if not any(t.speaker == "interviewee" for t in turns):
+        print("\nNo answers: no record written.", file=sys.stderr)
+        return 0
+    print("\nWriting the record...", file=sys.stderr)
+    text, unverified = interview_module.write_record(base, config, run_dir, thinking, turns, results, day, args.kind, persona, args.model)
+    (run_dir / "record.md").write_text(text)
+    for quote in unverified:
+        print(f"warning: a quotation is not verbatim in the transcript: {quote[:100]!r}", file=sys.stderr)
+    if args.dry_run or config.memory is None:
+        print(text)
+        print(f"Not saved in the memory ({'--dry-run' if args.dry_run else 'no [memory] path'}). Record: {run_dir / 'record.md'}", file=sys.stderr)
+        return 0
+    path = memory.save_record(config.memory, day, args.kind, text)
+    print(f"Record saved: {path}\nRead it, correct it, then commit it in the memory repository.", file=sys.stderr)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        return {"investigate": cmd_investigate}[args.command](args)
-    except (config_module.ConfigError, CommandError) as error:
+        return {"investigate": cmd_investigate, "interview": cmd_interview}[args.command](args)
+    except (config_module.ConfigError, CommandError, providers.ProviderError) as error:
         print(f"colette: {error}", file=sys.stderr)
         return 1

@@ -14,8 +14,8 @@ in [`tadascience/team`](https://github.com/tadascience/team/tree/main/colette).
 Another organisation, open-source project or individual contributor
 runs its own assignment with the same persona or a fork of it.
 
-**Status:** early. Only `colette investigate` exists. Interviews, daily
-entries and retrospectives will be built on it.
+**Status:** early. `colette investigate` and `colette interview` exist.
+Daily journal entries and retrospectives will be built on them.
 
 ## Setup
 
@@ -25,7 +25,8 @@ pixi install
 ln -s "$PWD/bin/colette" ~/.local/bin/colette   # any directory on your PATH
 ```
 
-Needs `gh`, logged in. Then write `~/.config/colette/colette.toml`
+Needs `gh`, logged in, and `codex`, logged in (Colette runs on your Codex
+subscription). Then write `~/.config/colette/colette.toml`
 (or point `COLETTE_CONFIG` to one):
 
 ```toml
@@ -37,12 +38,16 @@ persona_dir = "colette"          # her directory in it
 
 [author]
 github = "romainfrancois"        # whose activity is chronicled
+name = "Romain François"         # how they are named in interviews (default: the login)
 timezone = "Europe/Paris"        # the calendar of the days
 
 [sources]
 # Required. Only these repositories are read: the logged-in gh account
 # may see private ones. `owner/*` matches every repository of an owner.
 repos = ["tadascience/*", "jupyter-xeus/xeus-r"]
+
+[journal]
+path = "~/work/journal"          # a checkout of the journal, read for context
 
 [memory]
 path = "~/work/editorial"        # the private editorial memory
@@ -51,7 +56,8 @@ path = "~/work/editorial"        # the private editorial memory
 forbidden = ['acme/private-repo\b']   # never in published material
 
 [paths]
-workspace = "~/.local/share/colette"
+workspace = "~/.local/share/colette"     # runs and mirrors
+codex_home = "~/.config/colette/codex"  # her own Codex home
 ```
 
 ## Use
@@ -60,6 +66,33 @@ workspace = "~/.local/share/colette"
 colette investigate                    # today, on the author's calendar
 colette investigate --date 2026-12-10
 ```
+
+### Interview
+
+```sh
+colette interview                       # a daily interview about today
+colette interview --date 2026-12-10 --kind retrospective --focus "the two splits"
+colette interview --dry-run             # show the record, do not save it
+```
+
+Colette gathers the evidence, reads the previous interviews and recent
+journal entries, then talks with you in the terminal, one question at a
+time. Each of her turns is a fresh model session given the persona, the
+briefing and the transcript so far, so the conversation lives in files, not
+in a provider's memory. Start an answer with `/public`, `/internal` or
+`/off` to mark it (unmarked is internal), and type `/end` to stop.
+
+An **off-record** answer is withheld before the record is written: the
+record only says an answer was given off the record. The raw transcript
+stays in the run directory (`workspace/runs/`), outside any repository.
+What you say still reaches the model provider during the session.
+
+The record is saved in `[memory] path` as `interviews/DATE-KIND.md`, never
+overwriting one, and never committed: read it, correct it, then commit it.
+The tool warns when a quotation in the record is not verbatim in the
+transcript.
+
+### Investigate
 
 `investigate` lists what the author opened, merged and closed, and
 their commits, for one day, with links, as Markdown. It uses no model:
