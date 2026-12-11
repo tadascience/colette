@@ -161,8 +161,11 @@ def after_interview(config, args, day: date, record, results) -> int:
         try:
             sha = memory.commit_record(config.memory, files, message)
             print(f"{style('✓', 'bold', 'green')} Committed in the memory repository ({sha}).", file=sys.stderr)
+            if config.push_memory:
+                where = memory.push_record(config.memory)
+                print(f"{style('✓', 'bold', 'green')} Pushed to {where} (private).", file=sys.stderr)
         except CommandError as error:
-            print(f"{style('✗', 'bold', 'red')} Could not commit the record: {error}", file=sys.stderr)
+            print(f"{style('✗', 'bold', 'red')} Could not commit or push the record: {error}", file=sys.stderr)
             return 1
     else:
         print(style("Read it, correct it, then commit it in the memory repository.", "dim"), file=sys.stderr)

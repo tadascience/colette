@@ -37,6 +37,7 @@ this file, found at `COLETTE_CONFIG`, or else
     [memory]
     path = "~/work/editorial"        # the private editorial memory
     commit = true                    # commit each new interview record there (default: false)
+    push = true                      # and push it, if origin is a private repository (default: false)
 
     [publication]
     # Optional. Without it, pull requests are opened under the identity of the
@@ -82,6 +83,7 @@ class Config:
     default_mark: str = "internal"  # what an unmarked interview answer is
     after_interview: str = ""  # "" or "daily"
     commit_memory: bool = False  # commit each new record in the memory repository
+    push_memory: bool = False  # and push it
     journal: Path | None = None
     journal_repo: str = ""  # owner/repo of the journal on GitHub
     journal_pr: bool = False  # the assignment lets Colette open pull requests on it
@@ -131,6 +133,8 @@ def parse(text: str) -> Config:
         raise ConfigError('colette.toml: [interview] after must be "" or "daily"')
     if after == "daily" and not (data.get("journal", {}).get("path")):
         raise ConfigError('colette.toml: [interview] after = "daily" needs [journal] path')
+    if data.get("memory", {}).get("push") and not data["memory"].get("commit"):
+        raise ConfigError("colette.toml: [memory] push needs commit")
     if (data.get("memory", {}).get("commit") or after) and not data.get("memory", {}).get("path"):
         raise ConfigError("colette.toml: [memory] commit and [interview] after need [memory] path")
     default_mark = data.get("interview", {}).get("default_mark", "internal")
@@ -165,6 +169,7 @@ def parse(text: str) -> Config:
         default_mark=default_mark,
         after_interview=after,
         commit_memory=bool(memory.get("commit", False)),
+        push_memory=bool(memory.get("push", False)),
         journal=_path(journal["path"]) if "path" in journal else None,
         journal_repo=journal.get("repo", ""),
         journal_pr=bool(journal.get("pull_request", False)),

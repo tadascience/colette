@@ -118,6 +118,14 @@ def closed_by(repo: str, number: int, gh: GhRunner = run_gh) -> str | None:
     return events[-1]["actor"] if events else None
 
 
+def is_private(repo: str, gh: GhRunner = run_gh) -> bool:
+    """Whether a repository is private. Anything but a clear "true" counts as not private."""
+    try:
+        return gh(["api", f"repos/{repo}", "--jq", ".private"], None).strip() == "true"
+    except Exception:  # noqa: BLE001: failing closed is the point
+        return False
+
+
 def is_public(repo: str, gh: GhRunner = run_gh) -> bool:
     """Whether a repository is public. A wildcard in the sources can match private ones."""
     return gh(["api", f"repos/{repo}", "--jq", ".private"], None).strip() == "false"

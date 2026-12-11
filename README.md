@@ -55,7 +55,7 @@ pull_request = true              # may Colette open a pull request with a drafte
 [memory]
 path = "~/work/editorial"        # the private editorial memory
 commit = true                    # commit each new interview record there (default: false).
-                                 # Never pushes: that stays yours.
+push = true                      # and push it, but only if origin is a private repository (default: false)
 
 [interview]
 default_mark = "public"          # what an unmarked answer is: "internal" (default) or "public".
@@ -116,7 +116,9 @@ What you say still reaches the model provider during the session.
 The record is saved in `[memory] path` as `interviews/DATE-KIND.md`, never
 overwriting one. By default it is not committed: read it, correct it, then
 commit it. With `[memory] commit = true` it is committed (only the record and
-its sidecar, with your git identity, never pushed). With `[interview] after =
+its sidecar, with your git identity). With `push = true` it is pushed too, to
+the memory's own `origin` and only after GitHub confirms that repository is
+private). With `[interview] after =
 "daily"` the journal entry is then drafted, as `colette daily` does. `--no-after`
 turns both off for one run.
 The tool warns when a quotation in the record is not verbatim in the

@@ -34,15 +34,18 @@ fake `gh` and the configuration in `tests/conftest.py`.
   when a wildcard matches them.
 - Mechanical work (searching, counting, rendering evidence) is done in
   code, not by a model. A model interprets the result.
-- The tool reads GitHub and never writes to it. Publication is a human's
-  decision.
+- The tool reads GitHub and writes to it only through publication, below,
+  and the memory push. Publication is a human's decision.
 - Colette's own GitHub token is read only in `publish.py`, at publication,
   and reaches `gh` and `git` through their environment. It never reaches a
   model session, a file or a command line. `GhAs` runs `gh` for a short
   list of commands, and refuses the rest. The only place Colette pushes
-  to is their own fork of the journal. Publication stops unless the token's
+  to, with that token, is their own fork of the journal. Publication stops unless the token's
   scopes are exactly `public_repo` and the account cannot push upstream.
 - The editorial memory (interviews, themes) is private and lives outside
-  this repository. Nothing from it is committed here.
+  this repository. Nothing from it is committed here. With `[memory] push`,
+  a record is pushed to the memory repository's own `origin`, with the
+  human's git credentials and never Colette's token, and only when GitHub
+  confirms that repository is private; anything else is refused.
 
 Changes to these invariants need a maintainer's review.
