@@ -17,6 +17,18 @@ def git(args: list[str], git_dir: Path | None = None, cwd: Path | None = None) -
     return shell.run_text([*prefix, *args], cwd=cwd).strip()
 
 
+def default_branch(checkout: Path) -> str:
+    """The default branch of a checkout's `origin`, as the remote says.
+
+    The local `origin/HEAD` is only there when `git clone` set it: a checkout
+    made another way may not have it, so ask the remote.
+    """
+    for line in git(["ls-remote", "--symref", "origin", "HEAD"], cwd=checkout).splitlines():
+        if line.startswith("ref: refs/heads/"):
+            return line.removeprefix("ref: refs/heads/").split("\t")[0]
+    raise shell.CommandError("the remote did not say which branch is its default")
+
+
 def ensure_mirror(path: Path) -> Path:
     """Create an empty bare repository at `path`, unless it exists."""
     if not (path / "HEAD").exists():

@@ -113,7 +113,7 @@ def test_the_default_mark_is_in_the_instructions_and_validated(tmp_path):
         '[assignment]\norganisation="x"\npersona="a/b"\n[author]\ngithub="z"\n[sources]\nrepos=["a/*"]\n[interview]\ndefault_mark="public"\n'
     )
     assert config.load().default_mark == "internal" and public.default_mark == "public"
-    assert "Unmarked answers are public." in interview.instructions(persona(tmp_path), public, date(2026, 12, 11), "daily", None)
+    assert "unmarked answers are public" in interview.instructions(persona(tmp_path), public, date(2026, 12, 11), "daily", None)
     with pytest.raises(config.ConfigError, match="default_mark"):
         config.parse('[assignment]\norganisation="x"\npersona="a/b"\n[author]\ngithub="z"\n[sources]\nrepos=["a/*"]\n[interview]\ndefault_mark="off-record"\n')
 
