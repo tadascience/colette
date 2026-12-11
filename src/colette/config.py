@@ -20,6 +20,8 @@ this file, found at `COLETTE_CONFIG`, or else
     # Repositories whose activity counts. Required: the logged-in `gh`
     # account may see private repositories that must never reach a public journal.
     repos = ["tadascience/*", "jupyter-xeus/xeus-r"]
+    rene_log = true   # read René's log (`rene log --json`): the reviews he published, with which
+                      # agents and models. Default false; only public repositories, structured fields.
 
     [interview]
     # The mark of an answer the interviewee does not mark: "internal" (default) or "public".
@@ -79,6 +81,7 @@ class Config:
     persona_dir: str = "colette"
     timezone: str = "UTC"
     repos: tuple[str, ...] = ()  # owner/name or owner/*
+    rene_log: bool = False  # read René's published reviews as evidence
     name: str = ""  # the author as named in interviews; the login when empty
     default_mark: str = "internal"  # what an unmarked interview answer is
     after_interview: str = ""  # "" or "daily"
@@ -165,6 +168,7 @@ def parse(text: str) -> Config:
         author=author["github"],
         timezone=zone,
         repos=tuple(data.get("sources", {}).get("repos", [])),
+        rene_log=bool(data.get("sources", {}).get("rene_log", False)),
         name=author.get("name", ""),
         default_mark=default_mark,
         after_interview=after,

@@ -20,9 +20,10 @@ from dataclasses import dataclass, field
 from datetime import date
 from zoneinfo import ZoneInfo
 
-from colette import github
+from colette import github, rene
 from colette.config import Config
 from colette.github import Commit, GhRunner, Item
+from colette.rene import ReneEvidence
 
 
 # How many "who closed it" requests run at once: GitHub limits bursts, so a few only.
@@ -41,9 +42,16 @@ class Evidence:
     issues_closed: list[Item] = field(default_factory=list)  # closed by the author
     issues_closed_by_others: list[tuple[Item, str | None]] = field(default_factory=list)
     commits: list[Commit] = field(default_factory=list)  # without merge commits
+    rene: ReneEvidence | None = None  # None: René's log is not a source for this assignment
 
 
-def gather(config: Config, day: date, gh: GhRunner = github.run_gh, note: Callable[[str], None] = lambda text: None) -> Evidence:
+def gather(
+    config: Config,
+    day: date,
+    gh: GhRunner = github.run_gh,
+    note: Callable[[str], None] = lambda text: None,
+    rene_run: rene.ReneRunner = rene.run_rene,
+) -> Evidence:
     window = github.search_range(day, config.zone())
     who = f"author:{config.author}"
     public: dict[str, bool] = {}
@@ -88,6 +96,9 @@ def gather(config: Config, day: date, gh: GhRunner = github.run_gh, note: Callab
         (c for c in commits if not c.is_merge and covered(c.repo)),
         key=lambda c: c.authored_at,
     )
+    if config.rene_log:
+        note("reading René's log")
+        evidence.rene = rene.gather(config, day, lambda repo: github.is_public(repo, gh), rene_run)
     return evidence
 
 
@@ -145,4 +156,6 @@ def render(evidence: Evidence) -> str:
     lines += ["", "## Commits (without merge commits)\n"]
     lines += [f"- {c.authored_at.astimezone(zone).strftime('%H:%M')} {c.repo} [{c.sha[:7]}]({c.url}) {c.message}" for c in e.commits] or ["(none)"]
     lines.append("")
+    if e.rene is not None:
+        lines += rene.render(e.rene)
     return "\n".join(lines)
