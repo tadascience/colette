@@ -11,6 +11,7 @@ from colette import github, shell
 from colette import interview as interview_module
 from colette import investigate, journal as journal_module, memory, persona as persona_module, providers, publish
 from colette.progress import Progress, with_events
+from colette.terminal import Style
 from colette.shell import CommandError
 
 
@@ -36,6 +37,7 @@ def build_parser() -> argparse.ArgumentParser:
     iv.add_argument("--model", help="model to use (default: the provider's)")
     iv.add_argument("--persona-ref", help="branch of the persona repository, to try a change to a method")
     iv.add_argument("--dry-run", action="store_true", help="show the record without saving it in the memory")
+    iv.add_argument("--no-after", action="store_true", help="save the record only: do not commit it or draft the journal entry, whatever the assignment says")
 
     daily = commands.add_parser("daily", help="draft the day's journal entry, and propose it as a pull request if the assignment allows")
     daily.add_argument("--date", type=_day, help="the day, YYYY-MM-DD (default: today on the author's calendar)")
@@ -57,15 +59,34 @@ def cmd_investigate(args: argparse.Namespace) -> int:
 
 def _ask() -> str | None:
     try:
-        return input("\n> ")
+        return input("\n" + Style().prompt("› ", "bold", "pink"))
     except EOFError:
         return None
 
 
 def _say(text: str) -> None:
+    """Colette's message: her name in pink, then the words, wrapped."""
+    style = Style()
     print()
+    first = True
     for paragraph in text.split("\n"):
-        print(textwrap.fill(paragraph, width=88) if paragraph.strip() else "")
+        if not paragraph.strip():
+            print()
+            continue
+        lead = "Colette › " if first else " " * len("Colette › ")
+        wrapped = textwrap.fill(paragraph, width=88, initial_indent=lead, subsequent_indent=" " * len(lead))
+        if first:
+            wrapped = style.name() + style(" ›", "pink") + wrapped[len("Colette ›"):]
+        print(wrapped)
+        first = False
+
+
+def banner(what: str, day: date, hint: str = "") -> None:
+    """The opening line of a command, on standard error."""
+    style = Style(sys.stderr)
+    print(f"{style.emoji('✨')}{style('Colette', 'bold', 'pink')} {style(f'· {what} · {day.isoformat()}', 'dim')}", file=sys.stderr)
+    if hint:
+        print(style(hint, "dim"), file=sys.stderr)
 
 
 def cmd_interview(args: argparse.Namespace) -> int:
@@ -77,6 +98,10 @@ def cmd_interview(args: argparse.Namespace) -> int:
 
     run_dir = config.workspace / "runs" / f"interview-{day.isoformat()}-{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
     run_dir.mkdir(parents=True)
+    banner(
+        f"{args.kind} interview", day,
+        f"Start an answer with /public, /internal or /off to mark it (unmarked: {config.default_mark}). /end stops.",
+    )
     progress = Progress()
     with progress.step(f"Gathering the evidence of {day.isoformat()} from GitHub"):
         evidence = investigate.render(investigate.gather(config, day, note=progress.detail))
@@ -95,24 +120,56 @@ def cmd_interview(args: argparse.Namespace) -> int:
             return model(session)
 
     turns, results = interview_module.conduct(base, config, run_dir, thinking, _ask, _say, args.model)
+    writing = lambda session: _step(progress, "Colette is writing up the record", model, session)  # noqa: E731
     interview_module.save_transcript(run_dir, turns, config.interviewee)
     if not any(t.speaker == "interviewee" for t in turns):
-        print("\nNo answers: no record written.", file=sys.stderr)
+        print(Style(sys.stderr)("\nNo answers: no record written.", "dim"), file=sys.stderr)
         return 0
     print(file=sys.stderr)
-    text, unverified = interview_module.write_record(base, config, run_dir, thinking, turns, results, day, args.kind, persona, args.model)
+    text, unverified = interview_module.write_record(base, config, run_dir, writing, turns, results, day, args.kind, persona, args.model)
     (run_dir / "record.md").write_text(text)
     for quote in unverified:
-        print(f"warning: a quotation is not verbatim in the transcript: {quote[:100]!r}", file=sys.stderr)
+        print(Style(sys.stderr)(f"warning: a quotation is not verbatim in the transcript: {quote[:100]!r}", "yellow"), file=sys.stderr)
     if args.dry_run or config.memory is None:
         print(text)
-        print(f"Not saved in the memory ({'--dry-run' if args.dry_run else 'no [memory] path'}). Record: {run_dir / 'record.md'}", file=sys.stderr)
+        print(Style(sys.stderr)(f"Not saved in the memory ({'--dry-run' if args.dry_run else 'no [memory] path'}). Record: {run_dir / 'record.md'}", "dim"), file=sys.stderr)
         return 0
     path = memory.save_record(config.memory, day, args.kind, text)
-    passages = interview_module.public_passages(turns)
+    passages = interview_module.public_passages(turns, config.default_mark)
     if passages:
         memory.save_public_passages(path, passages)
-    print(f"Record saved: {path}\nRead it, correct it, then commit it in the memory repository.", file=sys.stderr)
+    style = Style(sys.stderr)
+    print(f"\n{style.emoji('🎉')}{style('Record saved:', 'bold', 'green')} {path}", file=sys.stderr)
+    return after_interview(config, args, day, path, results)
+
+
+def _step(progress, label: str, provider, session):
+    with progress.step(label):
+        return provider(session)
+
+
+def after_interview(config, args, day: date, record, results) -> int:
+    """What the assignment wants once a record is saved: commit it, then draft the journal entry."""
+    style = Style(sys.stderr)
+    if args.no_after:
+        print(style("Read it, correct it, then commit it in the memory repository.", "dim"), file=sys.stderr)
+        return 0
+    if config.commit_memory:
+        files = [record, memory.public_sidecar(record)]
+        trailer = providers.TRAILERS.get(results[0].provider) if results else None
+        message = f"Interview {day.isoformat()}: {args.kind}\n" + (f"\nCo-authored-by: {trailer}\n" if trailer else "")
+        try:
+            sha = memory.commit_record(config.memory, files, message)
+            print(f"{style('✓', 'bold', 'green')} Committed in the memory repository ({sha}).", file=sys.stderr)
+        except CommandError as error:
+            print(f"{style('✗', 'bold', 'red')} Could not commit the record: {error}", file=sys.stderr)
+            return 1
+    else:
+        print(style("Read it, correct it, then commit it in the memory repository.", "dim"), file=sys.stderr)
+    if config.after_interview == "daily":
+        print(file=sys.stderr)
+        daily = argparse.Namespace(date=day, provider=args.provider, model=args.model, persona_ref=args.persona_ref, dry_run=False)
+        return cmd_daily(daily)
     return 0
 
 
@@ -124,13 +181,14 @@ def cmd_daily(args: argparse.Namespace) -> int:
     provider = providers.get(args.provider)
     run_dir = config.workspace / "runs" / f"daily-{day.isoformat()}-{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
     run_dir.mkdir(parents=True)
+    banner("daily entry", day)
     progress = Progress()
     with progress.step(f"Gathering the evidence of {day.isoformat()} from GitHub"):
         evidence = investigate.render(investigate.gather(config, day, note=progress.detail))
     with progress.step("Fetching Colette's persona"):
         persona = persona_module.fetch(config, config.workspace, run_dir / "persona")
     passages = memory.latest_public_passages(config.memory, day)
-    print(f"{len(passages)} passage(s) marked public.", file=sys.stderr)
+    print(Style(sys.stderr)(f"{len(passages)} interview passage(s) cleared for the journal.", "dim"), file=sys.stderr)
     model = with_events(provider, progress)
 
     def drafting(session):
@@ -140,15 +198,16 @@ def cmd_daily(args: argparse.Namespace) -> int:
     proposal = journal_module.draft(config, persona, day, evidence, passages, drafting, run_dir, args.model)
     (run_dir / "entry.md").write_text(proposal.text)
     print(proposal.text)
-    print(f"Summary: {proposal.summary}", file=sys.stderr)
+    style = Style(sys.stderr)
+    print(f"{style('Summary:', 'bold', 'pink')} {proposal.summary}", file=sys.stderr)
     for problem in proposal.problems:
-        print(f"problem: {problem}", file=sys.stderr)
+        print(f"{style('✗ problem:', 'bold', 'red')} {problem}", file=sys.stderr)
     if proposal.problems:
-        print(f"Not proposed: fix the problems. Draft: {run_dir / 'entry.md'}", file=sys.stderr)
+        print(style(f"Not proposed: fix the problems. Draft: {run_dir / 'entry.md'}", "dim"), file=sys.stderr)
         return 1
     if args.dry_run or not config.journal_pr:
         why = "--dry-run" if args.dry_run else "this assignment does not let Colette open pull requests ([journal] pull_request)"
-        print(f"No pull request opened ({why}). Draft: {run_dir / 'entry.md'}", file=sys.stderr)
+        print(style(f"No pull request opened ({why}). Draft: {run_dir / 'entry.md'}", "dim"), file=sys.stderr)
         return 0
     name = git_config("user.name", config.journal)
     email = git_config("user.email", config.journal)
@@ -159,7 +218,7 @@ def cmd_daily(args: argparse.Namespace) -> int:
         url = publish.open_pull_request(config, day, proposal, publish.GhAs(token, config), token, sandbox, name, email)
     else:
         url = journal_module.open_pull_request(config, day, proposal, github.run_gh, sandbox, name, email)
-    print(f"Pull request: {url}", file=sys.stderr)
+    print(f"\n{style.emoji('🎉')}{style('Pull request:', 'bold', 'green')} {url}", file=sys.stderr)
     return 0
 
 
@@ -169,11 +228,12 @@ def cmd_auth(args: argparse.Namespace) -> int:
         raise config_module.ConfigError("colette.toml: no [publication] account: pull requests go out under the author's identity")
     gh = publish.GhAs(publish.read_token(config), config)
     found = publish.problems(gh, config)
+    style = Style(sys.stderr)
     for problem in found:
-        print(f"problem: {problem}", file=sys.stderr)
+        print(f"{style('✗ problem:', 'bold', 'red')} {problem}", file=sys.stderr)
     if found:
         return 1
-    print(f"ok: {config.account}, scope public_repo only, no push access to {config.journal_repo}")
+    print(f"{style('✓ ok:', 'bold', 'green')} {config.account}, scope public_repo only, no push access to {config.journal_repo}", file=sys.stderr)
     return 0
 
 
@@ -187,5 +247,6 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return {"investigate": cmd_investigate, "interview": cmd_interview, "daily": cmd_daily, "auth": cmd_auth}[args.command](args)
     except (config_module.ConfigError, CommandError, providers.ProviderError, publish.PublishError) as error:
-        print(f"colette: {error}", file=sys.stderr)
+        style = Style(sys.stderr)
+        print(f"{style('colette:', 'bold', 'red')} {error}", file=sys.stderr)
         return 1

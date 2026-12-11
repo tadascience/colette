@@ -57,13 +57,13 @@ def parse_answer(raw: str) -> tuple[str, str | None, bool]:
     return text, None, False
 
 
-def transcript_markdown(turns: list[Turn], name: str) -> str:
+def transcript_markdown(turns: list[Turn], name: str, default_mark: str = "internal") -> str:
     lines = []
     for turn in turns:
         if turn.speaker == "colette":
             lines.append(f"**Colette:** {turn.text}\n")
         else:
-            mark = f" [{turn.mark}]" if turn.mark else " [unmarked: internal]"
+            mark = f" [{turn.mark}]" if turn.mark else f" [unmarked: {default_mark}]"
             lines.append(f"**{name}**{mark}: {turn.text}\n")
     return "\n".join(lines)
 
@@ -88,11 +88,12 @@ def instructions(persona: Persona, config: Config, day: date, kind: str, focus: 
         "their answers invite. Never ask what the briefing already answers.\n"
         "- Tell the interviewee in your first message, in two short sentences at most, how marking works: "
         "they may start an answer with `/public`, `/internal` or `/off`, and type `/end` to stop. "
-        "Unmarked answers are internal.\n"
-        "- Before you finish, ask once whether anything should be marked differently, discarded or cleared "
-        "for publication, and whether you missed something. Also ask whether they want to add something "
-        "of their own to the day's journal entry, which you write; say that it goes in only if they start it "
-        "with `/public`, and that it will appear in their own words. Then close, with `finished` true.\n"
+        f"Unmarked answers are {config.default_mark}.\n"
+        "- Your last question, asked once, covers three things in one message: whether you missed something, "
+        "whether anything should be marked differently or discarded, and whether they want to add something "
+        "of their own to the day's journal entry, which you write (what they type goes in as they wrote it, "
+        "marked as the default says). When they have answered, close with a short thanks and what happens next, "
+        "with `finished` true. The closing message must not ask for or invite anything more: the interview is over.\n"
         "- You cannot browse or run commands. Use only the briefing and what is said. "
         "Do not recite the briefing; use it to ask better questions.\n"
         "- Never invent what the interviewee thinks or intends. When you offer a reading of your own, "
@@ -111,8 +112,8 @@ def briefing(evidence: str, interviews: list[tuple[str, str]], entries: list[tup
     return "\n".join(parts)
 
 
-def turn_prompt(base: str, turns: list[Turn], name: str, last: bool) -> str:
-    done = transcript_markdown(turns, name) if turns else "(the interview has not started)\n"
+def turn_prompt(base: str, turns: list[Turn], name: str, last: bool, default_mark: str = "internal") -> str:
+    done = transcript_markdown(turns, name, default_mark) if turns else "(the interview has not started)\n"
     task = (
         "This is your last turn: close the interview now, with `finished` true."
         if last
@@ -138,7 +139,7 @@ def conduct(
         last = sum(t.speaker == "colette" for t in turns) >= MAX_QUESTIONS
         session = Session(
             run_dir=run_dir,
-            prompt=turn_prompt(base, turns, name, last),
+            prompt=turn_prompt(base, turns, name, last, config.default_mark),
             schema=TURN_SCHEMA,
             writable=False,
             effort="medium",
@@ -178,16 +179,16 @@ def withhold_off_record(turns: list[Turn]) -> list[Turn]:
     return [Turn(t.speaker, WITHHELD, t.mark) if t.mark == "off-record" else t for t in turns]
 
 
-def record_prompt(base: str, turns: list[Turn], name: str) -> str:
+def record_prompt(base: str, turns: list[Turn], name: str, default_mark: str = "internal") -> str:
     return (
-        f"{base}\n\n# Transcript\n\n{transcript_markdown(withhold_off_record(turns), name)}\n# Your task\n\n"
+        f"{base}\n\n# Transcript\n\n{transcript_markdown(withhold_off_record(turns), name, default_mark)}\n# Your task\n\n"
         "The interview is over. Write the **body** of the interview record, in Markdown, following the "
         "persona's interview format: `## Context`, `## Exchange`, `## Colette's interpretation`, "
         "`## For later`, `## Integrated`. Do not write the YAML header; the tool adds it.\n\n"
         "- In the Exchange, give each question in bold and each answer as a blockquote (`> `), "
         "**verbatim** from the transcript, with its mark. Typos are the interviewee's: keep them. "
         "Condense only if you say so.\n"
-        "- Unmarked answers are `internal`. An answer marked `/off` has been withheld from this transcript: "
+        f"- Unmarked answers are `{default_mark}`. An answer marked `/off` has been withheld from this transcript: "
         "write only that an answer was given off the record, under its question, and never guess, paraphrase "
         "or allude to its content anywhere. Do not let it shape Colette's interpretation or 'For later'.\n"
         "- Add no link, name or fact that is not in the briefing or the transcript.\n"
@@ -249,7 +250,7 @@ def write_record(
     """The interview record, as text, and the quotations that could not be verified."""
     session = Session(
         run_dir=run_dir,
-        prompt=record_prompt(base, turns, config.interviewee),
+        prompt=record_prompt(base, turns, config.interviewee, config.default_mark),
         schema=RECORD_SCHEMA,
         writable=False,
         effort="medium",
@@ -262,13 +263,13 @@ def write_record(
     return header(config, day, kind, persona, results + [result]) + body, unverified_quotes(body, turns)
 
 
-def public_passages(turns: list[Turn]) -> list[dict]:
-    """The answers marked `public`, each with the question it answers."""
+def public_passages(turns: list[Turn], default_mark: str = "internal") -> list[dict]:
+    """The answers that are `public`, marked or by the assignment's default, each with its question."""
     found, question = [], ""
     for turn in turns:
         if turn.speaker == "colette":
             question = turn.text
-        elif turn.mark == "public":
+        elif (turn.mark or default_mark) == "public":
             found.append({"question": question, "answer": turn.text})
     return found
 

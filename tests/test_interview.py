@@ -1,6 +1,8 @@
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 from colette import config, interview, memory
 from colette.interview import Turn
 from colette.persona import Persona
@@ -97,6 +99,23 @@ def test_record_has_a_header_from_the_tool_and_a_body_from_the_model(tmp_path):
     assert "persona: example/team@abc123456789" in text and "provider: Fake m1" in text
     assert bad == []
     assert "off the record" in provider.prompts[0] and "verbatim" in provider.prompts[0]
+
+
+def test_unmarked_answers_take_the_assignments_default():
+    turns = [Turn("colette", "Q?"), Turn("interviewee", "a"), Turn("colette", "R?"), Turn("interviewee", "b", "internal")]
+    assert interview.public_passages(turns) == []
+    assert interview.public_passages(turns, "public") == [{"question": "Q?", "answer": "a"}]  # /internal still opts out
+    assert "[unmarked: public]" in interview.transcript_markdown(turns, "Alice", "public")
+
+
+def test_the_default_mark_is_in_the_instructions_and_validated(tmp_path):
+    public = config.parse(
+        '[assignment]\norganisation="x"\npersona="a/b"\n[author]\ngithub="z"\n[sources]\nrepos=["a/*"]\n[interview]\ndefault_mark="public"\n'
+    )
+    assert config.load().default_mark == "internal" and public.default_mark == "public"
+    assert "Unmarked answers are public." in interview.instructions(persona(tmp_path), public, date(2026, 12, 11), "daily", None)
+    with pytest.raises(config.ConfigError, match="default_mark"):
+        config.parse('[assignment]\norganisation="x"\npersona="a/b"\n[author]\ngithub="z"\n[sources]\nrepos=["a/*"]\n[interview]\ndefault_mark="off-record"\n')
 
 
 def test_off_record_answers_never_reach_the_record_writer(tmp_path):

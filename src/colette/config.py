@@ -21,6 +21,13 @@ this file, found at `COLETTE_CONFIG`, or else
     # account may see private repositories that must never reach a public journal.
     repos = ["tadascience/*", "jupyter-xeus/xeus-r"]
 
+    [interview]
+    # The mark of an answer the interviewee does not mark: "internal" (default) or "public".
+    # Someone who works in the open may prefer "public"; `/internal` and `/off` still opt out.
+    default_mark = "public"
+    after = "daily"                  # what to do once the record is saved: "" (nothing, default) or
+                                     # "daily": draft the day's journal entry, as `colette daily` does
+
     [journal]
     path = "~/work/journal"          # a checkout of the journal, read for context
     repo = "tadascience/journal"     # its repository on GitHub
@@ -29,6 +36,7 @@ this file, found at `COLETTE_CONFIG`, or else
 
     [memory]
     path = "~/work/editorial"        # the private editorial memory
+    commit = true                    # commit each new interview record there (default: false)
 
     [publication]
     # Optional. Without it, pull requests are opened under the identity of the
@@ -71,6 +79,9 @@ class Config:
     timezone: str = "UTC"
     repos: tuple[str, ...] = ()  # owner/name or owner/*
     name: str = ""  # the author as named in interviews; the login when empty
+    default_mark: str = "internal"  # what an unmarked interview answer is
+    after_interview: str = ""  # "" or "daily"
+    commit_memory: bool = False  # commit each new record in the memory repository
     journal: Path | None = None
     journal_repo: str = ""  # owner/repo of the journal on GitHub
     journal_pr: bool = False  # the assignment lets Colette open pull requests on it
@@ -115,6 +126,16 @@ def parse(text: str) -> Config:
     if data.get("journal", {}).get("pull_request") and not (journal_repo and data["journal"].get("path")):
         raise ConfigError("colette.toml: [journal] pull_request needs repo and path")
     publication = data.get("publication", {})
+    after = data.get("interview", {}).get("after", "")
+    if after not in ("", "daily"):
+        raise ConfigError('colette.toml: [interview] after must be "" or "daily"')
+    if after == "daily" and not (data.get("journal", {}).get("path")):
+        raise ConfigError('colette.toml: [interview] after = "daily" needs [journal] path')
+    if (data.get("memory", {}).get("commit") or after) and not data.get("memory", {}).get("path"):
+        raise ConfigError("colette.toml: [memory] commit and [interview] after need [memory] path")
+    default_mark = data.get("interview", {}).get("default_mark", "internal")
+    if default_mark not in ("internal", "public"):
+        raise ConfigError('colette.toml: [interview] default_mark must be "internal" or "public"')
     if publication.get("account") and not (journal_repo and data.get("journal", {}).get("pull_request")):
         raise ConfigError("colette.toml: [publication] account needs [journal] repo and pull_request")
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", assignment["persona"]):
@@ -141,6 +162,9 @@ def parse(text: str) -> Config:
         timezone=zone,
         repos=tuple(data.get("sources", {}).get("repos", [])),
         name=author.get("name", ""),
+        default_mark=default_mark,
+        after_interview=after,
+        commit_memory=bool(memory.get("commit", False)),
         journal=_path(journal["path"]) if "path" in journal else None,
         journal_repo=journal.get("repo", ""),
         journal_pr=bool(journal.get("pull_request", False)),

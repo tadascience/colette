@@ -11,6 +11,8 @@ import re
 from datetime import date
 from pathlib import Path
 
+from colette import git
+
 
 def previous_interviews(memory: Path | None, before: date, limit: int = 3) -> list[tuple[str, str]]:
     """The latest interview records before a date, oldest first: (name, text)."""
@@ -26,6 +28,18 @@ def recent_journal(journal: Path | None, before: date, limit: int = 2) -> list[t
         return []
     found = sorted(p for p in journal.glob("*/*/????-??-??.md") if p.stem < before.isoformat())
     return [(p.name, p.read_text()) for p in found[-limit:]]
+
+
+def commit_record(memory: Path, files: list[Path], message: str) -> str:
+    """Commit exactly these files in the memory repository. Returns the short SHA. Never pushes.
+
+    Only the named files are committed (`git commit -- paths`), whatever else is staged or modified
+    there, and only with the identity the repository is configured with: the human's.
+    """
+    relative = [str(f.relative_to(memory)) for f in files if f.exists()]
+    git.git(["add", "--", *relative], cwd=memory)
+    git.git(["commit", "--quiet", "-m", message, "--", *relative], cwd=memory)
+    return git.git(["rev-parse", "--short", "HEAD"], cwd=memory)
 
 
 def public_sidecar(record: Path) -> Path:

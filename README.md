@@ -54,6 +54,14 @@ pull_request = true              # may Colette open a pull request with a drafte
 
 [memory]
 path = "~/work/editorial"        # the private editorial memory
+commit = true                    # commit each new interview record there (default: false).
+                                 # Never pushes: that stays yours.
+
+[interview]
+default_mark = "public"          # what an unmarked answer is: "internal" (default) or "public".
+                                 # /internal and /off still opt out.
+after = "daily"                  # once the record is saved: "" (nothing, default) or "daily",
+                                 # which then drafts the day's journal entry (needs [journal] path)
 
 [publication]                     # optional: see "Publishing as Colette"
 account = "colette-tada"
@@ -97,7 +105,8 @@ journal entries, then talks with you in the terminal, one question at a
 time. Each of her turns is a fresh model session given the persona, the
 briefing and the transcript so far, so the conversation lives in files, not
 in a provider's memory. Start an answer with `/public`, `/internal` or
-`/off` to mark it (unmarked is internal), and type `/end` to stop.
+`/off` to mark it (unmarked: `[interview] default_mark`, internal unless the
+assignment says otherwise), and type `/end` to stop.
 
 An **off-record** answer is withheld before the record is written: the
 record only says an answer was given off the record. The raw transcript
@@ -105,7 +114,11 @@ stays in the run directory (`workspace/runs/`), outside any repository.
 What you say still reaches the model provider during the session.
 
 The record is saved in `[memory] path` as `interviews/DATE-KIND.md`, never
-overwriting one, and never committed: read it, correct it, then commit it.
+overwriting one. By default it is not committed: read it, correct it, then
+commit it. With `[memory] commit = true` it is committed (only the record and
+its sidecar, with your git identity, never pushed). With `[interview] after =
+"daily"` the journal entry is then drafted, as `colette daily` does. `--no-after`
+turns both off for one run.
 The tool warns when a quotation in the record is not verbatim in the
 transcript.
 
