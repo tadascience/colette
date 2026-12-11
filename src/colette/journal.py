@@ -68,8 +68,9 @@ def prompt(
         "- **You write the day's summary** (`## summary`): what the day was about and why it matters, without a "
         "subject, from the evidence and the cleared passages, as the chronicle method says.\n"
         "- If an entry exists you may revise and reorganise it so that it is accurate and clear. But "
-        f"every paragraph in the first person is {config.interviewee}'s own words: keep each one verbatim (you may move it, for "
-        "example under a heading for their reflections). A check refuses the draft otherwise.\n"
+        f"every paragraph in the first person is {config.interviewee}'s own words: keep each one verbatim, and where it is: in the "
+        "summary section, after your summary, with no heading of its own (a heading above their reflections was "
+        "removed by hand). A check refuses the draft otherwise.\n"
         "- Numbers come from the evidence's per-repository table. Do not count again.\n"
         "- Use only the evidence and the cleared passages above. Add no fact, link, number or reflection that is "
         "not in them. Link every issue and pull request as the conventions say.\n"
@@ -104,6 +105,19 @@ def first_person_paragraphs(text: str) -> list[str]:
     return found
 
 
+def headings_above_reflections(old: str | None, new: str) -> list[str]:
+    """New headings placed directly above first-person paragraphs: the author's words go without one."""
+    blocks = [b.strip() for b in re.split(r"\n\s*\n", new)]
+    known = set(old.splitlines()) if old else set()
+    first_person = set(first_person_paragraphs(new))
+    return [
+        blocks[i - 1]
+        for i, block in enumerate(blocks)
+        if i and blocks[i - 1].startswith("#") and "\n" not in blocks[i - 1] and blocks[i - 1] not in known
+        and any(block == p.strip() for p in first_person)
+    ]
+
+
 def problems(old: str | None, new: str) -> list[str]:
     """What is wrong with a drafted entry, mechanically. Empty means it may be proposed."""
     found = []
@@ -118,6 +132,8 @@ def problems(old: str | None, new: str) -> list[str]:
             found.append("the person's 'edited by' was removed from the status line")
         if "since revised by" not in last:
             found.append("the status line of an edited page must say 'since revised by'")
+    for heading in headings_above_reflections(old, new):
+        found.append(f"a heading was added above the author's own words ({heading!r}): they go in the summary section without one")
     revised = re.search(r"since revised by ([^*]*?)\.?\*?$", old.strip().splitlines()[-1]) if old else None
     if revised and revised.group(1) not in last:
         found.append(f"the status line lost an earlier credit: {revised.group(1)!r}")
