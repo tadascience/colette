@@ -4,11 +4,13 @@ import argparse
 import dataclasses
 import sys
 import textwrap
+from pathlib import Path
 from datetime import UTC, date, datetime
 
 from colette import config as config_module
 from colette import github, shell
 from colette import interview as interview_module
+from colette import rene as rene_module
 from colette import investigate, journal as journal_module, memory, persona as persona_module, providers, publish
 from colette.progress import Progress, with_events
 from colette.terminal import Style
@@ -45,6 +47,10 @@ def build_parser() -> argparse.ArgumentParser:
     daily.add_argument("--model", help="model to use (default: the provider's)")
     daily.add_argument("--persona-ref", help="branch of the persona repository")
     daily.add_argument("--dry-run", action="store_true", help="show the draft and its checks; open no pull request")
+
+    note = commands.add_parser("note", help="write the private note of René's runs of a day into the memory")
+    note.add_argument("--date", type=_day, help="the day, YYYY-MM-DD (default: today on the author's calendar)")
+    note.add_argument("--dry-run", action="store_true", help="show the note without saving it")
 
     commands.add_parser("auth", help="check Colette's GitHub account and token, without publishing")
     return parser
@@ -148,24 +154,59 @@ def _step(progress, label: str, provider, session):
         return provider(session)
 
 
+def write_day_note(config, day: date) -> Path | None:
+    """The private day note of René's runs, written into the memory; None when it is not wanted."""
+    if not (config.rene_log and config.memory):
+        return None
+    return memory.save_day_note(config.memory, day, rene_module.render_private_note(config, day, rene_module.private_day(config, day)))
+
+
+def cmd_note(args: argparse.Namespace) -> int:
+    config = config_module.load()
+    if not config.rene_log:
+        raise config_module.ConfigError("colette.toml: the day note needs [sources] rene_log = true")
+    day = args.date or datetime.now(config.zone()).date()
+    text = rene_module.render_private_note(config, day, rene_module.private_day(config, day))
+    if args.dry_run or config.memory is None:
+        print(text)
+        return 0
+    path = memory.save_day_note(config.memory, day, text)
+    style = Style(sys.stderr)
+    print(f"{style.emoji('📝')}{style('Day note saved:', 'bold', 'green')} {path}", file=sys.stderr)
+    return commit_files(config, [path], f"René's runs of {day.isoformat()}\n", style)
+
+
+def commit_files(config, files: list[Path], message: str, style: Style) -> int:
+    """Commit (and push) files in the memory, as the assignment says."""
+    if not config.commit_memory:
+        return 0
+    try:
+        sha = memory.commit_record(config.memory, files, message)
+        print(f"{style('✓', 'bold', 'green')} Committed in the memory repository ({sha}).", file=sys.stderr)
+        if config.push_memory:
+            where = memory.push_record(config.memory)
+            print(f"{style('✓', 'bold', 'green')} Pushed to {where} (private).", file=sys.stderr)
+    except CommandError as error:
+        print(f"{style('✗', 'bold', 'red')} Could not commit or push: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def after_interview(config, args, day: date, record, results) -> int:
     """What the assignment wants once a record is saved: commit it, then draft the journal entry."""
     style = Style(sys.stderr)
     if args.no_after:
         print(style("Read it, correct it, then commit it in the memory repository.", "dim"), file=sys.stderr)
         return 0
+    files = [record, memory.public_sidecar(record)]
+    note = write_day_note(config, day)
+    if note:
+        files.append(note)
+        print(f"{style('✓', 'bold', 'green')} René's runs of the day noted: {note}", file=sys.stderr)
     if config.commit_memory:
-        files = [record, memory.public_sidecar(record)]
         trailer = providers.TRAILERS.get(results[0].provider) if results else None
         message = f"Interview {day.isoformat()}: {args.kind}\n" + (f"\nCo-authored-by: {trailer}\n" if trailer else "")
-        try:
-            sha = memory.commit_record(config.memory, files, message)
-            print(f"{style('✓', 'bold', 'green')} Committed in the memory repository ({sha}).", file=sys.stderr)
-            if config.push_memory:
-                where = memory.push_record(config.memory)
-                print(f"{style('✓', 'bold', 'green')} Pushed to {where} (private).", file=sys.stderr)
-        except CommandError as error:
-            print(f"{style('✗', 'bold', 'red')} Could not commit or push the record: {error}", file=sys.stderr)
+        if commit_files(config, files, message, style):
             return 1
     else:
         print(style("Read it, correct it, then commit it in the memory repository.", "dim"), file=sys.stderr)
@@ -248,7 +289,7 @@ def git_config(key: str, cwd) -> str:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        return {"investigate": cmd_investigate, "interview": cmd_interview, "daily": cmd_daily, "auth": cmd_auth}[args.command](args)
+        return {"investigate": cmd_investigate, "interview": cmd_interview, "daily": cmd_daily, "auth": cmd_auth, "note": cmd_note}[args.command](args)
     except (config_module.ConfigError, CommandError, providers.ProviderError, publish.PublishError) as error:
         style = Style(sys.stderr)
         print(f"{style('colette:', 'bold', 'red')} {error}", file=sys.stderr)

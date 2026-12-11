@@ -50,7 +50,7 @@ def gather(
     day: date,
     gh: GhRunner = github.run_gh,
     note: Callable[[str], None] = lambda text: None,
-    rene_run: rene.ReneRunner = rene.run_rene,
+    rene_run: rene.ReneRunner | None = None,
 ) -> Evidence:
     window = github.search_range(day, config.zone())
     who = f"author:{config.author}"
