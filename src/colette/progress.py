@@ -15,12 +15,14 @@ from collections.abc import Callable
 from contextlib import contextmanager
 
 from colette.providers import Event
+from colette.terminal import SPINNER, Style
 
 
 class Progress:
     def __init__(self, stream=None):
         self.stream = stream or sys.stderr
         self.tty = self.stream.isatty()
+        self.style = Style(self.stream)
         self._label = ""
         self._detail = ""
         self._start = 0.0
@@ -42,9 +44,15 @@ class Progress:
         seconds = int(time.monotonic() - self._start)
         with self._lock:
             detail = f" · {self._detail}" if self._detail else ""
-        line = f"  {self._label} {seconds}s{detail}"
+        frame = SPINNER[int(time.monotonic() * 10) % len(SPINNER)]
+        plain = f"  {frame} {self._label} {seconds}s{detail}"
         width = shutil.get_terminal_size((100, 20)).columns - 1
-        return line[:width].ljust(width)
+        plain = plain[:width].ljust(width)
+        if not self.style.enabled:
+            return plain
+        # colour the frame and the label, dim the rest: the parts keep their lengths
+        head = f"  {frame} {self._label}"
+        return f"  {self.style(frame, 'pink')} {self.style(self._label, 'bold')}{self.style(plain[len(head):], 'dim')}"
 
     @contextmanager
     def step(self, label: str):
@@ -57,7 +65,7 @@ class Progress:
             def tick():
                 while not stop.is_set():
                     print(self._line(), end="\r", file=self.stream, flush=True)
-                    stop.wait(0.5)
+                    stop.wait(0.1)
 
             ticker = threading.Thread(target=tick, daemon=True)
             ticker.start()
@@ -72,9 +80,12 @@ class Progress:
             if ticker:
                 ticker.join()
             took = time.monotonic() - self._start
-            mark = "done" if ok else "failed"
-            clear = "\r" + " " * (shutil.get_terminal_size((100, 20)).columns - 1) + "\r" if self.tty else ""
-            print(f"{clear}{label}: {mark} ({took:.1f}s)", file=self.stream, flush=True)
+            if self.tty:
+                clear = "\r" + " " * (shutil.get_terminal_size((100, 20)).columns - 1) + "\r"
+                tick = self.style("✓", "bold", "green") if ok else self.style("✗", "bold", "red")
+                print(f"{clear}  {tick} {label} {self.style(f'({took:.1f}s)', 'dim')}", file=self.stream, flush=True)
+            else:
+                print(f"{label}: {'done' if ok else 'failed'} ({took:.1f}s)", file=self.stream, flush=True)
 
 
 def with_events(provider, progress: Progress):
