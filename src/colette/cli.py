@@ -241,15 +241,16 @@ def cmd_daily(args: argparse.Namespace) -> int:
 
     proposal = journal_module.draft(config, persona, day, evidence, passages, drafting, run_dir, args.model)
     (run_dir / "entry.md").write_text(proposal.text)
-    print(proposal.text)
     style = Style(sys.stderr)
     print(f"{style('Summary:', 'bold', 'pink')} {proposal.summary}", file=sys.stderr)
     for problem in proposal.problems:
         print(f"{style('✗ problem:', 'bold', 'red')} {problem}", file=sys.stderr)
     if proposal.problems:
+        print(proposal.text)
         print(style(f"Not proposed: fix the problems. Draft: {run_dir / 'entry.md'}", "dim"), file=sys.stderr)
         return 1
     if args.dry_run or not config.journal_pr:
+        print(proposal.text)  # the draft is shown only when no pull request carries it
         why = "--dry-run" if args.dry_run else "this assignment does not let Colette open pull requests ([journal] pull_request)"
         print(style(f"No pull request opened ({why}). Draft: {run_dir / 'entry.md'}", "dim"), file=sys.stderr)
         return 0
@@ -262,7 +263,7 @@ def cmd_daily(args: argparse.Namespace) -> int:
         url = publish.open_pull_request(config, day, proposal, publish.GhAs(token, config), token, sandbox, name, email)
     else:
         url = journal_module.open_pull_request(config, day, proposal, github.run_gh, sandbox, name, email)
-    print(f"\n{style.emoji('🎉')}{style('Pull request:', 'bold', 'green')} {url}", file=sys.stderr)
+    print(f"\n{style.emoji('🎉')}{style('Pull request:', 'bold', 'green')} {style.link(url)}", file=sys.stderr)
     return 0
 
 
