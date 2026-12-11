@@ -4,6 +4,8 @@ import argparse
 import dataclasses
 import sys
 import textwrap
+import threading
+import time
 from datetime import UTC, date, datetime
 
 from colette import config as config_module
@@ -52,6 +54,28 @@ def cmd_investigate(args: argparse.Namespace) -> int:
     return 0
 
 
+def with_clock(provider, label: str):
+    """Wrap a provider so that the terminal shows it is alive: a model session prints nothing while it works."""
+
+    def run(session):
+        stop, start = threading.Event(), time.monotonic()
+
+        def tick():
+            while not stop.wait(1):
+                print(f"  {label} {int(time.monotonic() - start)}s", end="\r", file=sys.stderr, flush=True)
+
+        ticker = threading.Thread(target=tick, daemon=True)
+        ticker.start()
+        try:
+            return provider(session)
+        finally:
+            stop.set()
+            ticker.join()
+            print(" " * 50, end="\r", file=sys.stderr, flush=True)
+
+    return run
+
+
 def _ask() -> str | None:
     try:
         return input("\n> ")
@@ -83,12 +107,7 @@ def cmd_interview(args: argparse.Namespace) -> int:
     )
     (run_dir / "prompt.md").write_text(base)
 
-    def thinking(session):
-        print("  Colette is thinking...", end="\r", file=sys.stderr, flush=True)
-        try:
-            return provider(session)
-        finally:
-            print(" " * 30, end="\r", file=sys.stderr, flush=True)
+    thinking = with_clock(provider, "Colette is thinking...")
 
     turns, results = interview_module.conduct(base, config, run_dir, thinking, _ask, _say, args.model)
     interview_module.save_transcript(run_dir, turns, config.interviewee)
@@ -125,8 +144,8 @@ def cmd_daily(args: argparse.Namespace) -> int:
     persona = persona_module.fetch(config, config.workspace, run_dir / "persona")
     passages = memory.latest_public_passages(config.memory, day)
     print(f"{len(passages)} passage(s) marked public.", file=sys.stderr)
-    print("Colette is drafting...", file=sys.stderr)
-    proposal = journal_module.draft(config, persona, day, evidence, passages, provider, run_dir, args.model)
+    print("Colette is drafting the entry: a long prompt, usually one to three minutes.", file=sys.stderr)
+    proposal = journal_module.draft(config, persona, day, evidence, passages, with_clock(provider, "drafting..."), run_dir, args.model)
     (run_dir / "entry.md").write_text(proposal.text)
     print(proposal.text)
     print(f"Summary: {proposal.summary}", file=sys.stderr)
