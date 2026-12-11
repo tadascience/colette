@@ -62,6 +62,14 @@ def test_private_repositories_are_dropped_even_when_a_wildcard_matches(fake_gh):
     assert [i.ref for i in e.prs_opened] == ["example/open#1"]
 
 
+def test_closer_lookups_keep_the_order_of_the_issues(fake_gh):
+    rows = [issue_row("example/a", n) for n in range(1, 21)]
+    closers = {f"example/a#{n}": ("alice" if n % 2 else "bob") for n in range(1, 21)}
+    e = investigate.gather(config.load(), date(2026, 12, 10), fake_gh(answers={"is:issue is:closed": rows}, closers=closers))
+    assert [i.number for i in e.issues_closed] == list(range(1, 21, 2))
+    assert [(i.number, who) for i, who in e.issues_closed_by_others] == [(n, "bob") for n in range(2, 21, 2)]
+
+
 def test_gather_reports_what_it_is_doing(fake_gh):
     notes = []
     gh = fake_gh(answers={"is:issue is:closed": [issue_row("example/a", 5)]}, closers={"example/a#5": "alice"})

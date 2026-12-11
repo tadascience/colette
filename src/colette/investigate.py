@@ -15,6 +15,7 @@ closures are listed apart.
 """
 
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import date
 from zoneinfo import ZoneInfo
@@ -22,6 +23,10 @@ from zoneinfo import ZoneInfo
 from colette import github
 from colette.config import Config
 from colette.github import Commit, GhRunner, Item
+
+
+# How many "who closed it" requests run at once: GitHub limits bursts, so a few only.
+CLOSER_LOOKUPS = 6
 
 
 @dataclass
@@ -62,9 +67,16 @@ def gather(config: Config, day: date, gh: GhRunner = github.run_gh, note: Callab
     evidence.prs_merged = items(f"is:pr is:merged merged:{window}")
     evidence.prs_closed_unmerged = items(f"is:pr is:closed is:unmerged closed:{window}")
     evidence.issues_opened = items(f"is:issue created:{window}")
-    for issue in items(f"is:issue is:closed closed:{window}"):
+    closed = items(f"is:issue is:closed closed:{window}")
+
+    def closer_of(issue: Item) -> str | None:
         note(f"who closed {issue.ref}")
-        closer = github.closed_by(issue.repo, issue.number, gh)
+        return github.closed_by(issue.repo, issue.number, gh)
+
+    # One request per issue, independent of each other: a few at a time, results in order.
+    with ThreadPoolExecutor(max_workers=CLOSER_LOOKUPS) as pool:
+        closers = list(pool.map(closer_of, closed))
+    for issue, closer in zip(closed, closers):
         if closer == config.author:
             evidence.issues_closed.append(issue)
         else:
