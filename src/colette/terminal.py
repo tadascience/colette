@@ -18,6 +18,7 @@ CODES = {
     "red": "31",
     "yellow": "33",
     "cyan": "36",
+    "underline": "4",
 }
 SPINNER = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 
@@ -46,6 +47,16 @@ class Style:
         if not self.enabled:
             return text
         return f"\x01\x1b[{';'.join(CODES[s] for s in styles)}m\x02{text}\x01\x1b[0m\x02"
+
+    def link(self, url: str, text: str | None = None) -> str:
+        """A clickable link where the terminal can show one (OSC 8); the plain text elsewhere.
+
+        Terminals that do not know the escape ignore it and show the text.
+        """
+        text = text or url
+        if not self.enabled:
+            return text
+        return f"\x1b]8;;{url}\x1b\\{self(text, 'underline', 'cyan')}\x1b]8;;\x1b\\"
 
     def emoji(self, symbol: str) -> str:
         """A symbol and a space, only where colours are: logs and pipes stay plain."""
