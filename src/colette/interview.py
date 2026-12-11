@@ -260,6 +260,17 @@ def write_record(
     return header(config, day, kind, persona, results + [result]) + body, unverified_quotes(body, turns)
 
 
+def public_passages(turns: list[Turn]) -> list[dict]:
+    """The answers marked `public`, each with the question it answers."""
+    found, question = [], ""
+    for turn in turns:
+        if turn.speaker == "colette":
+            question = turn.text
+        elif turn.mark == "public":
+            found.append({"question": question, "answer": turn.text})
+    return found
+
+
 def save_transcript(run_dir, turns: list[Turn], name: str) -> None:
     """Keep the raw conversation in the run directory (private, outside any repository)."""
     (run_dir / "transcript.json").write_text(json.dumps([t.__dict__ for t in turns], indent=2, ensure_ascii=False) + "\n")

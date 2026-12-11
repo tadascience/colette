@@ -23,6 +23,9 @@ this file, found at `COLETTE_CONFIG`, or else
 
     [journal]
     path = "~/work/journal"          # a checkout of the journal, read for context
+    repo = "tadascience/journal"     # its repository on GitHub
+    pull_request = true              # may Colette open a pull request with a drafted entry?
+                                     # false (default): she only shows the draft
 
     [memory]
     path = "~/work/editorial"        # the private editorial memory
@@ -61,6 +64,8 @@ class Config:
     repos: tuple[str, ...] = ()  # owner/name or owner/*
     name: str = ""  # the author as named in interviews; the login when empty
     journal: Path | None = None
+    journal_repo: str = ""  # owner/repo of the journal on GitHub
+    journal_pr: bool = False  # the assignment lets Colette open pull requests on it
     memory: Path | None = None
     forbidden: tuple[str, ...] = ()
     workspace: Path = Path.home() / ".local" / "share" / "colette"
@@ -94,6 +99,11 @@ def parse(text: str) -> Config:
         missing.append("[sources] repos")
     if missing:
         raise ConfigError(f"colette.toml needs {', '.join(missing)}")
+    journal_repo = data.get("journal", {}).get("repo", "")
+    if journal_repo and not re.fullmatch(r"[\w.-]+/[\w.-]+", journal_repo):
+        raise ConfigError("colette.toml: [journal] repo must be owner/repo")
+    if data.get("journal", {}).get("pull_request") and not (journal_repo and data["journal"].get("path")):
+        raise ConfigError("colette.toml: [journal] pull_request needs repo and path")
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", assignment["persona"]):
         raise ConfigError("colette.toml: [assignment] persona must be owner/repo")
     zone = author.get("timezone", "UTC")
@@ -119,6 +129,8 @@ def parse(text: str) -> Config:
         repos=tuple(data.get("sources", {}).get("repos", [])),
         name=author.get("name", ""),
         journal=_path(journal["path"]) if "path" in journal else None,
+        journal_repo=journal.get("repo", ""),
+        journal_pr=bool(journal.get("pull_request", False)),
         memory=_path(memory["path"]) if "path" in memory else None,
         forbidden=forbidden,
         workspace=_path(paths["workspace"]) if "workspace" in paths else defaults.workspace,

@@ -49,6 +49,10 @@ class ProviderError(RuntimeError):
     pass
 
 
+# Who to credit in a commit that a session drafted: the provider, not Colette.
+TRAILERS = {"Codex": "Codex <noreply@openai.com>"}
+
+
 def get(name: str) -> Provider:
     if name == "codex":
         from colette.providers import codex

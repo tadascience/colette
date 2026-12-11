@@ -1,0 +1,138 @@
+import json
+import subprocess
+from datetime import date
+
+import pytest
+
+from colette import config, interview, journal, memory
+from colette.interview import Turn
+from colette.persona import Persona
+from colette.providers import Result
+
+
+def test_public_passages_are_only_the_public_ones():
+    turns = [
+        Turn("colette", "Q1?"), Turn("interviewee", "a1", "public"),
+        Turn("colette", "Q2?"), Turn("interviewee", "a2", None),
+        Turn("colette", "Q3?"), Turn("interviewee", "a3", "off-record"),
+        Turn("colette", "Q4?"), Turn("interviewee", "a4", "internal"),
+        Turn("colette", "Q5?"), Turn("interviewee", "a5", "public"),
+    ]
+    assert interview.public_passages(turns) == [{"question": "Q1?", "answer": "a1"}, {"question": "Q5?", "answer": "a5"}]
+
+
+def test_sidecar_round_trip(tmp_path):
+    record = memory.save_record(tmp_path, date(2026, 12, 11), "daily", "r")
+    memory.save_public_passages(record, [{"question": "Q", "answer": "A"}])
+    assert memory.latest_public_passages(tmp_path, date(2026, 12, 11)) == [{"question": "Q", "answer": "A"}]
+    assert memory.latest_public_passages(tmp_path, date(2026, 12, 12)) == []
+    assert memory.latest_public_passages(None, date(2026, 12, 11)) == []
+
+
+def test_pull_requests_are_off_unless_the_assignment_allows_them():
+    base = '[assignment]\norganisation="x"\npersona="a/b"\n[author]\ngithub="z"\n[sources]\nrepos=["a/*"]\n'
+    assert config.parse(base).journal_pr is False
+    with pytest.raises(config.ConfigError, match="needs repo and path"):
+        config.parse(base + "[journal]\npull_request = true\n")
+    ok = config.parse(base + '[journal]\nrepo="a/journal"\npath="/j"\npull_request = true\n')
+    assert ok.journal_pr and ok.journal_repo == "a/journal"
+
+
+def test_problems_new_entry():
+    assert journal.problems(None, "# 11 December 2026\n\n*Draft by Colette from GitHub activity.*\n") == []
+    assert any("status line" in p for p in journal.problems(None, "# 11 December 2026\n\ntext\n"))
+    assert any("title" in p for p in journal.problems(None, "# 2026-12-11\n\n*Draft by Colette.*\n"))
+
+
+def test_problems_never_mark_a_page_as_edited_by_a_person():
+    old = "# 10 December 2026\n\n*Draft by Codex.*\n"
+    assert any("did not say so" in p for p in journal.problems(old, "# 10 December 2026\n\n*Edited by Romain.*\n"))
+
+
+def test_problems_keep_a_persons_edit():
+    old = "# 10 December 2026\n\n*Edited by [Romain](https://github.com/romainfrancois).*\n"
+    assert any("removed" in p for p in journal.problems(old, "# 10 December 2026\n\n*Draft by Colette.*\n"))
+    good = "# 10 December 2026\n\n*Edited by [Romain](https://github.com/romainfrancois); since revised by Colette.*\n"
+    assert journal.problems(old, good) == []
+    assert any("since revised" in p for p in journal.problems(old, "# 10 December 2026\n\n*Edited by Romain.*\n"))
+
+
+def test_problems_an_existing_page_is_only_added_to():
+    old = "# 10 December 2026\n\nline one\nline two\n\n*Draft by Codex.*\n"
+    added = "# 10 December 2026\n\nline one\nline two\nnew line\n\n*Draft by Codex and Colette.*\n"
+    assert journal.problems(old, added) == []
+    reworded = "# 10 December 2026\n\nline 1\nline two\n\n*Draft by Colette.*\n"
+    assert any("changed or removed" in p for p in journal.problems(old, reworded))
+    dropped = "# 10 December 2026\n\nline two\n\n*Draft by Colette.*\n"
+    assert any("changed or removed" in p for p in journal.problems(old, dropped))
+
+
+def test_problems_keep_earlier_credits():
+    old = "# 10 December 2026\n\nx\n\n*Edited by [Romain](https://github.com/romainfrancois); since revised by Claude.*\n"
+    new = "# 10 December 2026\n\nx\n\n*Edited by [Romain](https://github.com/romainfrancois); since revised by Claude and Colette.*\n"
+    assert journal.problems(old, new) == []
+    lost = new.replace("Claude and Colette", "Colette")
+    assert any("earlier credit" in p for p in journal.problems(old, lost))
+
+
+def test_problems_unlinked_references():
+    entry = "# 11 December 2026\n\nMerged [a/b#1](https://github.com/a/b/pull/1) and a/b#2.\n\n*Draft by Colette.*\n"
+    assert journal.problems(None, entry) == ["unlinked reference a/b#2"]
+
+
+def run(cwd, *args):
+    subprocess.run(["git", "-c", "user.name=T", "-c", "user.email=t@e.org", *args], cwd=cwd, check=True, capture_output=True)
+
+
+def test_the_pull_request_is_opened_from_a_throwaway_worktree(tmp_path):
+    origin = tmp_path / "origin.git"
+    run(tmp_path, "init", "--bare", "--initial-branch=main", str(origin))
+    checkout = tmp_path / "journal"
+    run(tmp_path, "clone", str(origin), str(checkout))
+    (checkout / "2026" / "12").mkdir(parents=True)
+    (checkout / "2026" / "12" / "2026-12-10.md").write_text("old\n")
+    run(checkout, "add", "-A")
+    run(checkout, "commit", "-m", "first")
+    run(checkout, "push", "-u", "origin", "main")
+    run(checkout, "remote", "set-head", "origin", "main")
+
+    cfg = config.parse(
+        '[assignment]\norganisation="x"\npersona="a/b"\n[author]\ngithub="z"\n[sources]\nrepos=["a/*"]\n'
+        f'[journal]\nrepo="a/journal"\npath="{checkout}"\npull_request=true\n'
+    )
+    proposal = journal.Proposal(
+        checkout / "2026" / "12" / "2026-12-11.md", "# 11 December 2026\n\n*Draft by Colette.*\n", "Added the day.", [], Result({}, "Codex", "m")
+    )
+    calls = []
+    (tmp_path / "sb").mkdir()
+    url = journal.open_pull_request(
+        cfg, date(2026, 12, 11), proposal, lambda args, cwd: calls.append(args) or "https://github.com/a/journal/pull/1\n", tmp_path / "sb", "Human", "h@e.org"
+    )
+
+    assert url == "https://github.com/a/journal/pull/1"
+    args = calls[0]
+    assert args[:4] == ["pr", "create", "-R", "a/journal"] and "colette/2026-12-11" in args
+    body = args[args.index("--body") + 1]
+    assert "editorial" not in body  # a public pull request never points at the private memory
+    # the branch reached the remote, with the entry, a human author and the provider's trailer
+    show = subprocess.run(["git", "--git-dir", str(origin), "log", "-1", "--format=%an%n%B", "colette/2026-12-11"], capture_output=True, text=True).stdout
+    assert show.startswith("Human") and "Co-authored-by: Codex <noreply@openai.com>" in show
+    # the checkout was left as found: no new file, still on main, worktree gone
+    assert not (checkout / "2026" / "12" / "2026-12-11.md").exists()
+    assert run_out(checkout, "branch", "--show-current") == "main"
+    assert list((tmp_path / "sb").iterdir()) == []
+
+
+def run_out(cwd, *args):
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def test_prompt_contains_only_cleared_passages(tmp_path):
+    for name in ("README.md", "principles.md", "methods/chronicle.md"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(f"# {name}\n")
+    persona = Persona(tmp_path, "abc")
+    text = journal.prompt(persona, config.load(), date(2026, 12, 11), "CONVENTIONS", "EVIDENCE", [{"question": "Q?", "answer": "cleared words"}], None)
+    assert "cleared words" in text and "CONVENTIONS" in text and "EVIDENCE" in text
+    assert "does not exist yet" in text
+    assert "(none: write no reflection" in journal.prompt(persona, config.load(), date(2026, 12, 11), "C", "E", [], None)

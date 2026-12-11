@@ -7,8 +7,9 @@ import textwrap
 from datetime import UTC, date, datetime
 
 from colette import config as config_module
+from colette import github, shell
 from colette import interview as interview_module
-from colette import investigate, memory, persona as persona_module, providers
+from colette import investigate, journal as journal_module, memory, persona as persona_module, providers
 from colette.shell import CommandError
 
 
@@ -34,6 +35,13 @@ def build_parser() -> argparse.ArgumentParser:
     iv.add_argument("--model", help="model to use (default: the provider's)")
     iv.add_argument("--persona-ref", help="branch of the persona repository, to try a change to a method")
     iv.add_argument("--dry-run", action="store_true", help="show the record without saving it in the memory")
+
+    daily = commands.add_parser("daily", help="draft the day's journal entry, and propose it as a pull request if the assignment allows")
+    daily.add_argument("--date", type=_day, help="the day, YYYY-MM-DD (default: today on the author's calendar)")
+    daily.add_argument("--provider", default="codex", help="who runs Colette (default and only one so far: codex)")
+    daily.add_argument("--model", help="model to use (default: the provider's)")
+    daily.add_argument("--persona-ref", help="branch of the persona repository")
+    daily.add_argument("--dry-run", action="store_true", help="show the draft and its checks; open no pull request")
     return parser
 
 
@@ -97,14 +105,58 @@ def cmd_interview(args: argparse.Namespace) -> int:
         print(f"Not saved in the memory ({'--dry-run' if args.dry_run else 'no [memory] path'}). Record: {run_dir / 'record.md'}", file=sys.stderr)
         return 0
     path = memory.save_record(config.memory, day, args.kind, text)
+    passages = interview_module.public_passages(turns)
+    if passages:
+        memory.save_public_passages(path, passages)
     print(f"Record saved: {path}\nRead it, correct it, then commit it in the memory repository.", file=sys.stderr)
     return 0
+
+
+def cmd_daily(args: argparse.Namespace) -> int:
+    config = config_module.load()
+    if args.persona_ref:
+        config = dataclasses.replace(config, persona_ref=args.persona_ref)
+    day = args.date or datetime.now(config.zone()).date()
+    provider = providers.get(args.provider)
+    run_dir = config.workspace / "runs" / f"daily-{day.isoformat()}-{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
+    run_dir.mkdir(parents=True)
+    print(f"Preparing: evidence of {day.isoformat()}, persona, interview passages...", file=sys.stderr)
+    evidence = investigate.render(investigate.gather(config, day))
+    persona = persona_module.fetch(config, config.workspace, run_dir / "persona")
+    passages = memory.latest_public_passages(config.memory, day)
+    print(f"{len(passages)} passage(s) marked public.", file=sys.stderr)
+    print("Colette is drafting...", file=sys.stderr)
+    proposal = journal_module.draft(config, persona, day, evidence, passages, provider, run_dir, args.model)
+    (run_dir / "entry.md").write_text(proposal.text)
+    print(proposal.text)
+    print(f"Summary: {proposal.summary}", file=sys.stderr)
+    for problem in proposal.problems:
+        print(f"problem: {problem}", file=sys.stderr)
+    if proposal.problems:
+        print(f"Not proposed: fix the problems. Draft: {run_dir / 'entry.md'}", file=sys.stderr)
+        return 1
+    if args.dry_run or not config.journal_pr:
+        why = "--dry-run" if args.dry_run else "this assignment does not let Colette open pull requests ([journal] pull_request)"
+        print(f"No pull request opened ({why}). Draft: {run_dir / 'entry.md'}", file=sys.stderr)
+        return 0
+    name = git_config("user.name", config.journal)
+    email = git_config("user.email", config.journal)
+    sandbox = config.workspace / "worktrees"
+    sandbox.mkdir(parents=True, exist_ok=True)
+    url = journal_module.open_pull_request(config, day, proposal, github.run_gh, sandbox, name, email)
+    print(f"Pull request: {url}", file=sys.stderr)
+    return 0
+
+
+def git_config(key: str, cwd) -> str:
+    """The checkout's Git identity: the human stays the commit's author."""
+    return shell.run_text(["git", "config", key], cwd=cwd).strip()
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        return {"investigate": cmd_investigate, "interview": cmd_interview}[args.command](args)
+        return {"investigate": cmd_investigate, "interview": cmd_interview, "daily": cmd_daily}[args.command](args)
     except (config_module.ConfigError, CommandError, providers.ProviderError) as error:
         print(f"colette: {error}", file=sys.stderr)
         return 1

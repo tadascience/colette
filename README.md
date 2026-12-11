@@ -14,8 +14,8 @@ in [`tadascience/team`](https://github.com/tadascience/team/tree/main/colette).
 Another organisation, open-source project or individual contributor
 runs its own assignment with the same persona or a fork of it.
 
-**Status:** early. `colette investigate` and `colette interview` exist.
-Daily journal entries and retrospectives will be built on them.
+**Status:** early. `colette investigate`, `colette interview` and
+`colette daily` exist. Retrospectives, pitches and articles will be built on them.
 
 ## Setup
 
@@ -48,6 +48,9 @@ repos = ["tadascience/*", "jupyter-xeus/xeus-r"]
 
 [journal]
 path = "~/work/journal"          # a checkout of the journal, read for context
+repo = "tadascience/journal"     # its repository on GitHub
+pull_request = true              # may Colette open a pull request with a drafted entry?
+                                 # false (default): she only shows the draft
 
 [memory]
 path = "~/work/editorial"        # the private editorial memory
@@ -91,6 +94,33 @@ The record is saved in `[memory] path` as `interviews/DATE-KIND.md`, never
 overwriting one, and never committed: read it, correct it, then commit it.
 The tool warns when a quotation in the record is not verbatim in the
 transcript.
+
+### Daily journal entry
+
+```sh
+colette daily --dry-run                 # draft today's entry and show it
+colette daily --date 2026-12-10         # a past day; adds to an existing entry
+```
+
+Colette drafts the day's entry from the public evidence and from the
+interview passages marked `public`, following the journal's own
+`AGENTS.md` and `README.md`. Nothing else reaches the journal: not
+`internal` passages, not off-record ones, not private repositories.
+
+A mechanical check refuses a draft that does not end with a status line,
+has no title in the journal's form, leaves a reference unlinked, marks a page
+as edited by a person who did not say so, or **changes or removes any
+existing line** of an entry (an existing page is only added to, and keeps
+every earlier credit in its status line).
+
+**Whether Colette opens a pull request is the assignment's decision**
+(`[journal] pull_request`, default `false`). When it is `true`, she commits
+on a branch in a throwaway worktree, with the journal checkout's Git
+identity as author and the provider's `Co-authored-by` trailer, pushes it
+and opens the pull request. She never merges. The `public` passages are
+kept next to each interview record, in `interviews/DATE-KIND.public.json`,
+built from the marks typed during the interview; edit that file to clear or
+withdraw a passage.
 
 ### Investigate
 
