@@ -32,6 +32,12 @@ fake `gh` and the configuration in `tests/conftest.py`.
   The logged-in `gh` account may see private repositories, so there is
   no default of "everything", and private repositories are dropped even
   when a wildcard matches them.
+- René's log (`rene log --json`, opt-in with `[sources] rene_log`) is read in
+  `rene.py` only for the reviews René *published*, and only through
+  structured fields (repository, number, method, who chose it, agents and
+  models, URLs): never free text, never unpublished reviews or unposted
+  suggestions, and never on a repository outside the sources or not public.
+  Nothing else of René's is called.
 - Mechanical work (searching, counting, rendering evidence) is done in
   code, not by a model. A model interprets the result.
 - The tool reads GitHub and writes to it only through publication, below,

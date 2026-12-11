@@ -45,6 +45,9 @@ timezone = "Europe/Paris"        # the calendar of the days
 # Required. Only these repositories are read: the logged-in gh account
 # may see private ones. `owner/*` matches every repository of an owner.
 repos = ["tadascience/*", "jupyter-xeus/xeus-r"]
+rene_log = true                  # optional: add the reviews René published, and which agents and
+                                 # models did them (from `rene log --json`; default false).
+                                 # Only published reviews, public repositories, structured fields.
 
 [journal]
 path = "~/work/journal"          # a checkout of the journal, read for context
