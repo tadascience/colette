@@ -11,7 +11,8 @@ import re
 from datetime import date
 from pathlib import Path
 
-from colette import git
+from colette import git, github
+from colette.shell import CommandError
 
 
 def previous_interviews(memory: Path | None, before: date, limit: int = 3) -> list[tuple[str, str]]:
@@ -40,6 +41,32 @@ def commit_record(memory: Path, files: list[Path], message: str) -> str:
     git.git(["add", "--", *relative], cwd=memory)
     git.git(["commit", "--quiet", "-m", message, "--", *relative], cwd=memory)
     return git.git(["rev-parse", "--short", "HEAD"], cwd=memory)
+
+
+def remote_repo(memory: Path) -> str | None:
+    """`owner/repo` of the memory repository's `origin`, when it is on GitHub."""
+    try:
+        url = git.git(["remote", "get-url", "origin"], cwd=memory)
+    except CommandError:
+        return None
+    found = re.search(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$", url)
+    return found.group(1) if found else None
+
+
+def push_record(memory: Path, gh=github.run_gh) -> str:
+    """Push the memory repository's current branch to `origin`, only if that is a private repository.
+
+    The memory holds interviews that must never become public by accident, so a remote
+    that is public, unknown or not on GitHub is refused. It uses the human's own git
+    credentials, never Colette's token. Returns `owner/repo`.
+    """
+    repo = remote_repo(memory)
+    if repo is None:
+        raise CommandError("the memory repository's origin is not a GitHub repository: not pushing")
+    if not github.is_private(repo, gh):
+        raise CommandError(f"{repo} is not confirmed private: not pushing the editorial memory")
+    git.git(["push", "--quiet", "origin", "HEAD"], cwd=memory)
+    return repo
 
 
 def public_sidecar(record: Path) -> Path:
