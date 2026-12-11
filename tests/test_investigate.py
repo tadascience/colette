@@ -39,3 +39,12 @@ def test_render_has_counts_and_links(fake_gh):
     assert "| 1 | 0 | 0 | 0 | 0 | 0 |" in text
     assert "[example/a#1](https://github.com/example/a/pull/1) Add x" in text
     assert text.count("(none)") >= 5
+
+
+def test_private_repositories_are_dropped_even_when_a_wildcard_matches(fake_gh):
+    gh = fake_gh(
+        answers={"is:pr created:": [issue_row("example/open", 1, pr=True), issue_row("example/secret", 2, pr=True)]},
+        private=["example/secret"],
+    )
+    e = investigate.gather(config.load(), date(2026, 12, 10), gh)
+    assert [i.ref for i in e.prs_opened] == ["example/open"]

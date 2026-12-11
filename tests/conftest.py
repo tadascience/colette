@@ -46,14 +46,16 @@ def issue_row(repo, number, title="t", pr=False, merged_at=None, user="alice",
 class FakeGh:
     """Answers `gh api` calls from a table keyed by a fragment of the query."""
 
-    def __init__(self, answers=None, closers=None):
+    def __init__(self, answers=None, closers=None, private=()):
+        self.private = set(private)  # repositories that are private
         self.answers = answers or {}  # query fragment -> list of rows
         self.closers = closers or {}  # "repo#n" -> login
         self.calls = []
 
     def __call__(self, args, cwd=None):
         self.calls.append(args)
-        endpoint = args[args.index("--paginate") + 1:]
+        if args[0] == "api" and args[1].startswith("repos/") and "/issues/" not in args[1]:
+            return "true\n" if args[1].removeprefix("repos/") in self.private else "false\n"
         if any(a.startswith("repos/") and a.endswith("/events") for a in args):
             path = next(a for a in args if a.startswith("repos/"))
             repo, number = path.removeprefix("repos/").removesuffix("/events").split("/issues/")

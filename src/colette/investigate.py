@@ -6,6 +6,9 @@ calendar, as dated, sourced evidence. Interpreting it, finding the
 relationships and asking the questions that remain is what Colette does
 with the result.
 
+Only public repositories are read, even when a wildcard in the sources
+would match a private one.
+
 Counting follows the journal's rules (see the journal's `AGENTS.md`):
 an issue closure counts only when the author closed it, and others'
 closures are listed apart.
@@ -37,10 +40,19 @@ class Evidence:
 def gather(config: Config, day: date, gh: GhRunner = github.run_gh) -> Evidence:
     window = github.search_range(day, config.zone())
     who = f"author:{config.author}"
+    public: dict[str, bool] = {}
+
+    def covered(repo: str) -> bool:
+        """In the sources, and public: the logged-in account may see private repositories."""
+        if not config.covers(repo):
+            return False
+        if repo not in public:
+            public[repo] = github.is_public(repo, gh)
+        return public[repo]
 
     def items(extra: str) -> list[Item]:
         found = github.search_items(f"{who} {extra}", gh)
-        return sorted((i for i in found if config.covers(i.repo)), key=lambda i: (i.repo, i.number))
+        return sorted((i for i in found if covered(i.repo)), key=lambda i: (i.repo, i.number))
 
     evidence = Evidence(day, config.author, config.timezone)
     evidence.prs_opened = items(f"is:pr created:{window}")
@@ -56,7 +68,7 @@ def gather(config: Config, day: date, gh: GhRunner = github.run_gh) -> Evidence:
 
     commits = github.search_commits(f"{who} author-date:{window}", gh)
     evidence.commits = sorted(
-        (c for c in commits if not c.is_merge and config.covers(c.repo)),
+        (c for c in commits if not c.is_merge and covered(c.repo)),
         key=lambda c: c.authored_at,
     )
     return evidence

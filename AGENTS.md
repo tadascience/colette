@@ -30,7 +30,8 @@ fake `gh` and the configuration in `tests/conftest.py`.
 
 - Evidence comes only from the repositories listed in `[sources] repos`.
   The logged-in `gh` account may see private repositories, so there is
-  no default of "everything".
+  no default of "everything", and private repositories are dropped even
+  when a wildcard matches them.
 - Mechanical work (searching, counting, rendering evidence) is done in
   code, not by a model. A model interprets the result.
 - The tool reads GitHub and never writes to it. Publication is a human's
