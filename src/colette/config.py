@@ -1,0 +1,123 @@
+"""What Colette is working on: the assignment, in `colette.toml`.
+
+Colette's profession, principles and methods come from a persona
+repository. Everything about where and for whom she works comes from
+this file, found at `COLETTE_CONFIG`, or else
+`~/.config/colette/colette.toml`.
+
+    [assignment]
+    organisation = "tada.science"
+    persona = "tadascience/team"     # repository with the persona
+    persona_ref = "main"
+    persona_dir = "colette"          # her directory in it
+
+    [author]
+    github = "romainfrancois"        # whose activity is chronicled
+    timezone = "Europe/Paris"        # the calendar of the days
+
+    [sources]
+    # Repositories whose activity counts. Required: the logged-in `gh`
+    # account may see private repositories that must never reach a public journal.
+    repos = ["tadascience/*", "jupyter-xeus/xeus-r"]
+
+    [memory]
+    path = "~/work/editorial"        # the private editorial memory
+
+    [privacy]
+    forbidden = ['acme/private-repo\b']   # never in published material
+
+    [paths]
+    workspace = "~/.local/share/colette"  # runs
+"""
+
+import fnmatch
+import os
+import re
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+DEFAULT_PATH = Path.home() / ".config" / "colette" / "colette.toml"
+
+
+class ConfigError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class Config:
+    organisation: str
+    persona: str  # owner/repo
+    author: str  # GitHub login
+    persona_ref: str = "main"
+    persona_dir: str = "colette"
+    timezone: str = "UTC"
+    repos: tuple[str, ...] = ()  # owner/name or owner/*
+    memory: Path | None = None
+    forbidden: tuple[str, ...] = ()
+    workspace: Path = Path.home() / ".local" / "share" / "colette"
+
+    def zone(self) -> ZoneInfo:
+        return ZoneInfo(self.timezone)
+
+    def covers(self, repo: str) -> bool:
+        """Whether a repository (`owner/name`) is in the assignment's sources."""
+        return any(fnmatch.fnmatchcase(repo.lower(), p.lower()) for p in self.repos)
+
+
+def _path(value: str) -> Path:
+    return Path(os.path.expanduser(value))
+
+
+def parse(text: str) -> Config:
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        raise ConfigError(f"colette.toml is not valid TOML: {error}") from error
+    assignment, author = data.get("assignment", {}), data.get("author", {})
+    missing = [f"[assignment] {k}" for k in ("organisation", "persona") if not assignment.get(k)]
+    missing += [f"[author] {k}" for k in ("github",) if not author.get(k)]
+    if not data.get("sources", {}).get("repos"):
+        missing.append("[sources] repos")
+    if missing:
+        raise ConfigError(f"colette.toml needs {', '.join(missing)}")
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", assignment["persona"]):
+        raise ConfigError("colette.toml: [assignment] persona must be owner/repo")
+    zone = author.get("timezone", "UTC")
+    try:
+        ZoneInfo(zone)
+    except ZoneInfoNotFoundError as error:
+        raise ConfigError(f"colette.toml: [author] timezone {zone!r} is unknown") from error
+    forbidden = tuple(data.get("privacy", {}).get("forbidden", []))
+    for pattern in forbidden:
+        try:
+            re.compile(pattern)
+        except re.error as error:
+            raise ConfigError(f"colette.toml: [privacy] forbidden: {pattern!r}: {error}") from error
+    defaults = Config("", "a/b", "")
+    paths, memory = data.get("paths", {}), data.get("memory", {})
+    return Config(
+        organisation=assignment["organisation"],
+        persona=assignment["persona"],
+        persona_ref=assignment.get("persona_ref", defaults.persona_ref),
+        persona_dir=assignment.get("persona_dir", defaults.persona_dir),
+        author=author["github"],
+        timezone=zone,
+        repos=tuple(data.get("sources", {}).get("repos", [])),
+        memory=_path(memory["path"]) if "path" in memory else None,
+        forbidden=forbidden,
+        workspace=_path(paths["workspace"]) if "workspace" in paths else defaults.workspace,
+    )
+
+
+def default_path() -> Path:
+    """Where the configuration is: `COLETTE_CONFIG`, or `~/.config/colette/colette.toml`."""
+    return Path(os.environ.get("COLETTE_CONFIG") or DEFAULT_PATH)
+
+
+def load(path: Path | None = None) -> Config:
+    path = path or default_path()
+    if not path.exists():
+        raise ConfigError(f"No configuration at {path}. Point COLETTE_CONFIG to one.")
+    return parse(path.read_text())

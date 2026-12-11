@@ -1,0 +1,41 @@
+# Agent instructions for colette
+
+`colette` is a command line for an AI technical editor and chronicler.
+Who Colette is comes from a persona repository named in `colette.toml`;
+this repository holds only the tool.
+
+## Build and test
+
+```sh
+pixi run test
+```
+
+Run with English messages (`LANGUAGE=en`). Tests must not use the
+network, the user's `gh` login, or the user's configuration: they use a
+fake `gh` and the configuration in `tests/conftest.py`.
+
+## Conventions
+
+- Plain Python, standard library only. Readable over clever: the code
+  is meant to be read by people learning Python.
+- One module, one job (`src/colette/__init__.py` lists them). Docstrings
+  say why, not only what.
+- Nothing specific to one organisation in the code: names, accounts,
+  repositories and paths come from `colette.toml`.
+- Everything here is public.
+- `shell.py` is a copy of the same module in `tadascience/rene`. The two
+  tools share no code yet; extract it only when both have settled.
+
+## Invariants
+
+- Evidence comes only from the repositories listed in `[sources] repos`.
+  The logged-in `gh` account may see private repositories, so there is
+  no default of "everything".
+- Mechanical work (searching, counting, rendering evidence) is done in
+  code, not by a model. A model interprets the result.
+- The tool reads GitHub and never writes to it. Publication is a human's
+  decision.
+- The editorial memory (interviews, themes) is private and lives outside
+  this repository. Nothing from it is committed here.
+
+Changes to these invariants need a maintainer's review.

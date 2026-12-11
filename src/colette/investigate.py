@@ -1,0 +1,101 @@
+"""Investigate: gather the evidence of a day, without a model.
+
+This is the mechanical half of reconstructing a day. It lists what the
+author opened, merged and closed, and their commits, on the author's
+calendar, as dated, sourced evidence. Interpreting it, finding the
+relationships and asking the questions that remain is what Colette does
+with the result.
+
+Counting follows the journal's rules (see the journal's `AGENTS.md`):
+an issue closure counts only when the author closed it, and others'
+closures are listed apart.
+"""
+
+from dataclasses import dataclass, field
+from datetime import date
+from zoneinfo import ZoneInfo
+
+from colette import github
+from colette.config import Config
+from colette.github import Commit, GhRunner, Item
+
+
+@dataclass
+class Evidence:
+    day: date
+    author: str
+    timezone: str
+    prs_opened: list[Item] = field(default_factory=list)
+    prs_merged: list[Item] = field(default_factory=list)
+    prs_closed_unmerged: list[Item] = field(default_factory=list)
+    issues_opened: list[Item] = field(default_factory=list)
+    issues_closed: list[Item] = field(default_factory=list)  # closed by the author
+    issues_closed_by_others: list[tuple[Item, str | None]] = field(default_factory=list)
+    commits: list[Commit] = field(default_factory=list)  # without merge commits
+
+
+def gather(config: Config, day: date, gh: GhRunner = github.run_gh) -> Evidence:
+    window = github.search_range(day, config.zone())
+    who = f"author:{config.author}"
+
+    def items(extra: str) -> list[Item]:
+        found = github.search_items(f"{who} {extra}", gh)
+        return sorted((i for i in found if config.covers(i.repo)), key=lambda i: (i.repo, i.number))
+
+    evidence = Evidence(day, config.author, config.timezone)
+    evidence.prs_opened = items(f"is:pr created:{window}")
+    evidence.prs_merged = items(f"is:pr is:merged merged:{window}")
+    evidence.prs_closed_unmerged = items(f"is:pr is:closed is:unmerged closed:{window}")
+    evidence.issues_opened = items(f"is:issue created:{window}")
+    for issue in items(f"is:issue is:closed closed:{window}"):
+        closer = github.closed_by(issue.repo, issue.number, gh)
+        if closer == config.author:
+            evidence.issues_closed.append(issue)
+        else:
+            evidence.issues_closed_by_others.append((issue, closer))
+
+    commits = github.search_commits(f"{who} author-date:{window}", gh)
+    evidence.commits = sorted(
+        (c for c in commits if not c.is_merge and config.covers(c.repo)),
+        key=lambda c: c.authored_at,
+    )
+    return evidence
+
+
+def _link(item: Item) -> str:
+    return f"[{item.ref}]({item.url}) {item.title}"
+
+
+def render(evidence: Evidence) -> str:
+    """The evidence as Markdown, grouped by repository, with counts first."""
+    e = evidence
+    zone = ZoneInfo(e.timezone)
+    lines = [
+        f"# Evidence for {e.day.isoformat()}",
+        "",
+        f"Activity of @{e.author} on GitHub, on the calendar of {e.timezone}. "
+        "Gathered mechanically; not interpreted.",
+        "",
+        "| Pull requests opened | merged | closed unmerged | Issues opened | closed by the author | Commits |",
+        "| ---: | ---: | ---: | ---: | ---: | ---: |",
+        f"| {len(e.prs_opened)} | {len(e.prs_merged)} | {len(e.prs_closed_unmerged)} "
+        f"| {len(e.issues_opened)} | {len(e.issues_closed)} | {len(e.commits)} |",
+        "",
+    ]
+    sections = [
+        ("Pull requests opened", e.prs_opened),
+        ("Pull requests merged", e.prs_merged),
+        ("Pull requests closed without merging", e.prs_closed_unmerged),
+        ("Issues opened", e.issues_opened),
+        ("Issues closed by the author", e.issues_closed),
+    ]
+    for title, items in sections:
+        lines.append(f"## {title}\n")
+        lines += [f"- {_link(i)}" for i in items] or ["(none)"]
+        lines.append("")
+    lines.append("## Issues closed by someone else (not counted)\n")
+    lines += [f"- {_link(i)} (closed by @{who or 'unknown'})" for i, who in e.issues_closed_by_others] or ["(none)"]
+    lines += ["", "## Commits (without merge commits)\n"]
+    lines += [f"- {c.authored_at.astimezone(zone).strftime('%H:%M')} {c.repo} [{c.sha[:7]}]({c.url}) {c.message}" for c in e.commits] or ["(none)"]
+    lines.append("")
+    return "\n".join(lines)

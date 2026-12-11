@@ -1,0 +1,6 @@
+#!/bin/sh
+# Run Colette's CLI from anywhere, in its pixi environment.
+self=$(readlink -f "$0")
+root=$(cd "$(dirname "$self")/.." && pwd -P)
+COLETTE_CALLER_DIR=$PWD exec pixi run --manifest-path "$root/pixi.toml" --frozen \
+  python -m colette "$@"
