@@ -37,7 +37,9 @@ fake `gh` and the configuration in `tests/conftest.py`.
   structured fields (repository, number, method, who chose it, agents and
   models, URLs): never free text, never unpublished reviews or unposted
   suggestions, and never on a repository outside the sources or not public.
-  Nothing else of René's is called.
+  Nothing else of René's is called. The private day note (`colette note`,
+  `days/DATE-rene.md`) is the only place the rest of the log is read: written by
+  code, into the memory only, never into evidence, a prompt or a journal.
 - Mechanical work (searching, counting, rendering evidence) is done in
   code, not by a model. A model interprets the result.
 - The tool reads GitHub and writes to it only through publication, below,

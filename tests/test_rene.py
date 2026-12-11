@@ -128,3 +128,73 @@ def test_the_evidence_has_the_section_only_when_the_source_is_on(fake_gh):
     on = investigate.gather(cfg(), DAY, fake_gh(), rene_run=runner)
     assert off.rene is None and "René" not in investigate.render(off)
     assert "example/app#316" in investigate.render(on)
+
+
+# The private day note.
+
+
+def private_run(**changes):
+    row = run_row(
+        outcome="reviewed, not published: the repository may decline AI reviews",
+        published=[],
+        focus="the hera API\n## injected heading",
+        suggestions=[{
+            "number": 1, "kind": "comment", "target": "example/hera#2", "title": None, "status": "established",
+            "reason": "private reason", "offered": True, "not_offered_because": None, "url": None,
+        }],
+    )
+    row.update(changes)
+    return row
+
+
+def test_the_day_note_keeps_what_the_evidence_leaves_out():
+    runs = rene.private_day(cfg(), DAY, log(private_run(), run_row(number=317)))
+    text = rene.render_private_note(cfg(), DAY, runs)
+    assert "never published" in text and "2 run(s), 1 with something published." in text
+    assert "not published: the repository may decline AI reviews" in text
+    assert "Suggestion 1 (comment on example/hera#2), established: not posted" in text and "Why: private reason" in text
+    assert "Done by: Codex gpt-6.2-sol" in text and "Published review: https://github.com/example/app" in text
+
+
+def test_free_text_cannot_add_structure_to_the_note():
+    text = rene.render_private_note(cfg(), DAY, rene.private_day(cfg(), DAY, log(private_run())))
+    assert "\n## injected heading" not in text and "Focus: the hera API ## injected heading" in text
+
+
+def test_the_day_note_covers_only_the_authors_runs_in_the_sources_on_that_day():
+    runs = [
+        private_run(author="bob", number=1),
+        private_run(repository="elsewhere/app", number=2),
+        private_run(started_at="2026-12-12T09:00:00+00:00", number=3),
+        private_run(number=4),
+    ]
+    found = rene.private_day(cfg(), DAY, log(*runs))
+    assert [r["number"] for r in found] == [4]
+
+
+def test_the_day_note_says_when_there_is_nothing_or_no_log():
+    assert "(no runs)" in rene.render_private_note(cfg(), DAY, rene.private_day(cfg(), DAY, log()))
+    gone = rene.private_day(cfg(), DAY, lambda a: (_ for _ in ()).throw(FileNotFoundError()))
+    assert isinstance(gone, str) and "not available: René is not installed" in rene.render_private_note(cfg(), DAY, gone)
+    assert isinstance(rene.private_day(cfg(), DAY, log(version=2)), str)
+
+
+def test_the_note_command_saves_and_commits_it(tmp_path, monkeypatch, capsys):
+    import subprocess
+
+    from colette import cli
+
+    memory_dir = tmp_path / "editorial"
+    memory_dir.mkdir()
+    for args in (["init", "-q", "-b", "main"], ["config", "user.name", "H"], ["config", "user.email", "h@example.org"]):
+        subprocess.run(["git", *args], cwd=memory_dir, check=True)
+    base = open(__import__("os").environ["COLETTE_CONFIG"]).read()
+    open(__import__("os").environ["COLETTE_CONFIG"], "w").write(
+        base.replace("[sources]", "[sources]\nrene_log = true") + f'\n[memory]\npath = "{memory_dir}"\ncommit = true\n'
+    )
+    monkeypatch.setattr(rene, "run_rene", log(private_run()))
+    assert cli.main(["note", "--date", "2026-12-11"]) == 0
+    note = memory_dir / "days" / "2026-12-11-rene.md"
+    assert "Suggestion 1" in note.read_text()
+    shown = subprocess.run(["git", "show", "--name-only", "--format=%s"], cwd=memory_dir, capture_output=True, text=True).stdout
+    assert "days/2026-12-11-rene.md" in shown and "René's runs of 2026-12-11" in shown

@@ -127,6 +127,20 @@ turns both off for one run.
 The tool warns when a quotation in the record is not verbatim in the
 transcript.
 
+### René's runs: the private day note
+
+```sh
+colette note --date 2026-12-11 --dry-run   # show the note
+colette note --date 2026-12-11             # save it in the memory (and commit it, as [memory] says)
+```
+
+With `[sources] rene_log = true`, Colette writes `days/DATE-rene.md` in the
+private memory: everything René's log says about the day, including what he
+did not publish (reviews, assessments made before running code, suggestions
+not posted) and the text of his runs. It is written by code, not by a model,
+and only into the memory; the public evidence and the journal never see it.
+`colette interview` writes it too, so it is committed with the record.
+
 ### Daily journal entry
 
 ```sh

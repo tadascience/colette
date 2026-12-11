@@ -95,6 +95,15 @@ def latest_public_passages(memory: Path | None, day: date) -> list[dict]:
     return passages
 
 
+def save_day_note(memory: Path, day: date, text: str) -> Path:
+    """Write the private day note, replacing the one of the same day: it is derived, and git keeps the earlier ones."""
+    folder = memory / "days"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{day.isoformat()}-rene.md"
+    path.write_text(text)
+    return path
+
+
 def save_record(memory: Path, day: date, kind: str, text: str) -> Path:
     """Write an interview record as a new file; never overwrite one."""
     folder = memory / "interviews"
