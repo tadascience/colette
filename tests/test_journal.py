@@ -59,8 +59,8 @@ def test_problems_keep_a_persons_edit():
 
 def test_colette_may_revise_a_page_but_not_the_authors_first_person_words():
     old = "# 10 December 2026\n\nThe day was busy.\n\nI think the split will pay off.\nIt adds some sync cost.\n\n*Draft by Codex.*\n"
-    revised = "# 10 December 2026\n\nA different summary.\n\n## Reflections\n\nI think the split will pay off.\nIt adds some sync cost.\n\n*Draft by Codex and Colette.*\n"
-    assert journal.problems(old, revised) == []  # reworded summary, reorganised, own words kept
+    revised = "# 10 December 2026\n\nA different summary.\n\nI think the split will pay off.\nIt adds some sync cost.\n\n*Draft by Codex and Colette.*\n"
+    assert journal.problems(old, revised) == []  # reworded summary, own words kept, no heading of their own
     reworded = revised.replace("will pay off", "is worthwhile")
     assert any("own words" in p for p in journal.problems(old, reworded))
     dropped = "# 10 December 2026\n\nA different summary.\n\n*Draft by Colette.*\n"
@@ -153,3 +153,15 @@ def test_the_default_branch_comes_from_the_remote(tmp_path):
     run(checkout, "commit", "--allow-empty", "-m", "first")
     run(checkout, "push", "origin", "trunk")
     assert git.default_branch(checkout) == "trunk"
+
+
+def test_a_new_heading_above_the_authors_own_words_is_refused():
+    old = "# 10 December 2026\n\n## summary\n\nI think this will pay off.\n\n## xeus-r\n\n*Edited by [R](https://x).*\n"
+    kept = old.replace("## xeus-r", "## xeus-r")
+    drafted = old.replace("## summary\n\nI think", "## summary\n\nA summary.\n\n## Romain's reflections\n\nI think")
+    assert journal.problems(old, kept.replace("*Edited by [R](https://x).*", "*Edited by [R](https://x); since revised by Colette.*")) == []
+    found = journal.problems(old, drafted.replace("*Edited by [R](https://x).*", "*Edited by [R](https://x); since revised by Colette.*"))
+    assert any("heading was added above the author's own words" in p for p in found)
+    # a summary paragraph between the heading and the words is fine, as is a heading the entry already had
+    ok = old.replace("## summary\n\nI think", "## summary\n\nA summary.\n\nI think").replace("*Edited by [R](https://x).*", "*Edited by [R](https://x); since revised by Colette.*")
+    assert journal.problems(old, ok) == []
