@@ -76,7 +76,7 @@ def run(session: Session) -> Result:
     env = english_env()
     env["CODEX_HOME"] = str(home)
     # Credentials the session must not see.
-    for name in ("GH_TOKEN", "GITHUB_TOKEN"):
+    for name in ("GH_TOKEN", "GITHUB_TOKEN", "COLETTE_GH_TOKEN"):
         env.pop(name, None)
 
     with open(work / "events.jsonl", "wb") as events, open(work / "stderr.txt", "wb") as stderr:

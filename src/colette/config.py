@@ -30,6 +30,14 @@ this file, found at `COLETTE_CONFIG`, or else
     [memory]
     path = "~/work/editorial"        # the private editorial memory
 
+    [publication]
+    # Optional. Without it, pull requests are opened under the identity of the
+    # journal checkout (the author). With it, Colette opens them from their own
+    # GitHub account, through a fork, with a token that can open pull requests
+    # and nothing else (`colette auth` checks).
+    account = "colette-tada"
+    keychain_service = "tada.colette.github-token"
+
     [privacy]
     forbidden = ['acme/private-repo\b']   # never in published material
 
@@ -66,6 +74,8 @@ class Config:
     journal: Path | None = None
     journal_repo: str = ""  # owner/repo of the journal on GitHub
     journal_pr: bool = False  # the assignment lets Colette open pull requests on it
+    account: str = ""  # Colette's own GitHub account; empty: pull requests go out under the author
+    keychain_service: str = "colette.github-token"
     memory: Path | None = None
     forbidden: tuple[str, ...] = ()
     workspace: Path = Path.home() / ".local" / "share" / "colette"
@@ -104,6 +114,9 @@ def parse(text: str) -> Config:
         raise ConfigError("colette.toml: [journal] repo must be owner/repo")
     if data.get("journal", {}).get("pull_request") and not (journal_repo and data["journal"].get("path")):
         raise ConfigError("colette.toml: [journal] pull_request needs repo and path")
+    publication = data.get("publication", {})
+    if publication.get("account") and not (journal_repo and data.get("journal", {}).get("pull_request")):
+        raise ConfigError("colette.toml: [publication] account needs [journal] repo and pull_request")
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", assignment["persona"]):
         raise ConfigError("colette.toml: [assignment] persona must be owner/repo")
     zone = author.get("timezone", "UTC")
@@ -131,6 +144,8 @@ def parse(text: str) -> Config:
         journal=_path(journal["path"]) if "path" in journal else None,
         journal_repo=journal.get("repo", ""),
         journal_pr=bool(journal.get("pull_request", False)),
+        account=publication.get("account", ""),
+        keychain_service=publication.get("keychain_service", defaults.keychain_service),
         memory=_path(memory["path"]) if "path" in memory else None,
         forbidden=forbidden,
         workspace=_path(paths["workspace"]) if "workspace" in paths else defaults.workspace,

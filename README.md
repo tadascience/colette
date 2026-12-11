@@ -55,6 +55,10 @@ pull_request = true              # may Colette open a pull request with a drafte
 [memory]
 path = "~/work/editorial"        # the private editorial memory
 
+[publication]                     # optional: see "Publishing as Colette"
+account = "colette-tada"
+keychain_service = "tada.colette.github-token"
+
 [privacy]
 forbidden = ['acme/private-repo\b']   # never in published material
 
@@ -138,6 +142,27 @@ and opens the pull request. She never merges. The `public` passages are
 kept next to each interview record, in `interviews/DATE-KIND.public.json`,
 built from the marks typed during the interview; edit that file to clear or
 withdraw a passage.
+
+### Publishing as Colette
+
+By default a pull request goes out under the identity of the journal checkout (you).
+With `[publication] account`, Colette opens it from **their own GitHub account**, through a fork:
+
+```sh
+security add-generic-password -a colette-tada -s tada.colette.github-token -w   # once; paste the token
+colette auth                                                                     # checks, publishes nothing
+```
+
+The token is a classic token with the `public_repo` scope **only**. The account
+has no write access to the organisation's repositories, so GitHub refuses any
+push there; the branch goes to `colette-tada/journal` (created on first use) and
+the pull request is opened from it. `colette auth`, and every publication,
+refuse to go on unless the token belongs to the account, has exactly that
+scope, and the account cannot push to the journal. The token is read only at
+publication (`COLETTE_GH_TOKEN` overrides the Keychain), reaches `gh` and
+`git` through their environment, and `gh` is run only for the few commands the
+tool needs: anything else is refused. It never reaches a model session. The
+commit's author stays the human, with the provider's `Co-authored-by` trailer.
 
 ### Investigate
 

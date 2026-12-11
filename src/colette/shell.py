@@ -20,7 +20,7 @@ def english_env() -> dict[str, str]:
     return env
 
 
-def run(args: list[str], cwd: Path | None = None, input: bytes | None = None) -> bytes:
+def run(args: list[str], cwd: Path | None = None, input: bytes | None = None, env: dict[str, str] | None = None) -> bytes:
     """Run a command and return its standard output as bytes.
 
     Raises CommandError, with the command's standard error, when it fails.
@@ -30,7 +30,7 @@ def run(args: list[str], cwd: Path | None = None, input: bytes | None = None) ->
         cwd=cwd,
         input=input,
         capture_output=True,
-        env=english_env(),
+        env=env if env is not None else english_env(),
     )
     if result.returncode != 0:
         message = result.stderr.decode(errors="replace").strip()
@@ -38,6 +38,6 @@ def run(args: list[str], cwd: Path | None = None, input: bytes | None = None) ->
     return result.stdout
 
 
-def run_text(args: list[str], cwd: Path | None = None) -> str:
+def run_text(args: list[str], cwd: Path | None = None, env: dict[str, str] | None = None) -> str:
     """Run a command and return its standard output as text."""
-    return run(args, cwd=cwd).decode()
+    return run(args, cwd=cwd, env=env).decode()

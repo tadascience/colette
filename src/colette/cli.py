@@ -9,7 +9,7 @@ from datetime import UTC, date, datetime
 from colette import config as config_module
 from colette import github, shell
 from colette import interview as interview_module
-from colette import investigate, journal as journal_module, memory, persona as persona_module, providers
+from colette import investigate, journal as journal_module, memory, persona as persona_module, providers, publish
 from colette.progress import Progress, with_events
 from colette.shell import CommandError
 
@@ -43,6 +43,8 @@ def build_parser() -> argparse.ArgumentParser:
     daily.add_argument("--model", help="model to use (default: the provider's)")
     daily.add_argument("--persona-ref", help="branch of the persona repository")
     daily.add_argument("--dry-run", action="store_true", help="show the draft and its checks; open no pull request")
+
+    commands.add_parser("auth", help="check Colette's GitHub account and token, without publishing")
     return parser
 
 
@@ -152,8 +154,26 @@ def cmd_daily(args: argparse.Namespace) -> int:
     email = git_config("user.email", config.journal)
     sandbox = config.workspace / "worktrees"
     sandbox.mkdir(parents=True, exist_ok=True)
-    url = journal_module.open_pull_request(config, day, proposal, github.run_gh, sandbox, name, email)
+    if config.account:
+        token = publish.read_token(config)
+        url = publish.open_pull_request(config, day, proposal, publish.GhAs(token, config), token, sandbox, name, email)
+    else:
+        url = journal_module.open_pull_request(config, day, proposal, github.run_gh, sandbox, name, email)
     print(f"Pull request: {url}", file=sys.stderr)
+    return 0
+
+
+def cmd_auth(args: argparse.Namespace) -> int:
+    config = config_module.load()
+    if not config.account:
+        raise config_module.ConfigError("colette.toml: no [publication] account: pull requests go out under the author's identity")
+    gh = publish.GhAs(publish.read_token(config), config)
+    found = publish.problems(gh, config)
+    for problem in found:
+        print(f"problem: {problem}", file=sys.stderr)
+    if found:
+        return 1
+    print(f"ok: {config.account}, scope public_repo only, no push access to {config.journal_repo}")
     return 0
 
 
@@ -165,7 +185,7 @@ def git_config(key: str, cwd) -> str:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        return {"investigate": cmd_investigate, "interview": cmd_interview, "daily": cmd_daily}[args.command](args)
-    except (config_module.ConfigError, CommandError, providers.ProviderError) as error:
+        return {"investigate": cmd_investigate, "interview": cmd_interview, "daily": cmd_daily, "auth": cmd_auth}[args.command](args)
+    except (config_module.ConfigError, CommandError, providers.ProviderError, publish.PublishError) as error:
         print(f"colette: {error}", file=sys.stderr)
         return 1

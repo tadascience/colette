@@ -13,6 +13,7 @@ import re
 import shutil
 import tempfile
 from collections.abc import Callable
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -172,10 +173,21 @@ def draft(
     return Proposal(path, text, str(result.output["summary"]).strip(), problems(current, text), result)
 
 
-def open_pull_request(config: Config, day: date, proposal: Proposal, gh: GhRunner, sandbox: Path, name: str, email: str) -> str:
-    """Commit the entry on a branch, in a throwaway worktree, push it and open the pull request.
+def pull_request_body(day: date, proposal: Proposal) -> str:
+    """The pull request's text. It is public: it never points at the private editorial memory."""
+    return (
+        f"Colette's draft of the entry for {day.isoformat()}, from public GitHub activity and the "
+        f"interview passages marked public.\n\n{proposal.summary}\n\n"
+        "A draft for Romain to edit. The status line says who drafted it."
+    )
 
-    Returns the pull request's URL. The journal checkout itself is left as it was found.
+
+@contextmanager
+def entry_branch(config: Config, day: date, proposal: Proposal, sandbox: Path, name: str, email: str):
+    """Commit the entry on a new branch, in a throwaway worktree of the journal checkout.
+
+    Yields (worktree, branch, base). The checkout itself is left as it was found, and the worktree
+    is removed afterwards. Nothing is pushed here.
     """
     journal = config.journal
     git.git(["fetch", "--quiet", "origin"], cwd=journal)
@@ -183,7 +195,7 @@ def open_pull_request(config: Config, day: date, proposal: Proposal, gh: GhRunne
     branch = f"colette/{day.isoformat()}"
     worktree = Path(tempfile.mkdtemp(prefix=f"journal-{day.isoformat()}-", dir=sandbox))
     try:
-        git.git(["worktree", "add", "--quiet", "-b", branch, str(worktree), f"origin/{base}"], cwd=journal)
+        git.git(["worktree", "add", "--quiet", "-B", branch, str(worktree), f"origin/{base}"], cwd=journal)
         target = worktree / proposal.path.relative_to(journal)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(proposal.text)
@@ -193,13 +205,22 @@ def open_pull_request(config: Config, day: date, proposal: Proposal, gh: GhRunne
         if trailer:
             message += f"\nCo-authored-by: {trailer}\n"
         git.git(["-c", f"user.name={name}", "-c", f"user.email={email}", "commit", "--quiet", "-m", message], cwd=worktree)
-        git.git(["push", "--quiet", "-u", "origin", branch], cwd=worktree)
-        body = (
-            f"Colette's draft of the entry for {day.isoformat()}, from public GitHub activity and the "
-            f"interview passages marked public.\n\n{proposal.summary}\n\n"
-            "A draft for Romain to edit. The status line says who drafted it."
-        )
-        return gh(["pr", "create", "-R", config.journal_repo, "--base", base, "--head", branch, "--title", f"Journal: {day.isoformat()}", "--body", body], worktree).strip().splitlines()[-1]
+        yield worktree, branch, base
     finally:
         shutil.rmtree(worktree, ignore_errors=True)
         git.git(["worktree", "prune"], cwd=journal)
+        try:
+            git.git(["branch", "-D", branch], cwd=journal)  # the branch was ours: leave the checkout as found
+        except shell.CommandError:
+            pass
+
+
+def open_pull_request(config: Config, day: date, proposal: Proposal, gh: GhRunner, sandbox: Path, name: str, email: str) -> str:
+    """Push the branch to the journal's own remote and open the pull request, as the checkout's identity.
+
+    Returns the pull request's URL. For Colette's own account, see `colette.publish`.
+    """
+    with entry_branch(config, day, proposal, sandbox, name, email) as (worktree, branch, base):
+        git.git(["push", "--quiet", "-u", "origin", branch], cwd=worktree)
+        args = ["pr", "create", "-R", config.journal_repo, "--base", base, "--head", branch, "--title", f"Journal: {day.isoformat()}", "--body", pull_request_body(day, proposal)]
+        return gh(args, worktree).strip().splitlines()[-1]
