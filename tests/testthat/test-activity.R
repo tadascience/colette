@@ -73,6 +73,14 @@ test_that("refreshing writes the files and fills the days in between", {
   expect_equal(read.csv(file.path(j$root, "2026/github-events-by-repo.csv")), by_repo)
 })
 
+test_that("a day collected before it was over is collected again", {
+  j <- local_journal()
+  refresh_activity(j, "2026-12-09", fake_github())
+  late <- fake_github(prs = list(gh_item("ada/engine", 1, "Late", "2026-12-09T21:00:00Z")))
+  refresh_activity(j, day, late)
+  expect_equal(read.csv(file.path(j$root, "2026/12/github-events.csv"))$pr_opened, c(1, 0))
+})
+
 test_that("a failed collection writes nothing", {
   j <- local_journal()
   expect_error(refresh_activity(j, day, function(...) stop("offline")), "offline")

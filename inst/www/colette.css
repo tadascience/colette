@@ -23,7 +23,9 @@
   height: 100%; resize: none; font-family: var(--bs-font-monospace); font-size: .875rem; line-height: 1.6;
 }
 .colette-preview { width: 100%; height: 100%; border: 0; background: #fff; }
-.colette-diff { font-family: var(--bs-font-monospace); font-size: .8rem; white-space: pre-wrap; max-height: 22rem; overflow: auto; }
+.colette-diff { font-family: var(--bs-font-monospace); font-size: .8rem; max-height: 14rem; overflow: auto; }
+.colette-diff div { white-space: pre-wrap; min-height: 1.2em; }
+.colette-draft { flex: 0 0 auto; }
 .colette-diff .added { background: #dcfce7; color: #14532d; }
 .colette-diff .removed { background: #fee2e2; color: #7f1d1d; }
 .colette-turn { max-width: 46rem; margin-bottom: 1rem; }

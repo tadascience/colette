@@ -30,6 +30,7 @@ start of the month or of the year, with \code{pr_opened}, \code{pr_merged}, \cod
 }
 
 A row says that the day was checked, so a day is never filled in with zeros without
-looking: when the files stop before \code{date}, the days in between are collected too. Days
+looking: when the files stop before \code{date}, the days in between are collected too, and the last day they
+have, which may not have been over when it was collected. Days
 before the first row of a file are not covered, and stay so.
 }

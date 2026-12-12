@@ -17,17 +17,20 @@ app_ui <- function(journal) {
     bslib::navset_card_underline(
       id = "tab", full_screen = TRUE,
       bslib::nav_panel("Write", value = "write", write_ui()),
-      bslib::nav_panel("Activity", value = "activity", activity_ui()),
-      bslib::nav_panel("Interview", value = "interview", shiny::uiOutput("interview")),
-      bslib::nav_panel("Graphs", value = "graphs", graphs_ui())
+      bslib::nav_panel("Activity", value = "activity", scrolling(activity_ui())),
+      bslib::nav_panel("Interview", value = "interview", scrolling(shiny::uiOutput("interview"))),
+      bslib::nav_panel("Graphs", value = "graphs", scrolling(graphs_ui()))
     )
   )
 }
 
+# A tab as long as what it holds, which scrolls. Otherwise its parts are squeezed to fit the window.
+scrolling <- function(...) bslib::card_body(fillable = FALSE, ...)
+
 write_ui <- function() {
   bslib::card_body(
     padding = 0, gap = "0.5rem", fillable = TRUE,
-    shiny::uiOutput("draft"),
+    htmltools::div(class = "colette-draft", shiny::uiOutput("draft")),
     bslib::layout_columns(
       col_widths = c(6, 6), fill = TRUE, min_height = "420px",
       htmltools::div(class = "colette-editor", shiny::uiOutput("editor", fill = TRUE, style = "height:100%")),
@@ -251,9 +254,9 @@ interview_view <- function(journal, interview, others, has_ai, busy) {
 
 draft_view <- function(draft, current) {
   problems <- draft$problems
-  bslib::card(
-    class = "mb-0",
-    bslib::card_header(htmltools::strong("A draft by Colette"), " \u2014 ", draft$note),
+  htmltools::div(
+    class = "border-bottom p-3 d-flex flex-column gap-2",
+    htmltools::div(htmltools::strong("A draft by Colette"), " \u2014 ", draft$note),
     if (nrow(problems)) htmltools::div(
       class = paste("alert mb-0", if (draft$usable) "alert-warning" else "alert-danger"),
       if (!draft$usable) htmltools::p("This draft cannot be used. Ask for another."),

@@ -151,7 +151,8 @@ keep_activity <- function(journal, activity, from, to) {
 #'   `commits`.
 #'
 #' A row says that the day was checked, so a day is never filled in with zeros without
-#' looking: when the files stop before `date`, the days in between are collected too. Days
+#' looking: when the files stop before `date`, the days in between are collected too, and the last day they
+#' have, which may not have been over when it was collected. Days
 #' before the first row of a file are not covered, and stay so.
 #'
 #' @inheritParams collect_activity
@@ -228,7 +229,8 @@ first_missing <- function(counts, start, date) {
   if (date < min(covered)) {
     cli::cli_abort("The activity files start on {min(covered)}, after {date}.")
   }
-  min(max(covered) + 1, date)
+  # The last row may have been written before its day was over: collect that day again.
+  min(max(covered), date)
 }
 
 merge_days <- function(old, new, start) {
