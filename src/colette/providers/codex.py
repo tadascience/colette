@@ -88,12 +88,14 @@ def run(session: Session) -> Result:
             env=env,
         )
         timed_out = threading.Event()
+        timeout = session.timeout or TIMEOUT_SECONDS
+        trouble = ""  # the last error Codex reported, to explain a failure
 
         def stop():
             timed_out.set()
             process.kill()
 
-        watchdog = threading.Timer(TIMEOUT_SECONDS, stop)
+        watchdog = threading.Timer(timeout, stop)
         watchdog.start()
         try:
             process.stdin.write(session.prompt.encode())
@@ -102,17 +104,19 @@ def run(session: Session) -> Result:
             for line in process.stdout:
                 events.write(line)
                 events.flush()
-                if session.progress:
-                    event = progress_event(line)
-                    if event:
-                        session.progress(event)
+                event = progress_event(line)
+                if event and event.kind == "error":
+                    trouble = event.text
+                if event and session.progress:
+                    session.progress(event)
             returncode = process.wait()
         finally:
             watchdog.cancel()
+    reason = f": {trouble}" if trouble else ""
     if timed_out.is_set():
-        raise ProviderError(f"Codex did not finish within {TIMEOUT_SECONDS // 60} minutes")
+        raise ProviderError(f"Codex did not finish within {timeout} seconds{reason}")
     if returncode != 0:
-        raise ProviderError(f"Codex failed (exit {returncode}); see {work / 'stderr.txt'}")
+        raise ProviderError(f"Codex failed (exit {returncode}){reason}; see {work}")
     try:
         output = json.loads(last_message.read_text())
     except (OSError, json.JSONDecodeError) as error:
@@ -129,6 +133,10 @@ def progress_event(line: bytes) -> Event | None:
         data = json.loads(line)
     except (json.JSONDecodeError, UnicodeDecodeError):
         return None
+    if data.get("type") == "error":
+        return Event("error", data.get("message") or "unknown error")
+    if data.get("type") == "turn.failed":
+        return Event("error", (data.get("error") or {}).get("message") or "the turn failed")
     item = data.get("item") or {}
     kind = item.get("type")
     if data.get("type") == "item.completed" and kind == "agent_message":

@@ -1,3 +1,4 @@
+import json
 from datetime import date
 from pathlib import Path
 
@@ -6,7 +7,7 @@ import pytest
 from colette import config, interview, memory
 from colette.interview import Turn
 from colette.persona import Persona
-from colette.providers import Result
+from colette.providers import ProviderError, Result
 
 
 def persona(tmp_path) -> Persona:
@@ -75,6 +76,35 @@ def test_the_interview_is_bounded(tmp_path):
     # n questions, then a forced closing message
     assert sum(t.speaker == "colette" for t in turns) == n + 1
     assert "close the interview now" in provider.prompts[-1]
+
+
+class Flaky(Script):
+    """A provider that raises the exceptions in its list."""
+
+    def __call__(self, session):
+        if isinstance(self.outputs[0], BaseException):
+            raise self.outputs.pop(0)
+        return super().__call__(session)
+
+
+@pytest.mark.parametrize("failure", [ProviderError("429"), KeyboardInterrupt()])
+def test_an_interrupted_interview_keeps_the_answers(tmp_path, failure):
+    provider = Flaky([{"message": "Why?", "finished": False}, failure])
+    with pytest.raises(type(failure)):
+        interview.conduct("B", config.load(), tmp_path, provider, answers("because"), lambda t: None)
+    saved = json.loads((tmp_path / "transcript.json").read_text())
+    assert [t["text"] for t in saved] == ["Why?", "because"]
+    assert "because" in (tmp_path / "transcript.md").read_text()
+
+
+def test_a_failed_turn_can_be_tried_again(tmp_path):
+    provider = Flaky([ProviderError("429"), ProviderError("429 again"), {"message": "Thanks.", "finished": True}])
+    errors = []
+    turns, results = interview.conduct(
+        "B", config.load(), tmp_path, provider, answers(), lambda t: None, retry=lambda e: errors.append(str(e)) or True
+    )
+    assert errors == ["429", "429 again"]
+    assert [t.text for t in turns] == ["Thanks."] and len(results) == 1
 
 
 def test_unverified_quotes():
