@@ -1,3 +1,8 @@
-.pixi/
-__pycache__/
-.pytest_cache/
+.Rproj.user
+.Rhistory
+.DS_Store
+inst/doc
+/doc/
+/Meta/
+*.Rcheck/
+*.tar.gz

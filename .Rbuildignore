@@ -1,0 +1,7 @@
+^design$
+^AGENTS\.md$
+^CLAUDE\.md$
+^LICENSE\.md$
+^\.gitignore$
+^.*\.Rproj$
+^\.Rproj\.user$
