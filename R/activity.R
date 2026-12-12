@@ -169,9 +169,16 @@ refresh_activity <- function(journal, date = NULL, api = gh::gh) {
   files <- activity_files(date)
   month_start <- as.Date(format(date, "%Y-%m-01"))
   year_start <- as.Date(format(date, "%Y-01-01"))
+  yearly <- read_counts(journal, files$year)
+  monthly <- read_counts(journal, files$month)
   from <- min(
-    first_missing(read_counts(journal, files$month), month_start, date),
-    first_missing(read_counts(journal, files$year), year_start, date)
+    if (is.null(monthly) && !is.null(yearly) && nrow(yearly)) {
+      # The month was passed over: start its file where the year's allows.
+      min(date, max(month_start, year_start + min(yearly$day) - 1))
+    } else {
+      first_missing(monthly, month_start, date)
+    },
+    first_missing(yearly, year_start, date)
   )
   activity <- collect_activity(journal, from, date, api)
   # Everything is collected before anything is written.

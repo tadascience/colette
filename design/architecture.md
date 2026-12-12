@@ -116,8 +116,7 @@ inst/templates/                 what create_journal() writes
   organisation; it needs a general way to add sources of evidence.
 - Open a pull request from Colette's own GitHub account. Publishing is direct, as the
   person who clicks.
-- Monthly and quarterly overviews, themes, article ideas. Overviews can be
-  edited, and their graphs regenerated.
+- Themes, article ideas, interviews about a month or longer.
 
 Until these are settled or dropped, the Python tool on `main` remains the way to
 do them.

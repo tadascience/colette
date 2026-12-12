@@ -91,12 +91,16 @@ no_activity <- function(message) {
   cli::cli_abort(message, class = "colette_no_activity", call = NULL, .envir = parent.frame())
 }
 
+# The name a repository has now.
+canonical_repo <- function(journal, repo) {
+  renamed <- journal$config$sources$renamed
+  if (!length(renamed)) return(repo)
+  ifelse(repo %in% names(renamed), unname(renamed[repo]), repo)
+}
+
 # Which repositories each entry is about: its `##` headings that name a repository it links to.
 entry_repos <- function(journal, entries) {
-  renamed <- journal$config$sources$renamed
-  canonical <- function(repo) {
-    ifelse(repo %in% names(renamed), unname(renamed[repo]), repo)
-  }
+  canonical <- function(repo) canonical_repo(journal, repo)
   texts <- lapply(file.path(journal$root, entries$path), function(file) strsplit(read_text(file), "\n")[[1]])
   keep <- !vapply(texts, function(lines) "<!-- Omit from activity graphs -->" %in% lines, logical(1))
   texts <- texts[keep]

@@ -15,8 +15,8 @@
   background: var(--bs-warning);
 }
 .colette-month { display: flex; align-items: center; justify-content: space-between; }
-.colette-month .title { font-weight: 600; }
-.colette-overviews { display: flex; flex-wrap: wrap; gap: .25rem; }
+.colette-month .title { font-weight: 600; color: inherit; text-decoration: none; }
+.colette-month .title:hover { text-decoration: underline; }
 .colette-legend { font-size: .75rem; color: var(--bs-secondary-color); }
 .colette-editor { height: 100%; }
 .colette-editor textarea.form-control {

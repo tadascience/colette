@@ -44,7 +44,7 @@ activity_ui <- function() {
     htmltools::div(
       class = "d-flex gap-2 align-items-center",
       shiny::actionButton("refresh", "Collect from GitHub", class = "btn-sm"),
-      shiny::actionButton("scaffold", "Start the entry from this", class = "btn-sm")
+      shiny::actionButton("scaffold", "Start the page from this", class = "btn-sm")
     ),
     shiny::uiOutput("activity")
   )
@@ -87,12 +87,14 @@ calendar_ui <- function(journal, month, selected, entries, unsaved, today) {
       `aria-label` = paste0(period_title(day), if (is_entry) ", has an entry", if (day %in% unsaved) ", not saved")
     )
   })
-  overviews <- c(month, quarter_of(p$first), p$year)
   htmltools::tagList(
     htmltools::div(
       class = "colette-month mb-2",
       value_button("month", step("-1 month"), "\u2039", class = "btn btn-sm btn-light", `aria-label` = "Previous month"),
-      htmltools::span(class = "title", period_title(month)),
+      value_button(
+        "go", month, period_title(month), class = "btn btn-sm btn-link title", title = "Open the month",
+        `aria-current` = if (month == selected) "date"
+      ),
       value_button("month", step("1 month"), "\u203a", class = "btn btn-sm btn-light", `aria-label` = "Next month")
     ),
     htmltools::div(
@@ -101,17 +103,107 @@ calendar_ui <- function(journal, month, selected, entries, unsaved, today) {
       lapply(seq_len(blank), function(i) htmltools::span()),
       cells
     ),
-    htmltools::div(class = "colette-legend mt-2", "Shaded: has an entry. Dot: not saved."),
+    htmltools::div(class = "colette-legend mt-2", "Shaded: has an entry. Dot: not saved.")
+  )
+}
+
+# Day, month, quarter or year, and the one before or after. `day` is where to go back to.
+period_nav <- function(period, day, today) {
+  kind <- parse_period(period)$kind
+  later <- step_period(period, 1)
+  kinds <- c("day", "month", "quarter", "year")
+  htmltools::div(
+    class = "d-flex gap-2", role = "navigation", `aria-label` = "Period",
+    htmltools::div(class = "btn-group", lapply(kinds, function(k) {
+      value_button(
+        "go", if (k == kind) period else period_at(day, k), paste0(toupper(substr(k, 1, 1)), substring(k, 2)),
+        class = paste("btn btn-sm", if (k == kind) "btn-secondary" else "btn-outline-secondary"),
+        `aria-current` = if (k == kind) "true"
+      )
+    })),
     htmltools::div(
-      class = "colette-overviews mt-3",
-      htmltools::span(class = "colette-legend w-100", "Overviews"),
-      lapply(overviews, function(period) {
-        value_button(
-          "go", period, period_title(period),
-          class = paste("btn btn-sm", if (period == selected) "btn-primary" else "btn-outline-secondary")
+      class = "btn-group",
+      value_button("go", step_period(period, -1), "\u2039", class = "btn btn-sm btn-outline-secondary", `aria-label` = paste("Previous", kind)),
+      value_button(
+        "go", later, "\u203a", class = "btn btn-sm btn-outline-secondary", `aria-label` = paste("Next", kind),
+        disabled = if (parse_period(later)$first > as.Date(today)) NA
+      )
+    )
+  )
+}
+
+gathered_view <- function(journal, gathered, today) {
+  p <- parse_period(gathered$period)
+  end <- min(p$last, as.Date(today))
+  pages <- gathered$pages
+  repos <- gathered$repos
+  passages <- gathered$passages
+  unit <- if (p$kind == "month") "day" else "month"
+  if (!nrow(pages) && is.null(gathered$checked) && !nrow(passages)) {
+    return(htmltools::p(class = "text-secondary mt-3", "Nothing has been written or collected for ", period_title(p$id), " yet."))
+  }
+  number <- function(n, tag = htmltools::tags$td) tag(class = "text-end", if (identical(n, 0L)) "\u00b7" else n)
+  heading <- function(...) htmltools::h2(class = "h6 mt-4", ...)
+  table <- function(head, rows) htmltools::div(class = "table-responsive", htmltools::tags$table(
+    class = "table table-sm",
+    htmltools::tags$thead(htmltools::tags$tr(lapply(head, function(h) {
+      htmltools::tags$th(class = if (h %in% c("Entries", "Days", "Events", "Commits")) "text-end", h)
+    }))),
+    htmltools::tags$tbody(rows)
+  ))
+  counts <- gathered$counts
+  totals <- c("PRs opened", "PRs merged", "issues opened", "issues closed")
+  missing <- sum(!pages$exists)
+  status <- c(draft = "Draft", edited = "Edited", revised = "Edited, since revised")
+  htmltools::tagList(
+    if (is.null(gathered$checked)) {
+      htmltools::p(class = "text-secondary mt-3", "GitHub has not been checked for this period yet.")
+    } else htmltools::tagList(
+      htmltools::p(class = "mt-3 mb-1", htmltools::strong(paste(counts[counted_types], totals, collapse = " \u00b7 "))),
+      htmltools::p(
+        class = "text-secondary small mb-0",
+        sprintf("GitHub checked from %s to %s.", period_title(gathered$checked[1]), period_title(gathered$checked[2])),
+        if (gathered$checked[2] < end) " Collect to get the rest."
+      )
+    ),
+    heading(if (unit == "day") "Days" else "Months"),
+    if (missing) htmltools::p(
+      class = "text-secondary small",
+      sprintf("%d %s with activity %s no %s.", missing, if (missing == 1) unit else paste0(unit, "s"),
+        if (missing == 1) "has" else "have", if (unit == "day") "entry" else "overview")
+    ),
+    table(
+      c(if (unit == "day") "Day" else "Month", "Page", "In one line", if (unit == "month") "Entries", "Events", "Commits"),
+      lapply(seq_len(nrow(pages)), function(i) {
+        page <- pages[i, ]
+        htmltools::tags$tr(
+          htmltools::tags$td(value_button("go", page$period, period_title(page$period), class = "btn btn-link btn-sm p-0 text-nowrap")),
+          htmltools::tags$td(class = "text-nowrap", if (!page$exists) {
+            htmltools::span(class = "text-warning-emphasis", "None yet")
+          } else if (is.na(page$status)) "Written" else status[[page$status]]),
+          htmltools::tags$td(page$summary),
+          if (unit == "month") number(page$entries), number(page$events), number(page$commits)
         )
       })
-    )
+    ),
+    if (nrow(repos)) htmltools::tagList(
+      heading("Repositories"),
+      table(c("Repository", "Days", "Events", "Commits"), lapply(seq_len(nrow(repos)), function(i) {
+        htmltools::tags$tr(
+          htmltools::tags$td(repos$repo[i]), number(repos$days[i]), number(repos$events[i]), number(repos$commits[i])
+        )
+      }))
+    ),
+    heading("What ", journal$config$author$short_name, " said, and may be quoted"),
+    if (!nrow(passages)) {
+      htmltools::p(class = "text-secondary", "No interview answer of this period is marked public.")
+    } else lapply(seq_len(nrow(passages)), function(i) {
+      htmltools::div(
+        class = "colette-turn",
+        htmltools::div(class = "who", period_title(passages$date[i]), " \u2014 ", passages$question[i]),
+        htmltools::p(class = "said", passages$answer[i])
+      )
+    })
   )
 }
 
@@ -300,10 +392,7 @@ graphs_view <- function(journal, period) {
   if (!all(file.exists(files))) {
     return(htmltools::p(class = "text-secondary mt-3", "No graphs for ", period_title(period), " yet."))
   }
-  alt <- c(
-    paste("Repositories with journal entries in", period_title(period)),
-    paste("Number of issue and pull request events in", period_title(period))
-  )
+  alt <- graph_alt(period)
   htmltools::div(class = "colette-graph mt-3", lapply(1:2, function(i) {
     htmltools::img(
       alt = alt[i],

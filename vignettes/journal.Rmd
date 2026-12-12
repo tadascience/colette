@@ -41,12 +41,26 @@ Only the repositories in `repos` are read, and only the public ones, even when
 ## A day
 
 1. Choose the day in the calendar.
-2. **Activity**: *Collect from GitHub*, then *Start the entry from this* for a first version with a section
+2. **Activity**: *Collect from GitHub*, then *Start the page from this* for a first version with a section
    per repository, its links, and what is still open.
 3. **Write**: edit it. The page is shown next to it. What you type is kept as you go, outside the journal,
    until you save.
 4. *Save* writes the file.
 5. *Publish* commits the files you choose and pushes them.
+
+## A month, a quarter, a year
+
+The overview of a period is a post of its own: what the days added up to. Choose *Month*, *Quarter* or *Year* above the page.
+
+1. **Activity** gathers the period: its pages in one line each, the days with activity and no entry, the repositories, and
+   the interview answers you marked public. *Collect from GitHub* fills the days that were not checked.
+2. **Graphs**: *Draw again*, so that the page can show them.
+3. *Start the page from this* writes the counts, the graphs and a linked line per page. Or *Suggest the overview*: Colette writes
+   the story from the same material. A month is written from its entries; a quarter or a year from its monthly overviews, and from the
+   entries of a month that has none.
+4. Edit, save and publish it like a day.
+
+## Publishing
 
 Before the first *Publish*, create an empty repository on GitHub and add it:
 
@@ -143,6 +157,8 @@ activity <- refresh_activity(j, "2026-12-11")
 page <- read_page(j, "2026-12-11")
 write_page(j, "2026-12-11", scaffold_entry(j, "2026-12-11", activity), page$hash)
 write_activity_graphs(j, "2026-12")
+gather_period(j, "2026-12")
+scaffold_overview(j, "2026-12")
 publish_plan(j)
 publish_journal(j)
 ```

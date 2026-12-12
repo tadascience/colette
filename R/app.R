@@ -52,7 +52,7 @@ app_server <- function(journal, ai, api) {
   function(input, output, session) {
     today <- function() format(journal_today(journal))
     state <- shiny::reactiveValues(
-      period = today(), month = month_of(journal_today(journal)),
+      period = today(), day = today(), month = month_of(journal_today(journal)),
       page = NULL,     # the page as it is in its file
       text = "",       # the text in the editor
       load = 0L,       # goes up each time the editor is given a new text
@@ -107,9 +107,19 @@ app_server <- function(journal, ai, api) {
     shiny::observeEvent(input$go, report({
       period <- parse_period(input$go)
       show_page(period$id)
-      state$month <- month_of(period$first)
+      state$day <- day_in(period)
+      state$month <- month_of(state$day)
       state$interview <- latest_interview(period)
     }))
+    # The day to go to from a longer period: the last one looked at, or else its last entry.
+    day_in <- function(p) {
+      if (p$kind == "day") return(p$id)
+      day <- as.Date(state$day)
+      if (day >= p$first && day <= p$last) return(state$day)
+      dates <- list_entries(journal)$date
+      dates <- dates[dates >= p$first & dates <= p$last]
+      format(if (length(dates)) max(dates) else p$first)
+    }
     shiny::observeEvent(input$month, report(state$month <- parse_period(input$month)$id))
 
     output$calendar <- shiny::renderUI({
@@ -125,6 +135,7 @@ app_server <- function(journal, ai, api) {
       busy <- state$drafting
       htmltools::div(
         class = "d-flex gap-2 align-items-center flex-wrap",
+        period_nav(state$period, state$day, today()),
         htmltools::h1(class = "h4 mb-0 me-auto", period_title(state$period)),
         shiny::uiOutput("saved", inline = TRUE),
         if (!is.null(ai)) htmltools::tagList(
@@ -229,23 +240,28 @@ app_server <- function(journal, ai, api) {
     output$activity <- shiny::renderUI({
       state$files
       if (parse_period(state$period)$kind != "day") {
-        return(htmltools::p(class = "text-secondary mt-3", "Choose a day to see its activity."))
+        return(gathered_view(journal, gather_period(journal, state$period), today()))
       }
       activity_view(journal, read_activity(journal, state$period))
     })
     shiny::observeEvent(input$refresh, report({
-      if (parse_period(state$period)$kind != "day") cli::cli_abort("Choose a day first.")
+      # A period that is not over is collected up to today.
+      p <- parse_period(state$period)
       shiny::withProgress(message = "Collecting from GitHub\u2026", value = NULL, {
-        refresh_activity(journal, state$period, api)
+        refresh_activity(journal, if (p$kind == "day") p$first else min(p$last, journal_today(journal)), api)
       })
       changed()
     }))
     shiny::observeEvent(input$scaffold, report({
-      if (parse_period(state$period)$kind != "day") cli::cli_abort("Choose a day first.")
-      activity <- read_activity(journal, state$period)
-      if (is.null(activity)) cli::cli_abort("Collect the activity from GitHub first.")
-      if (nzchar(trimws(state$text))) cli::cli_abort("This day already has a text. It is not replaced.")
-      put_text(scaffold_entry(journal, state$period, activity))
+      if (nzchar(trimws(state$text))) cli::cli_abort("This page already has a text. It is not replaced.")
+      if (parse_period(state$period)$kind == "day") {
+        activity <- read_activity(journal, state$period)
+        if (is.null(activity)) cli::cli_abort("Collect the activity from GitHub first.")
+        put_text(scaffold_entry(journal, state$period, activity))
+      } else {
+        if (!any(gather_period(journal, state$period)$pages$exists)) cli::cli_abort("{period_title(state$period)} has no page to start from.")
+        put_text(scaffold_overview(journal, state$period))
+      }
       bslib::nav_select("tab", "write")
     }))
 

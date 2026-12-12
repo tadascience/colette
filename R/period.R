@@ -52,6 +52,19 @@ period_title <- function(period) {
   )
 }
 
+# The period of the same kind before or after.
+step_period <- function(period, by) {
+  p <- parse_period(period)
+  unit <- if (p$kind == "quarter") paste(3L * by, "months") else paste(by, p$kind)
+  first <- seq(p$first, by = unit, length.out = 2L)[2]
+  period_at(first, p$kind)
+}
+
+# The period of some kind that a date is in.
+period_at <- function(date, kind) {
+  switch(kind, day = format(as.Date(date)), month = month_of(date), quarter = quarter_of(date), year = format(as.Date(date), "%Y"))
+}
+
 period_folder <- function(period) {
   p <- parse_period(period)
   switch(p$kind,

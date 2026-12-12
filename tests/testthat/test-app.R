@@ -131,3 +131,23 @@ test_that("a draft is dropped when the text changed or the page is another", {
     expect_no_match(read_page(j, the_day)$text, "Better")
   })
 })
+
+test_that("a month is gathered, started, and left for the day it came from", {
+  j <- local_journal()
+  the_day <- format(journal_today(j))
+  month <- month_of(the_day)
+  write_page(j, the_day, entry(the_day))
+  shiny::testServer(app_server(j, NULL, fake_github()), {
+    session$setInputs(go = month)
+    expect_match(output$activity$html, "Worked on the engine.", fixed = TRUE)
+    expect_match(output$page_header$html, the_day, fixed = TRUE)
+    session$setInputs(refresh = 1)
+    expect_match(output$activity$html, "GitHub checked from", fixed = TRUE)
+    session$setInputs(scaffold = 1)
+    expect_match(state$text, "Worked on the engine.", fixed = TRUE)
+    expect_false(read_page(j, month)$exists)
+    text <- state$text
+    session$setInputs(scaffold = 2)
+    expect_equal(state$text, text)
+  })
+})

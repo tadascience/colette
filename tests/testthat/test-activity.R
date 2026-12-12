@@ -97,3 +97,12 @@ test_that("a scaffold passes the checks and says what is open", {
   expect_match(text, "left open", fixed = TRUE)
   expect_match(escape_markdown("a [b](c) <x> `d`"), "a \\[b\\](c) \\<x\\> \\`d\\`", fixed = TRUE)
 })
+
+test_that("a month that was passed over is collected whole", {
+  j <- local_journal()
+  refresh_activity(j, "2026-10-20", fake_github())
+  refresh_activity(j, "2026-12-02", fake_github())
+  expect_null(read_counts(j, "2026/11/github-events.csv"))
+  refresh_activity(j, "2026-11-30", fake_github())
+  expect_equal(read_counts(j, "2026/11/github-events.csv")$day, 1:30)
+})

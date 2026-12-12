@@ -33,6 +33,18 @@ public_passages <- function(journal, date) {
   do.call(rbind, c(list(data.frame(question = character(), answer = character())), passages))
 }
 
+# The public passages of several days, with their date.
+passages_between <- function(journal, from, to) {
+  files <- list.files(file.path(memory_path(journal), "interviews"), "^[0-9]{4}-[0-9]{2}-[0-9]{2}-.*[.]public[.]json$")
+  days <- sort(unique(substr(files, 1, 10)))
+  days <- days[days >= format(from) & days <= format(to)]
+  found <- lapply(days, function(day) {
+    passages <- public_passages(journal, day)
+    cbind(date = rep(day, nrow(passages)), passages)
+  })
+  do.call(rbind, c(list(data.frame(date = character(), question = character(), answer = character())), found))
+}
+
 # Commits the files, when `memory.commit` says so, and pushes them, when `memory.push` does and GitHub
 # confirms that the repository is private. Returns what happened, as text.
 keep_memory <- function(journal, files, message, api = gh::gh) {

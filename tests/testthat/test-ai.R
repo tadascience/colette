@@ -158,3 +158,30 @@ test_that("ellmer is given what it needs", {
   type <- ellmer_type(c(message = "string", finished = "boolean"))
   expect_named(type@properties, c("message", "finished"))
 })
+
+test_that("a quarter is drafted from its months, what was said in public, and the last entry", {
+  j <- with_activity(local_journal())
+  write_page(j, "2026-11-03", entry("2026-11-03", "November detail."))
+  write_page(j, "2026-11", "# November 2026\n\nThe month of belts.")
+  write_page(j, "2026-12-09", entry("2026-12-09", "December detail."))
+  write_page(j, day, entry())
+  iv <- give_answer(j, ask_question(j, start_interview(j, day), scripted_ai(says("Why?"))), "They were loose.", "public")
+  ai <- scripted_ai(says("And?"), says("Bye.", TRUE), list(interpretation = "x", later = "- y"))
+  iv <- give_answer(j, ask_question(j, iv, ai), "Bob is leaving.", "internal")
+  record_interview(j, ask_question(j, iv, ai), ai)
+
+  prompt <- draft_request(j, "2026-Q4", "page", "")$prompt
+  expect_match(prompt, "The month of belts", fixed = TRUE)
+  expect_no_match(prompt, "November detail")
+  expect_match(prompt, "December detail", fixed = TRUE)
+  expect_match(prompt, "They were loose.", fixed = TRUE)
+  expect_no_match(prompt, "Bob")
+  expect_match(prompt, "1 opened, 0 merged", fixed = TRUE)
+
+  text <- "# 2026 Q4\n\n> They were loose.\n\n- [November](../11/index.md) — Belts."
+  draft <- receive_draft(j, "2026-Q4", "page", "", list(text = text, note = "x"))
+  expect_true(draft$usable)
+  expect_match(draft$text, "and interviews", fixed = TRUE)
+  expect_false(receive_draft(j, "2026-Q4", "page", "", list(text = "# 2026 Q4\n\n> Made up.", note = "x"))$usable)
+  expect_match(receive_draft(j, "2026-Q4", "page", "", list(text = "# 2026 Q4", note = "x"))$problems$problem, "November 2026")
+})

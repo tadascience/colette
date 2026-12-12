@@ -4,7 +4,8 @@
 #' it is checked, returned, and never written to the journal. Use [write_page()] to keep it.
 #'
 #' It is written from what may be public: the collected activity, the journal, and the interview answers
-#' marked public. The interview records are not given to the model.
+#' marked public. The overview of a month is written from its entries; that of a quarter or a year from the overviews of its
+#' months, and from the entries of a month that has none. See [gather_period()]. The interview records are not given to the model.
 #'
 #' @param journal A [journal()], or its path.
 #' @param period A day, or a month, quarter or year for an overview.
@@ -41,7 +42,13 @@ draft_request <- function(journal, period, what, current) {
     "# Your task", "",
     if (what == "summary") sprintf("Write the content of the `## %s` section of the entry for %s: what the day was about, and why it matters when someone said why. Return the section without its heading.", heading, p$id)
     else if (daily) sprintf("Write the whole entry for %s.", p$id)
-    else sprintf("Write the whole overview page for %s, from the entries below it.", period_title(p$id)),
+    else c(
+      sprintf("Write the whole overview page for %s: a post for readers who did not follow the work.", period_title(p$id)),
+      "",
+      "- Synthesize: find the few lines of work that ran through the period, say what changed, what it led to and what is still open at the end. Do not go through the pages one by one.",
+      "- Start from the current text when there is one, and from the skeleton otherwise. Keep the graphs, and a linked line for each page.",
+      sprintf("- Paragraphs in the first person in the pages are %s's own words too. Quote them verbatim, as quotations, or leave them out: never reword them as your own.", author)
+    ),
     "",
     "- Use only the material you are given. Add no fact, number, link or motive that is not in it.",
     "- Numbers come from the activity table. Do not count again.",
@@ -59,14 +66,9 @@ draft_request <- function(journal, period, what, current) {
 }
 
 draft_material <- function(journal, p, current) {
-  entries <- list_entries(journal)
-  read <- function(paths) paste(vapply(file.path(journal$root, paths), read_text, ""), collapse = "\n\n---\n\n")
   current <- material("The current text", if (nzchar(trimws(current))) current else "(nothing yet)")
-  if (p$kind != "day") {
-    below <- entries$path[entries$date >= p$first & entries$date <= p$last]
-    if (!length(below)) cli::cli_abort("{period_title(p$id)} has no entry to write an overview from.")
-    return(paste(material("The entries of the period", read(below)), current, sep = "\n"))
-  }
+  if (p$kind != "day") return(paste(c(overview_material(journal, p), current), collapse = "\n"))
+  entries <- list_entries(journal)
   activity <- read_activity(journal, p$first)
   passages <- public_passages(journal, p$first)
   if (is.null(activity) && !nrow(passages)) {
@@ -78,7 +80,7 @@ draft_material <- function(journal, p, current) {
     material("Interview passages that may be quoted", if (nrow(passages)) {
       paste0("Question: ", passages$question, "\nAnswer: ", passages$answer, collapse = "\n\n")
     } else "(none)"),
-    if (length(before)) material("The previous entry, for its form only", read(before)),
+    if (length(before)) material("The previous entry, for its form only", read_text(file.path(journal$root, before))),
     current
   ), collapse = "\n")
 }
@@ -94,16 +96,22 @@ receive_draft <- function(journal, period, what, current, reply) {
     written
   }
   # The status line is the application's business: start from the one the page had.
+  p <- parse_period(period)
   old <- status_line(current)
   text <- if (!is.null(old)) replace_status_line(text, old) else drop_status_line(text)
   if (journal$config$editorial$status_line) {
-    quoted <- parse_period(period)$kind == "day" && nrow(public_passages(journal, parse_period(period)$first)) > 0
-    sources <- if (parse_period(period)$kind != "day") "the daily entries"
-      else if (quoted) "public GitHub activity and an interview"
-      else "public GitHub activity"
+    quoted <- nrow(passages_between(journal, p$first, p$last)) > 0
+    sources <- switch(p$kind, day = "public GitHub activity", month = "the daily entries", "the monthly overviews and daily entries")
+    if (quoted) sources <- paste(sources, if (p$kind == "day") "and an interview" else "and interviews")
     text <- mark_drafted(journal, text, sources)
   }
   problems <- check_page(journal, period, text, old = current)
+  if (p$kind != "day") {
+    unlinked <- unlinked_pages(journal, p, text)
+    if (length(unlinked)) problems <- rbind(problems, data.frame(
+      problem = sprintf("The draft does not link to %s.", and_list(vapply(unlinked, period_title, ""))), blocking = FALSE
+    ))
+  }
   invented <- unverified_quotes(journal, period, text, current)
   if (length(invented)) {
     problems <- rbind(problems, data.frame(
@@ -147,17 +155,13 @@ trim_start <- function(lines) {
 }
 
 # Quotations in a draft that are neither in the interview passages nor already in the page (or, for an
-# overview, in its entries).
+# overview, in the pages below it).
 unverified_quotes <- function(journal, period, text, current) {
   p <- parse_period(period)
   unquote <- function(x) squash(gsub("(^|\n)>[ \t]?", "\\1", x))
-  said <- current
-  if (p$kind == "day") {
-    said <- c(said, public_passages(journal, p$first)$answer)
-  } else {
-    entries <- list_entries(journal)
-    below <- entries$path[entries$date >= p$first & entries$date <= p$last]
-    said <- c(said, vapply(file.path(journal$root, below), read_text, ""))
+  said <- c(current, passages_between(journal, p$first, p$last)$answer)
+  if (p$kind != "day") {
+    said <- c(said, vapply(file.path(journal$root, overview_sources(journal, p)), read_text, ""))
   }
   said <- unquote(said)
   # Line by line: a quotation may put together answers given separately.
