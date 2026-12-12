@@ -1,0 +1,437 @@
+#' Work on a journal in the browser
+#'
+#' Opens a local application to move between days, write entries, collect GitHub activity, draw its
+#' graphs, be interviewed, ask for drafts, and publish.
+#'
+#' It only answers to this computer. It has no login, and whoever can open it can publish with your
+#' credentials: do not host it.
+#'
+#' @param path A [journal()], or its path.
+#' @param ai What [ai_provider()] returns, or `NULL` to work without AI.
+#' @param api A function called like [gh::gh()].
+#' @param ... Passed to [shiny::runApp()], for example `port` or `launch.browser`.
+#' @export
+run_app <- function(path = ".", ai = ai_provider(path), api = gh::gh, ...) {
+  shiny::runApp(colette_app(path, ai, api), host = "127.0.0.1", ...)
+}
+
+colette_app <- function(path, ai = NULL, api = gh::gh) {
+  journal <- journal(path)
+  shiny::shinyApp(app_ui(journal), app_server(journal, ai, api), onStart = function() {
+    # Messages are shown on a page, which wraps them itself.
+    old <- options(cli.width = 10000L)
+    shiny::onStop(function() options(old))
+  })
+}
+
+# An error as a notification: the application goes on.
+report <- function(expr, session = shiny::getDefaultReactiveDomain()) {
+  tryCatch(
+    expr,
+    shiny.silent.error = function(e) stop(e),
+    error = function(e) {
+      tell(error_text(e), "error", session)
+      invisible(NULL)
+    }
+  )
+}
+
+error_text <- function(e) cli::ansi_strip(rlang::cnd_message(e))
+
+tell <- function(text, type = "message", session = shiny::getDefaultReactiveDomain()) {
+  shiny::showNotification(
+    htmltools::div(style = "white-space: pre-wrap", text), type = type,
+    duration = if (type == "message") 6 else NULL, session = session
+  )
+}
+
+app_server <- function(journal, ai, api) {
+  force(journal)
+  force(ai)
+  force(api)
+  function(input, output, session) {
+    today <- function() format(journal_today(journal))
+    state <- shiny::reactiveValues(
+      period = today(), month = month_of(journal_today(journal)),
+      page = NULL,     # the page as it is in its file
+      text = "",       # the text in the editor
+      load = 0L,       # goes up each time the editor is given a new text
+      files = 0L,      # goes up each time files change
+      draft = NULL, drafting = FALSE,
+      interview = NULL, thinking = FALSE
+    )
+    changed <- function() state$files <- shiny::isolate(state$files) + 1L
+
+    # ---- the page being written ----
+
+    # Each load makes a new text box, numbered, so that the text of one page is never taken for another's.
+    show_page <- function(period, text = NULL) {
+      page <- read_page(journal, period)
+      if (is.null(text)) {
+        unsaved <- read_unsaved(journal, period)
+        if (!is.null(unsaved) && identical(unsaved$text, page$text)) {
+          forget_unsaved(journal, period)
+          unsaved <- NULL
+        }
+        if (!is.null(unsaved)) {
+          # The file the text was based on, not the one there is now: saving must notice a difference.
+          page["hash"] <- list(unsaved$hash)
+        }
+        text <- unsaved$text %||% page$text
+      }
+      state$period <- page$period
+      state$page <- page
+      state$text <- text
+      state$draft <- NULL
+      state$load <- shiny::isolate(state$load) + 1L
+    }
+    # The browser sends every change at once, before any click that follows. A Shiny text input waits for a
+    # pause in the typing: what was typed just before leaving a page would be lost.
+    shiny::observeEvent(input$typed, {
+      if (input$typed$load != state$load || identical(input$typed$text, state$text)) return()
+      state$text <- input$typed$text
+      remember(state$period)
+    }, priority = 100)
+    remember <- function(period) {
+      before <- file.exists(unsaved_path(journal, period))
+      if (identical(state$text, state$page$text)) forget_unsaved(journal, period)
+      else keep_unsaved(journal, period, state$text, state$page$hash)
+      if (before != file.exists(unsaved_path(journal, period))) unsaved_changed()
+    }
+    unsaved_count <- shiny::reactiveVal(0L)
+    unsaved_changed <- function() unsaved_count(shiny::isolate(unsaved_count()) + 1L)
+    is_dirty <- shiny::reactive(!is.null(state$page) && !identical(state$text, state$page$text))
+
+    shiny::isolate(show_page(today()))
+
+    shiny::observeEvent(input$go, report({
+      period <- parse_period(input$go)
+      show_page(period$id)
+      state$month <- month_of(period$first)
+      state$interview <- latest_interview(period)
+    }))
+    shiny::observeEvent(input$month, report(state$month <- parse_period(input$month)$id))
+
+    output$calendar <- shiny::renderUI({
+      state$files
+      unsaved_count()
+      unsaved <- sub("[.]json$", "", list.files(file.path(journal$data, "unsaved")))
+      calendar_ui(journal, state$month, state$period, format(list_entries(journal)$date), unsaved, today())
+    })
+
+    output$page_header <- shiny::renderUI({
+      daily <- parse_period(state$period)$kind == "day"
+      state$load
+      busy <- state$drafting
+      htmltools::div(
+        class = "d-flex gap-2 align-items-center flex-wrap",
+        htmltools::h1(class = "h4 mb-0 me-auto", period_title(state$period)),
+        shiny::uiOutput("saved", inline = TRUE),
+        if (!is.null(ai)) htmltools::tagList(
+          if (daily) shiny::actionButton("ask_summary", "Suggest a summary", class = "btn-sm", disabled = busy),
+          shiny::actionButton("ask_page", if (daily) "Suggest the entry" else "Suggest the overview", class = "btn-sm", disabled = busy)
+        ),
+        shiny::actionButton("save", "Save", class = "btn-primary btn-sm")
+      )
+    })
+    output$saved <- shiny::renderUI({
+      label <- if (state$drafting) "Colette is writing…" else if (is_dirty()) "Not saved" else if (state$page$exists) "Saved" else "No page yet"
+      htmltools::tagList(
+        htmltools::span(class = if (is_dirty()) "text-warning-emphasis" else "text-secondary", role = "status", label),
+        if (is_dirty()) shiny::actionButton("revert", "Discard changes", class = "btn-sm ms-2")
+      )
+    })
+
+    output$editor <- shiny::renderUI({
+      # Without an id, so that Shiny does not make an input of it.
+      htmltools::tags$textarea(
+        class = "form-control", `aria-label` = "Text of the page", spellcheck = "true",
+        oninput = sprintf("Shiny.setInputValue('typed', {load: %d, text: this.value})", state$load),
+        shiny::isolate(state$text)
+      )
+    })
+    shown_text <- shiny::debounce(shiny::reactive(state$text), 400)
+    output$preview <- shiny::renderUI({
+      htmltools::tags$iframe(
+        class = "colette-preview", title = "Preview", sandbox = "allow-popups",
+        srcdoc = preview_html(journal, shiny::isolate(state$period), shown_text())
+      )
+    })
+
+    # TRUE when the text is in its file.
+    save <- function() {
+      tryCatch({
+        page <- write_page(journal, state$period, state$text, state$page$hash)
+        state$page <- page
+        # Only a final line break can differ: the text box does not need a new text for that.
+        state$text <- page$text
+        forget_unsaved(journal, page$period)
+        unsaved_changed()
+        changed()
+        TRUE
+      }, colette_changed_on_disk = function(e) {
+        shiny::showModal(shiny::modalDialog(
+          title = "The file changed since you opened it",
+          htmltools::p("Something else wrote to ", htmltools::code(state$page$path), ". This is how it differs from your text:"),
+          diff_view(read_page(journal, state$period)$text, state$text),
+          footer = htmltools::tagList(
+            shiny::actionButton("take_file", "Use the file, drop my text"),
+            shiny::actionButton("take_mine", "Keep my text, replace the file"),
+            shiny::modalButton("Decide later")
+          )
+        ))
+        FALSE
+      }, error = function(e) {
+        tell(error_text(e), "error")
+        FALSE
+      })
+    }
+    shiny::observeEvent(input$save, if (save()) tell("Saved. It is on this computer, and not published yet."))
+    discard <- function() {
+      forget_unsaved(journal, state$period)
+      unsaved_changed()
+      show_page(state$period)
+      changed()
+    }
+    shiny::observeEvent(input$take_file, {
+      shiny::removeModal()
+      discard()
+    })
+    shiny::observeEvent(input$take_mine, report({
+      shiny::removeModal()
+      state$page <- read_page(journal, state$period)
+      save()
+    }))
+    shiny::observeEvent(input$revert, {
+      shiny::req(is_dirty())
+      shiny::showModal(shiny::modalDialog(
+        title = "Discard your changes?",
+        "The text goes back to what is in the file. Your changes cannot be brought back.",
+        footer = htmltools::tagList(
+          shiny::modalButton("Keep them"), shiny::actionButton("revert_now", "Discard", class = "btn-danger")
+        )
+      ))
+    })
+    shiny::observeEvent(input$revert_now, {
+      shiny::removeModal()
+      discard()
+    })
+    # A new text in the editor, not saved.
+    put_text <- function(text) {
+      page <- state$page
+      show_page(state$period, text)
+      state$page <- page
+      remember(state$period)
+    }
+
+    # ---- activity ----
+
+    output$activity <- shiny::renderUI({
+      state$files
+      if (parse_period(state$period)$kind != "day") {
+        return(htmltools::p(class = "text-secondary mt-3", "Choose a day to see its activity."))
+      }
+      activity_view(journal, read_activity(journal, state$period))
+    })
+    shiny::observeEvent(input$refresh, report({
+      if (parse_period(state$period)$kind != "day") cli::cli_abort("Choose a day first.")
+      shiny::withProgress(message = "Collecting from GitHub…", value = NULL, {
+        refresh_activity(journal, state$period, api)
+      })
+      changed()
+    }))
+    shiny::observeEvent(input$scaffold, report({
+      if (parse_period(state$period)$kind != "day") cli::cli_abort("Choose a day first.")
+      activity <- read_activity(journal, state$period)
+      if (is.null(activity)) cli::cli_abort("Collect the activity from GitHub first.")
+      if (nzchar(trimws(state$text))) cli::cli_abort("This day already has a text. It is not replaced.")
+      put_text(scaffold_entry(journal, state$period, activity))
+      bslib::nav_select("tab", "write")
+    }))
+
+    # ---- graphs ----
+
+    output$graph_periods <- shiny::renderUI({
+      p <- parse_period(state$period)
+      choices <- unique(c(if (p$kind != "year") c(if (p$kind != "quarter") month_of(p$first), quarter_of(p$first)), p$year))
+      names(choices) <- vapply(choices, period_title, "")
+      shiny::radioButtons("graph_period", NULL, choices, inline = TRUE)
+    })
+    output$graphs <- shiny::renderUI({
+      state$files
+      shiny::req(input$graph_period)
+      graphs_view(journal, input$graph_period)
+    })
+    shiny::observeEvent(input$redraw, report({
+      shiny::withProgress(message = "Drawing…", value = NULL, write_activity_graphs(journal, input$graph_period))
+      changed()
+    }))
+
+    # ---- drafts ----
+
+    ask_draft <- function(what) {
+      report({
+        need_ai(ai)
+        period <- state$period
+        current <- state$text
+        request <- draft_request(journal, period, what, current)
+        state$drafting <- TRUE
+        answer <- promises::then(run_request_async(ai, request), function(reply) {
+          state$drafting <- FALSE
+          if (state$period != period) {
+            tell(sprintf("The draft for %s is dropped: you moved to another page.", period_title(period)), "warning", session)
+          } else {
+            state$draft <- c(receive_draft(journal, period, what, current, reply), list(from = current))
+            bslib::nav_select("tab", "write", session = session)
+          }
+        })
+        promises::catch(answer, function(e) {
+          state$drafting <- FALSE
+          tell(error_text(e), "error", session)
+        })
+        # The application answers to other clicks while the model writes.
+        invisible(NULL)
+      })
+    }
+    shiny::observeEvent(input$ask_summary, ask_draft("summary"))
+    shiny::observeEvent(input$ask_page, ask_draft("page"))
+    output$draft <- shiny::renderUI({
+      shiny::req(state$draft)
+      draft_view(state$draft, state$draft$from)
+    })
+    shiny::observeEvent(input$draft_drop, state$draft <- NULL)
+    shiny::observeEvent(input$draft_use, report({
+      draft <- shiny::req(state$draft)
+      if (!draft$usable) cli::cli_abort("This draft cannot be used.")
+      if (!identical(draft$from, state$text)) {
+        cli::cli_abort("You changed the text since asking for this draft. Ask again, so that your changes are kept.")
+      }
+      put_text(draft$text)
+    }))
+
+    # ---- interviews ----
+
+    latest_interview <- function(period) {
+      if (period$kind != "day") return(NULL)
+      found <- list_interviews(journal, period$first)
+      if (nrow(found)) read_interview(journal, found$id[nrow(found)])
+    }
+    state$interview <- latest_interview(parse_period(today()))
+
+    output$interview <- shiny::renderUI({
+      if (parse_period(state$period)$kind != "day") {
+        return(htmltools::p(class = "text-secondary", "Choose a day: an interview is about a day."))
+      }
+      state$interview
+      interview_view(
+        journal, state$interview, list_interviews(journal, parse_period(state$period)$first),
+        !is.null(ai), state$thinking
+      )
+    })
+    # Runs a request, then `done(reply)`. The interview is in its file before and after.
+    think <- function(interview, request, done) {
+      state$interview <- interview
+      state$thinking <- TRUE
+      answer <- promises::then(run_request_async(ai, request), function(reply) {
+        state$thinking <- FALSE
+        result <- done(reply)
+        # The page may have changed meanwhile: show the interview only where it belongs.
+        if (state$period == interview$date) state$interview <- result
+      })
+      promises::catch(answer, function(e) {
+        state$thinking <- FALSE
+        tell(paste0(error_text(e), "\nThe interview is saved: continue when you want."), "error", session)
+      })
+      invisible(NULL)
+    }
+    next_question <- function(interview) {
+      think(interview, question_request(journal, interview), function(reply) {
+        receive_question(journal, interview, reply, ai$name)
+      })
+    }
+    shiny::observeEvent(input$interview_start, report({
+      need_ai(ai)
+      focus <- trimws(input$interview_focus)
+      next_question(start_interview(journal, state$period, input$interview_kind, focus = if (nzchar(focus)) focus))
+    }))
+    shiny::observeEvent(input$interview_answer, report({
+      need_ai(ai)
+      next_question(give_answer(journal, state$interview, input$answer, input$answer_mark))
+    }))
+    shiny::observeEvent(input$interview_continue, report({
+      need_ai(ai)
+      next_question(state$interview)
+    }))
+    shiny::observeEvent(input$interview_end, report(state$interview <- end_interview(journal, state$interview)))
+    shiny::observeEvent(input$interview_id, report(state$interview <- read_interview(journal, input$interview_id)))
+    shiny::observeEvent(input$remark, report({
+      state$interview <- mark_answer(journal, state$interview, input$remark$turn, input$remark$mark)
+    }))
+    shiny::observeEvent(input$interview_record, report({
+      interview <- state$interview
+      record <- function(notes) {
+        done <- save_record(journal, interview, notes, if (!is.null(notes)) ai$name, api)
+        tell(done$kept, session = session)
+        read_interview(journal, interview$id)
+      }
+      if (is.null(ai)) state$interview <- record(NULL)
+      else think(interview, record_request(journal, interview), record)
+    }))
+
+    # ---- publication ----
+
+    output$pending <- shiny::renderUI({
+      state$files
+      plan <- tryCatch(publish_plan(journal), error = function(e) NULL)
+      if (is.null(plan)) return(htmltools::p(class = "colette-legend", "Not a Git repository yet: nothing can be published."))
+      n <- sum(plan$files$publish)
+      commits <- length(stats::na.omit(plan$commits))
+      text <- c(
+        if (n) sprintf("%d file%s to publish", n, if (n == 1) "" else "s"),
+        if (commits) sprintf("%d commit%s not pushed", commits, if (commits == 1) "" else "s")
+      )
+      htmltools::p(class = "colette-legend", if (length(text)) paste(text, collapse = ", ") else if (anyNA(plan$commits)) "No changes. Never published from here." else "Everything is published.")
+    })
+    shiny::observeEvent(input$publish, report({
+      if (is_dirty() && !save()) return()
+      plan <- publish_plan(journal)
+      pages <- plan$files$path[plan$files$publish]
+      pages <- pages[!vapply(pages, function(path) is.null(path_period(path)), logical(1))]
+      pages <- pages[file.exists(file.path(journal$root, pages))]
+      shiny::showModal(publish_dialog(journal, plan, if (journal$config$editorial$status_line) pages))
+    }))
+    shiny::observeEvent(input$publish_now, report({
+      # Only what still applies: an input keeps its value after its dialog is gone.
+      files <- intersect(input$publish_files, publish_plan(journal)$files$path)
+      edited <- intersect(input$publish_edited, files)
+      message <- trimws(input$publish_message %||% "")
+      shiny::removeModal()
+      for (path in edited) {
+        page <- read_page(journal, path_period(path))
+        write_page(journal, page$period, mark_edited(journal, page$text), page$hash)
+      }
+      result <- shiny::withProgress(message = "Publishing…", value = NULL, {
+        if (length(files) && isTRUE(input$publish_graphs)) {
+          shiny::setProgress(message = "Drawing the graphs\u2026")
+          redrawn <- redraw_graphs(journal, files)
+          # A graph that cannot be drawn does not stop the words from being published.
+          for (problem in redrawn$problems) tell(paste0("Graphs not drawn. ", problem), "warning")
+          files <- union(files, intersect(redrawn$files, publish_plan(journal)$files$path))
+        }
+        publish_journal(
+          journal, files = files, message = if (nzchar(message)) message,
+          progress = function(text) shiny::setProgress(message = paste0(text, "…"))
+        )
+      })
+      # Fetching may have changed the page that is open.
+      if (!is_dirty()) show_page(state$period)
+      changed()
+      switch(result$status,
+        published = tell("Published."),
+        unchanged = tell("There was nothing to publish."),
+        committed = tell(paste0("Committed on this computer, not published.\n", result$reason), "warning"),
+        blocked = tell(paste0("Not published.\n", result$reason), "error")
+      )
+    }))
+  }
+}

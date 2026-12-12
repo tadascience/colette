@@ -1,0 +1,133 @@
+# In a real browser, on a journal with a remote. The model and GitHub are fakes.
+test_that("a day is written, left, found again, interviewed, drafted and published", {
+  skip_on_cran()
+  skip_if_not_installed("shinytest2")
+  skip_if(is.null(tryCatch(chromote::find_chrome(), error = function(e) NULL)))
+  today <- format(Sys.time(), tz = "Europe/Paris", "%Y-%m-%d")
+  yesterday <- format(as.Date(today) - 1)
+  j <- local_journal(git = TRUE)
+  remote <- local_remote(j)
+  write_page(j, yesterday, entry(yesterday, "Old summary."))
+
+  # The application runs in another process, with the same fakes: see app/app.R.
+  source <- if (requireNamespace("pkgload", quietly = TRUE) && pkgload::is_dev_package("colette")) pkgload::pkg_path()
+  withr::local_envvar(TEST_JOURNAL = j$root, TEST_DAY = yesterday, TEST_SOURCE = source %||% "")
+  app <- shinytest2::AppDriver$new(test_path("app"), load_timeout = 60000, timeout = 20000)
+  withr::defer(app$stop())
+  go <- function(day) {
+    app$run_js(sprintf("Shiny.setInputValue('go', '%s', {priority: 'event'})", day))
+    app$wait_for_idle()
+  }
+  editor <- function() app$get_js("document.querySelector('.colette-editor textarea').value")
+  type <- function(text) {
+    app$run_js(sprintf(
+      "var t = document.querySelector('.colette-editor textarea'); t.value = %s; t.dispatchEvent(new Event('input', {bubbles: true}));",
+      jsonlite::toJSON(text, auto_unbox = TRUE)
+    ))
+  }
+
+  go(yesterday)
+  expect_match(editor(), "Old summary.", fixed = TRUE)
+  # Typed, and left at once: the text is found again, and the file is as it was.
+  mine <- entry(yesterday, "Old summary.\n\nI was tired.")
+  type(mine)
+  go(today)
+  expect_equal(editor(), "")
+  go(yesterday)
+  expect_equal(trimws(editor()), mine)
+  expect_no_match(read_page(j, yesterday)$text, "tired")
+  app$click("save")
+  app$wait_for_idle()
+  expect_match(read_page(j, yesterday)$text, "tired")
+
+  app$set_inputs(tab = "activity")
+  app$click("refresh")
+  app$wait_for_idle()
+  expect_match(app$get_text("#activity"), "Gears")
+
+  app$set_inputs(tab = "interview")
+  app$wait_for_idle()
+  app$click("interview_start")
+  app$wait_for_idle()
+  app$set_inputs(answer = "They were loose.", answer_mark = "public")
+  app$click("interview_answer")
+  app$wait_for_idle()
+  app$click("interview_record")
+  app$wait_for_idle()
+  expect_equal(public_passages(j, yesterday)$answer, "They were loose.")
+
+  # This draft drops a paragraph of the author's: it is shown, and cannot be used.
+  app$set_inputs(tab = "write")
+  app$click("ask_summary")
+  app$wait_for_idle()
+  expect_match(app$get_text("#draft"), "own words")
+  expect_null(app$get_html("#draft_use"))
+
+  app$click("publish")
+  app$wait_for_idle()
+  path <- paste0(format(as.Date(yesterday), "%Y/%m/"), yesterday, ".md")
+  app$set_inputs(publish_edited = path)
+  app$click("publish_now")
+  app$wait_for_idle(duration = 1500)
+  git(remote$other, "pull", "--quiet")
+  published <- read_text(file.path(remote$other, path))
+  expect_match(published, "edited by [Ada](https://github.com/ada)", fixed = TRUE)
+  expect_true(file.exists(file.path(remote$other, dirname(path), "activity.png")))
+  expect_equal(nrow(git_changes(j$root)), 0L)
+})
+
+test_that("saving never replaces a file that changed, and says so", {
+  j <- local_journal()
+  the_day <- format(journal_today(j))
+  write_page(j, the_day, "# one")
+  shiny::testServer(app_server(j, NULL, fake_github()), {
+    session$setInputs(tab = "write")
+    load <- state$load
+    session$setInputs(typed = list(load = load, text = "# mine"))
+    expect_true(is_dirty())
+    expect_equal(read_unsaved(j, the_day)$text, "# mine")
+    # A change sent by the text box of another page is not for this one.
+    session$setInputs(typed = list(load = load - 1L, text = "# other page"))
+    expect_equal(state$text, "# mine")
+
+    cat("# theirs\n", file = file.path(j$root, page_path(j, the_day)))
+    session$setInputs(save = 1)
+    expect_equal(read_page(j, the_day)$text, "# theirs\n")
+    expect_equal(state$text, "# mine")
+    session$setInputs(take_mine = 1)
+    expect_equal(read_page(j, the_day)$text, "# mine\n")
+    expect_false(is_dirty())
+    expect_null(read_unsaved(j, the_day))
+  })
+})
+
+test_that("a restart finds unsaved text, and still notices that the file changed", {
+  j <- local_journal()
+  the_day <- format(journal_today(j))
+  page <- write_page(j, the_day, "# one")
+  keep_unsaved(j, the_day, "# mine", page$hash)
+  write_page(j, the_day, "# theirs", page$hash)
+  shiny::testServer(app_server(j, NULL, fake_github()), {
+    expect_equal(state$text, "# mine")
+    session$setInputs(save = 1)
+    expect_equal(read_page(j, the_day)$text, "# theirs\n")
+  })
+})
+
+test_that("a draft is dropped when the text changed or the page is another", {
+  j <- local_journal()
+  the_day <- format(journal_today(j))
+  write_page(j, the_day, entry(the_day))
+  keep_activity(j, new_activity(), the_day, the_day)
+  ai <- custom_ai(function(...) list(text = "Better.", note = "x"))
+  shiny::testServer(app_server(j, ai, fake_github()), {
+    session$setInputs(ask_summary = 1)
+    for (i in 1:20) if (is.null(state$draft)) { later::run_now(0.1); session$flushReact() }
+    expect_true(state$draft$usable)
+    session$setInputs(typed = list(load = state$load, text = paste0(state$text, "\nMore")))
+    session$setInputs(draft_use = 1)
+    expect_match(state$text, "More")
+    expect_no_match(state$text, "Better")
+    expect_no_match(read_page(j, the_day)$text, "Better")
+  })
+})

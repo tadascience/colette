@@ -38,6 +38,7 @@ Imports:
     utils,
     yaml
 Suggests:
+    chromote,
     ellmer (>= 0.4.0),
     knitr,
     rmarkdown,

@@ -63,6 +63,28 @@ write_activity_graphs <- function(journal, period) {
   invisible(files)
 }
 
+# Draws again the graphs that depend on changed files: the month's, and the quarter's and the year's when they
+# have some already. Returns the files written, and why others could not be.
+redraw_graphs <- function(journal, paths) {
+  periods <- character()
+  for (path in paths) {
+    folder <- regmatches(path, regexec("^([0-9]{4})/([0-9]{2})/", path))[[1]]
+    if (!length(folder)) next
+    month <- paste0(folder[2], "-", folder[3])
+    wider <- c(quarter_of(paste0(month, "-01")), folder[2])
+    drawn <- vapply(wider, function(p) any(file.exists(file.path(journal$root, graph_files(p)))), logical(1))
+    periods <- union(periods, c(month, wider[drawn]))
+  }
+  files <- problems <- character()
+  for (period in periods) {
+    tryCatch(
+      files <- c(files, write_activity_graphs(journal, period)),
+      error = function(e) problems <<- union(problems, cli::ansi_strip(rlang::cnd_message(e)))
+    )
+  }
+  list(files = files, problems = problems)
+}
+
 graph_files <- function(period) file.path(period_folder(period), c("activity.png", "github-volume.png"))
 
 no_activity <- function(message) {
