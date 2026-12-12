@@ -87,6 +87,15 @@ def _say(text: str) -> None:
         first = False
 
 
+def _retry(error: providers.ProviderError) -> bool:
+    """A turn failed: say why, and ask whether to try it again."""
+    print(f"\n{Style(sys.stderr)('colette:', 'bold', 'red')} {error}", file=sys.stderr)
+    try:
+        return input("Try this turn again? [Y/n] ").strip().lower() in ("", "y", "yes")
+    except EOFError:
+        return False
+
+
 def banner(what: str, day: date, hint: str = "") -> None:
     """The opening line of a command, on standard error."""
     style = Style(sys.stderr)
@@ -125,9 +134,15 @@ def cmd_interview(args: argparse.Namespace) -> int:
         with progress.step("Colette is thinking"):
             return model(session)
 
-    turns, results = interview_module.conduct(base, config, run_dir, thinking, _ask, _say, args.model)
+    try:
+        turns, results = interview_module.conduct(base, config, run_dir, thinking, _ask, _say, args.model, _retry)
+    except (providers.ProviderError, KeyboardInterrupt) as error:
+        if (run_dir / "transcript.md").exists():
+            print(f"\nInterview interrupted. The transcript so far: {run_dir / 'transcript.md'}", file=sys.stderr)
+        if isinstance(error, KeyboardInterrupt):
+            return 130  # the shell's convention for Ctrl-C
+        raise
     writing = lambda session: _step(progress, "Colette is writing up the record", model, session)  # noqa: E731
-    interview_module.save_transcript(run_dir, turns, config.interviewee)
     if not any(t.speaker == "interviewee" for t in turns):
         print(Style(sys.stderr)("\nNo answers: no record written.", "dim"), file=sys.stderr)
         return 0

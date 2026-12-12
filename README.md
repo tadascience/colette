@@ -111,6 +111,11 @@ in a provider's memory. Start an answer with `/public`, `/internal` or
 `/off` to mark it (unmarked: `[interview] default_mark`, internal unless the
 assignment says otherwise), and type `/end` to stop.
 
+The raw transcript is saved in the run directory after every message, so an
+interruption loses nothing you have sent. If the provider reports a problem
+(a rate limit, a lost connection), the status line shows it. A turn that
+fails, or takes more than two minutes, can be tried again.
+
 An **off-record** answer is withheld before the record is written: the
 record only says an answer was given off the record. The raw transcript
 stays in the run directory (`workspace/runs/`), outside any repository.

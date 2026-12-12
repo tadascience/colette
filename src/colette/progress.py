@@ -39,6 +39,8 @@ class Progress:
             self.detail(f"running {event.text}")
         elif event.kind == "message":
             self.detail("writing the answer")
+        elif event.kind == "error":
+            self.detail(event.text)
 
     def _line(self) -> str:
         seconds = int(time.monotonic() - self._start)

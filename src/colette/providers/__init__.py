@@ -14,7 +14,9 @@ from pathlib import Path
 class Event:
     """What a session is doing, as it runs: for progress, not for the result."""
 
-    kind: str  # "message" (the model's narration), "command" (started) or "command_done"
+    # "message" (the model's narration), "command" (started), "command_done", or
+    # "error" (the provider is in trouble: it may recover, for example by reconnecting)
+    kind: str
     text: str
     exit_code: int | None = None
 
@@ -32,6 +34,7 @@ class Session:
     name: str = "session"  # names the session's log directory: provider/<name>/
     progress: Callable[[Event], None] | None = None  # told what the session does, as it runs
     provider_home: Path | None = None  # the provider's configuration directory for Colette
+    timeout: int | None = None  # seconds before the session is stopped; None: the provider's default
 
 
 @dataclass

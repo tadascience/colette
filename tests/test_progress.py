@@ -82,6 +82,8 @@ def test_model_events_become_details():
     assert progress._detail == "running cat persona/README.md"
     progress.on_event(Event("message", "{}"))
     assert progress._detail == "writing the answer"
+    progress.on_event(Event("error", "Reconnecting... 1/5"))
+    assert progress._detail == "Reconnecting... 1/5"
 
 
 def test_sessions_report_to_the_display():

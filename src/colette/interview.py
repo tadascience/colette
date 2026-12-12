@@ -19,11 +19,12 @@ from datetime import date
 
 from colette.config import Config
 from colette.persona import Persona
-from colette.providers import Provider, Result, Session
+from colette.providers import Provider, ProviderError, Result, Session
 
 KINDS = ("daily", "retrospective", "architectural", "contributor", "article", "exploratory")
 MARKS = {"/public": "public", "/internal": "internal", "/off": "off-record"}
 MAX_QUESTIONS = 8  # a daily interview is short: stop here whatever happens
+TURN_TIMEOUT_SECONDS = 2 * 60  # a turn takes seconds, and someone is waiting for it
 
 TURN_SCHEMA = {
     "type": "object",
@@ -129,8 +130,13 @@ def conduct(
     ask: Callable[[], str | None],
     say: Callable[[str], None],
     model: str | None = None,
+    retry: Callable[[ProviderError], bool] = lambda error: False,
 ) -> tuple[list[Turn], list[Result]]:
-    """Run the conversation until it finishes, the interviewee ends it, or the limit is reached."""
+    """Run the conversation until it finishes, the interviewee ends it, or the limit is reached.
+
+    The transcript is saved after every message, so that a failure or an interruption never loses
+    an answer. When a turn fails, `retry` says whether to run it again.
+    """
     turns: list[Turn] = []
     results: list[Result] = []
     name = config.interviewee
@@ -145,11 +151,19 @@ def conduct(
             model=model,
             name=f"turn-{n:02d}",
             provider_home=config.codex_home,
+            timeout=TURN_TIMEOUT_SECONDS,
         )
-        result = provider(session)
+        while True:
+            try:
+                result = provider(session)
+                break
+            except ProviderError as error:
+                if not retry(error):
+                    raise
         results.append(result)
         message = str(result.output["message"]).strip()
         turns.append(Turn("colette", message))
+        save_transcript(run_dir, turns, name)
         say(message)
         if result.output["finished"] or last:
             break
@@ -162,6 +176,7 @@ def conduct(
         if not text:
             continue
         turns.append(Turn("interviewee", text, mark))
+        save_transcript(run_dir, turns, name)
     return turns, results
 
 
