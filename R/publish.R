@@ -88,8 +88,8 @@ publish_journal <- function(journal, files = NULL, message = NULL, agent = NULL,
   }
   branch <- current_branch(root)
   if (!identical(branch, config$branch)) {
-    on <- if (is.na(branch)) "no branch" else sprintf("the branch “%s”", branch)
-    return(outcome("blocked", sprintf("The journal is on %s. It is published from “%s”.", on, config$branch)))
+    on <- if (is.na(branch)) "no branch" else sprintf("the branch \u201c%s\u201d", branch)
+    return(outcome("blocked", sprintf("The journal is on %s. It is published from \u201c%s\u201d.", on, config$branch)))
   }
 
   files <- files %||% plan$files$path[plan$files$publish]
@@ -123,7 +123,7 @@ publish_journal <- function(journal, files = NULL, message = NULL, agent = NULL,
 
   if (!config$remote %in% git_lines(root, "remote")) {
     if (!length(files)) return(outcome("unchanged"))
-    return(outcome("committed", sprintf("The journal has no remote called “%s” to push to.", config$remote)))
+    return(outcome("committed", sprintf("The journal has no remote called \u201c%s\u201d to push to.", config$remote)))
   }
   progress("Fetching")
   fetched <- git(root, "fetch", "--quiet", config$remote, error = FALSE)
@@ -184,7 +184,7 @@ rebase_onto <- function(root, upstream) {
 outgoing_text <- function(root, upstream) {
   range <- if (has_ref(root, upstream)) paste0(upstream, "..HEAD") else "HEAD"
   # Commit by commit: a line added and then removed is still in the history.
-  log <- git_lines(root, "log", "--patch", "--unified=0", "--no-color", "--no-ext-diff", "--format=%B", range)
-  log <- log[!startsWith(log, "-")]
-  paste(log, collapse = "\n")
+  messages <- git_lines(root, "log", "--format=%B%n%an <%ae>", range)
+  changes <- git_lines(root, "log", "--patch", "--unified=0", "--no-color", "--no-ext-diff", "--format=", range)
+  paste(c(messages, changes[!startsWith(changes, "-")]), collapse = "\n")
 }

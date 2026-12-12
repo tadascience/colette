@@ -10,7 +10,7 @@ app_ui <- function(journal) {
     sidebar = bslib::sidebar(
       width = 290,
       shiny::uiOutput("calendar"),
-      shiny::actionButton("publish", "Publish…", class = "btn-primary"),
+      shiny::actionButton("publish", "Publish\u2026", class = "btn-primary"),
       shiny::uiOutput("pending")
     ),
     shiny::uiOutput("page_header"),
@@ -88,9 +88,9 @@ calendar_ui <- function(journal, month, selected, entries, unsaved, today) {
   htmltools::tagList(
     htmltools::div(
       class = "colette-month mb-2",
-      value_button("month", step("-1 month"), "‹", class = "btn btn-sm btn-light", `aria-label` = "Previous month"),
+      value_button("month", step("-1 month"), "\u2039", class = "btn btn-sm btn-light", `aria-label` = "Previous month"),
       htmltools::span(class = "title", period_title(month)),
-      value_button("month", step("1 month"), "›", class = "btn btn-sm btn-light", `aria-label` = "Next month")
+      value_button("month", step("1 month"), "\u203a", class = "btn btn-sm btn-light", `aria-label` = "Next month")
     ),
     htmltools::div(
       class = "colette-calendar",
@@ -123,7 +123,7 @@ activity_view <- function(journal, activity) {
     pr_opened = "PRs opened", pr_merged = "PRs merged", pr_closed = "PRs closed unmerged", issue_opened = "Issues opened",
     issue_closed = "Issues closed", issue_closed_by_other = "Closed by others", commit = "Commits"
   )
-  cells <- function(values, tag = htmltools::tags$td) lapply(values, function(v) tag(class = "text-end", if (identical(v, 0L)) "·" else v))
+  cells <- function(values, tag = htmltools::tags$td) lapply(values, function(v) tag(class = "text-end", if (identical(v, 0L)) "\u00b7" else v))
   counts <- count_by_repo(activity)
   did <- c(
     pr_opened = "Opened PR", pr_merged = "Merged PR", pr_closed = "Closed PR", issue_opened = "Opened issue",
@@ -199,7 +199,7 @@ interview_view <- function(journal, interview, others, has_ai, busy) {
       htmltools::span(turn$mark)
     } else {
       htmltools::tags$select(
-        class = "form-select form-select-sm", `aria-label` = "Mark of this answer",
+        class = "form-select form-select-sm", `aria-label` = "Mark of this answer", disabled = if (busy) NA,
         onchange = sprintf("Shiny.setInputValue('remark', {turn: %d, mark: this.value}, {priority: 'event'})", i),
         lapply(marks, function(m) htmltools::tags$option(value = m, selected = if (m == turn$mark) NA, m))
       )
@@ -211,7 +211,7 @@ interview_view <- function(journal, interview, others, has_ai, busy) {
   })
   waiting <- waiting_for_answer(interview)
   next_step <- if (busy) {
-    htmltools::p(class = "text-secondary", role = "status", "Colette is thinking…")
+    htmltools::p(class = "text-secondary", role = "status", "Colette is thinking\u2026")
   } else if (interview$recorded) {
     htmltools::tagList(
       htmltools::p(class = "text-secondary", "The record is written. A new interview does not replace it."),
@@ -253,7 +253,7 @@ draft_view <- function(draft, current) {
   problems <- draft$problems
   bslib::card(
     class = "mb-0",
-    bslib::card_header(htmltools::strong("A draft by Colette"), " — ", draft$note),
+    bslib::card_header(htmltools::strong("A draft by Colette"), " \u2014 ", draft$note),
     if (nrow(problems)) htmltools::div(
       class = paste("alert mb-0", if (draft$usable) "alert-warning" else "alert-danger"),
       if (!draft$usable) htmltools::p("This draft cannot be used. Ask for another."),
@@ -289,7 +289,7 @@ diff_lines <- function(old, new) {
   hunk <- which(startsWith(lines, "@@"))
   if (!length(hunk)) return(character())
   lines <- lines[seq(hunk[1], length(lines))]
-  sub("^@@.*", "⋯", lines)
+  sub("^@@.*", "\u22ef", lines)
 }
 
 graphs_view <- function(journal, period) {

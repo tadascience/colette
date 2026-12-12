@@ -353,8 +353,8 @@ streak_plot <- function(journal, data) {
     ggplot2::scale_size(
       name = paste0(
         'Public GitHub events per week<br><span style="color: #727A84;">',
-        "PRs opened or merged · issues opened · issues ", journal$config$author$short_name,
-        " closed · +1 for commits</span>"
+        "PRs opened or merged \u00b7 issues opened \u00b7 issues ", journal$config$author$short_name,
+        " closed \u00b7 +1 for commits</span>"
       ),
       range = c(1.8, 6), breaks = breaks, limits = c(0, max(breaks, largest))
     ) +
@@ -378,6 +378,6 @@ volume_plot <- function(journal, data) {
     ggplot2::scale_y_continuous(breaks = ticks, limits = limits, expand = ggplot2::expansion(0)) +
     ggplot2::labs(title = paste0(
       if (data$weekly) "Weekly" else "Daily", " activity on ", journal$config$author$short_name,
-      "’s GitHub issues and PRs"
+      "\u2019s GitHub issues and PRs"
     ))
 }

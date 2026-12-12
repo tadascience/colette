@@ -73,7 +73,7 @@ collect_activity <- function(journal, from = NULL, to = from, api = gh::gh) {
   closed <- items("is:issue is:closed closed", "issue_closed", function(x) x$closed_at)
   if (nrow(closed)) {
     closed$actor <- mapply(closed_by, closed$repo, closed$number, MoreArgs = list(api = api), USE.NAMES = FALSE)
-    closed$type <- ifelse(closed$actor %in% author, "issue_closed", "issue_closed_by_other")
+    closed$type <- ifelse(tolower(closed$actor) %in% tolower(author), "issue_closed", "issue_closed_by_other")
   }
   commits <- lapply(
     search_github("commits", paste0("author:", author, " author-date:", window), api),

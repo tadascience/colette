@@ -1,0 +1,148 @@
+---
+title: "Keep your own journal"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Keep your own journal}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(eval = FALSE)
+```
+
+A journal is a Git repository of Markdown files, one per day. colette helps you write
+it: it collects what you did on GitHub, draws graphs, shows your pages as you
+type, and publishes them. If you give it an AI model, Colette can also interview you about
+a day and suggest a summary.
+
+## Start
+
+You need R and Git. colette reads GitHub with the credentials that the gh package
+finds: check with `gh::gh_whoami()`, and see `?gh::gh_token` if it finds none.
+
+```{r}
+pak::pak("tadascience/colette")
+
+library(colette)
+create_journal(
+  "~/journal",
+  github = "ada",
+  name = "Ada Lovelace",
+  repos = c("ada/engine", "lab/*"),
+  timezone = "Europe/London"
+)
+run_app("~/journal")
+```
+
+Only the repositories in `repos` are read, and only the public ones, even when
+`lab/*` matches a private one that you can see.
+
+## A day
+
+1. Choose the day in the calendar.
+2. **Activity**: *Collect from GitHub*, then *Start the entry from this* for a first version with a section
+   per repository, its links, and what is still open.
+3. **Write**: edit it. The page is shown next to it. What you type is kept as you go, outside the journal,
+   until you save.
+4. *Save* writes the file.
+5. *Publish* commits the files you choose and pushes them.
+
+Before the first *Publish*, create an empty repository on GitHub and add it:
+
+```sh
+cd ~/journal
+git add colette.yml README.md AGENTS.md
+git commit -m "Start the journal"
+git remote add origin https://github.com/ada/journal.git
+git push -u origin main
+```
+
+Publishing never forces anything. If somebody changed the same text, your version stays in a
+local commit and colette tells you which file to look at.
+
+## Settings
+
+`colette.yml` is part of the journal, and as public as it is:
+
+```yaml
+title: Ada's journal
+author:
+  github: ada
+  name: Ada Lovelace
+  short_name: Ada              # in graphs and status lines
+timezone: Europe/London
+sources:
+  repos: [ada/engine, lab/*]
+  renamed:
+    ada/old-engine: ada/engine # it moved: older links use the former name
+entries:
+  format: md                   # or qmd
+graphs:
+  workstreams:                 # colours of the graphs
+    - name: Engines
+      colour: "#036853"
+      repos: [ada/engine]
+editorial:
+  conventions: [AGENTS.md]     # given to Colette with every draft
+publish:
+  branch: main
+  render: false                # true: render with Quarto first, and stop if it fails
+```
+
+The rest is private, in a file outside the journal. `private_config_path("~/journal")` says where:
+
+```yaml
+ai:
+  model: anthropic             # anything ellmer::chat() accepts
+memory:
+  path: ~/private/editorial    # where interview records go
+  commit: true
+  push: true                   # only if GitHub says that the repository is private
+persona:
+  path: ~/team/colette         # another persona than the one in the package
+interview:
+  default_mark: internal       # or public
+privacy:
+  forbidden: ['acme/secret\b'] # never published: pages and commits that match are stopped
+```
+
+## Colette, the AI editor
+
+Colette needs the ellmer package and a model:
+
+```{r}
+pak::pak("ellmer")
+```
+
+Set `ai.model` as above, and the credentials that the provider needs, for example the `ANTHROPIC_API_KEY`
+environment variable. Most providers bill each request. A local model, such as
+`ollama/<model>`, does not, and keeps what you say on your computer. colette sends a request only when you click a button that
+asks for one.
+
+**Interviews.** Colette reads the day's activity and asks what it does not say. Each answer has a mark:
+
+| Mark | In the private record | May be quoted in the journal | Sent to the provider |
+| --- | --- | --- | --- |
+| public | yes | yes | yes |
+| internal | yes | no | yes |
+| off-record | no | no | yes |
+
+An interview is saved after each answer. Close the application and continue tomorrow if you like.
+
+**Drafts.** *Suggest a summary* and *Suggest the entry* show a draft next to your text. It goes into the editor if you say so, and into
+the file when you save. Paragraphs in the first person and quotations are yours: a draft that changes one is refused.
+
+## Without the application
+
+Everything is a function, for a script or a scheduled job:
+
+```{r}
+j <- journal("~/journal")
+activity <- refresh_activity(j, "2026-12-11")
+page <- read_page(j, "2026-12-11")
+write_page(j, "2026-12-11", scaffold_entry(j, "2026-12-11", activity), page$hash)
+write_activity_graphs(j, "2026-12")
+publish_plan(j)
+publish_journal(j)
+```

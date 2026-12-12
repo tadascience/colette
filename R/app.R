@@ -135,7 +135,7 @@ app_server <- function(journal, ai, api) {
       )
     })
     output$saved <- shiny::renderUI({
-      label <- if (state$drafting) "Colette is writing…" else if (is_dirty()) "Not saved" else if (state$page$exists) "Saved" else "No page yet"
+      label <- if (state$drafting) "Colette is writing\u2026" else if (is_dirty()) "Not saved" else if (state$page$exists) "Saved" else "No page yet"
       htmltools::tagList(
         htmltools::span(class = if (is_dirty()) "text-warning-emphasis" else "text-secondary", role = "status", label),
         if (is_dirty()) shiny::actionButton("revert", "Discard changes", class = "btn-sm ms-2")
@@ -235,7 +235,7 @@ app_server <- function(journal, ai, api) {
     })
     shiny::observeEvent(input$refresh, report({
       if (parse_period(state$period)$kind != "day") cli::cli_abort("Choose a day first.")
-      shiny::withProgress(message = "Collecting from GitHub…", value = NULL, {
+      shiny::withProgress(message = "Collecting from GitHub\u2026", value = NULL, {
         refresh_activity(journal, state$period, api)
       })
       changed()
@@ -263,7 +263,7 @@ app_server <- function(journal, ai, api) {
       graphs_view(journal, input$graph_period)
     })
     shiny::observeEvent(input$redraw, report({
-      shiny::withProgress(message = "Drawing…", value = NULL, write_activity_graphs(journal, input$graph_period))
+      shiny::withProgress(message = "Drawing\u2026", value = NULL, write_activity_graphs(journal, input$graph_period))
       changed()
     }))
 
@@ -365,6 +365,8 @@ app_server <- function(journal, ai, api) {
     shiny::observeEvent(input$interview_end, report(state$interview <- end_interview(journal, state$interview)))
     shiny::observeEvent(input$interview_id, report(state$interview <- read_interview(journal, input$interview_id)))
     shiny::observeEvent(input$remark, report({
+      # The reply on its way is added to the interview as it was when it left.
+      if (state$thinking) cli::cli_abort("Wait for Colette to answer, then change the mark.")
       state$interview <- mark_answer(journal, state$interview, input$remark$turn, input$remark$mark)
     }))
     shiny::observeEvent(input$interview_record, report({
@@ -410,7 +412,7 @@ app_server <- function(journal, ai, api) {
         page <- read_page(journal, path_period(path))
         write_page(journal, page$period, mark_edited(journal, page$text), page$hash)
       }
-      result <- shiny::withProgress(message = "Publishing…", value = NULL, {
+      result <- shiny::withProgress(message = "Publishing\u2026", value = NULL, {
         if (length(files) && isTRUE(input$publish_graphs)) {
           shiny::setProgress(message = "Drawing the graphs\u2026")
           redrawn <- redraw_graphs(journal, files)
@@ -420,7 +422,7 @@ app_server <- function(journal, ai, api) {
         }
         publish_journal(
           journal, files = files, message = if (nzchar(message)) message,
-          progress = function(text) shiny::setProgress(message = paste0(text, "…"))
+          progress = function(text) shiny::setProgress(message = paste0(text, "\u2026"))
         )
       })
       # Fetching may have changed the page that is open.

@@ -32,17 +32,19 @@ ai_provider <- function(journal) {
   model <- journal$private$ai$model
   if (is.null(model)) return(NULL)
   rlang::check_installed("ellmer", "to use AI features.")
-  types <- function(fields) {
-    ellmer::type_object(!!!lapply(fields, function(type) {
-      switch(type, string = ellmer::type_string(), boolean = ellmer::type_boolean())
-    }))
-  }
   chat <- function(system) ellmer::chat(model, system_prompt = system, echo = "none")
   structure(list(
     name = model,
-    ask = function(system, prompt, fields) chat(system)$chat_structured(prompt, type = types(fields)),
-    ask_async = function(system, prompt, fields) chat(system)$chat_structured_async(prompt, type = types(fields))
+    ask = function(system, prompt, fields) chat(system)$chat_structured(prompt, type = ellmer_type(fields)),
+    ask_async = function(system, prompt, fields) chat(system)$chat_structured_async(prompt, type = ellmer_type(fields))
   ), class = "colette_ai")
+}
+
+ellmer_type <- function(fields) {
+  types <- lapply(fields, function(type) {
+    switch(type, string = ellmer::type_string(), boolean = ellmer::type_boolean())
+  })
+  do.call(ellmer::type_object, as.list(types))
 }
 
 #' @rdname ai_provider

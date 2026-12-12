@@ -5,3 +5,4 @@
 ^\.gitignore$
 ^.*\.Rproj$
 ^\.Rproj\.user$
+^\.git$

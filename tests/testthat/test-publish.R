@@ -72,6 +72,15 @@ test_that("forbidden patterns stop a page, and an older commit", {
   expect_equal(ahead_behind(j$root, "origin/main")[["ahead"]], 2L)
 })
 
+test_that("a forbidden pattern in a commit message is found, in a list too", {
+  j <- local_journal(private = list(privacy = list(forbidden = "ada/secret\\b")), git = TRUE)
+  local_remote(j)
+  write_page(j, day, entry())
+  result <- publish_journal(j, message = "Update\n\n- from ada/secret")
+  expect_equal(result$status, "committed")
+  expect_match(result$reason, "must not be published")
+})
+
 test_that("it publishes from the journal's branch only", {
   j <- local_journal(git = TRUE)
   write_page(j, day, entry())

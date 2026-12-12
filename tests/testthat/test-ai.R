@@ -155,4 +155,6 @@ test_that("ellmer is given what it needs", {
   skip_if_not_installed("ellmer")
   j <- local_journal(private = list(ai = list(model = "ollama/nothing")))
   expect_equal(ai_provider(j)$name, "ollama/nothing")
+  type <- ellmer_type(c(message = "string", finished = "boolean"))
+  expect_named(type@properties, c("message", "finished"))
 })
