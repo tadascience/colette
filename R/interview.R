@@ -15,6 +15,8 @@ max_questions <- 8L
 #'   are left out of the record and of the public passages too, since they may repeat what it said. It is erased
 #'   from the saved conversation when the record is written.
 #'
+#' Each answer also keeps the day it was given, which may be long after the day it is about.
+#'
 #' Answers are sent to the AI provider whatever their mark: the mark is about what is
 #' written down afterwards.
 #'
@@ -123,7 +125,9 @@ give_answer <- function(journal, interview, text, mark = NULL) {
   mark <- rlang::arg_match0(mark %||% journal$private$interview$default_mark, marks)
   text <- trimws(text)
   if (!nzchar(text)) cli::cli_abort("The answer is empty.")
-  interview$turns <- c(interview$turns, list(list(speaker = "interviewee", text = text, mark = mark)))
+  interview$turns <- c(interview$turns, list(list(
+    speaker = "interviewee", text = text, mark = mark, on = format(journal_today(journal))
+  )))
   save_interview(journal, interview)
 }
 
@@ -157,11 +161,15 @@ question_request <- function(journal, interview) {
   persona <- read_persona(journal, "interview")
   asked <- length(questions_of(interview))
   last <- asked >= max_questions
+  today <- journal_today(journal)
+  ago <- as.integer(today - as.Date(interview$date))
   system <- paste(c(
     sprintf("You are Colette, technical editor and chronicler of %s.", journal$config$organisation),
     "", persona$text, "",
     "# This session", "",
     sprintf("- A %s interview of %s about %s (%s calendar).", interview$kind, interview$interviewee, interview$date, journal$config$timezone),
+    sprintf("- Today is %s.", format(today)),
+    if (ago > 0) sprintf("- They look back at a day %d day%s ago. Keep apart what they knew or decided that day and what they learned since: when an answer mixes them, ask.", ago, if (ago == 1) "" else "s"),
     if (!is.null(interview$focus)) paste("- They asked to explore:", interview$focus),
     "- It is a live conversation in an application. Write plain text, without headings. Ask one question at a time, in a few sentences at most.",
     "- Write in English unless they write in another language: then follow theirs. Do not guess a language from a name.",
@@ -229,7 +237,7 @@ on_record <- function(interview) {
 # an earlier record.
 passages_of <- function(interview) {
   public <- Filter(function(turn) turn$speaker == "interviewee" && turn$mark == "public", interview$turns)
-  lapply(public, function(turn) list(answer = turn$text))
+  lapply(public, function(turn) c(list(answer = turn$text), if (!is.null(turn$on)) list(said = turn$on)))
 }
 
 #' Write the record of an interview
@@ -290,11 +298,13 @@ save_record <- function(journal, interview, notes = NULL, provider = NULL, api =
     if (turn$text == withheld_answer) return(withheld_answer)
     paste0("> ", gsub("\n", "\n> ", turn$text), "\n\n`", turn$mark, "`")
   }, "")
-  header <- yaml::as.yaml(list(
-    date = interview$date, kind = interview$kind, interviewee = interview$interviewee, interviewer = "Colette",
+  # `date` is the day it is about, `held` when the answers were given.
+  held <- unique(unlist(lapply(interview$turns, function(turn) turn$on)))
+  header <- yaml::as.yaml(c(list(date = interview$date), if (length(held)) list(held = paste(held, collapse = ", ")), list(
+    kind = interview$kind, interviewee = interview$interviewee, interviewer = "Colette",
     provider = paste(union(interview$providers, provider), collapse = ", "),
     persona = read_persona(journal, "interview")$version, period = interview$date
-  ))
+  )))
   text <- paste(c(
     paste0("---\n", header, "---"),
     "## Exchange", exchange,

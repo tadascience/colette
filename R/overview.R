@@ -32,7 +32,7 @@ link_below <- function(journal, p, below) {
 #'   - `repos`: `repo`, `days` with activity, `events` and `commits`, the busiest first.
 #'   - `counts`: the number of pull requests opened and merged, and issues opened and closed.
 #'   - `checked`: the first and last day that the activity files cover, or `NULL`.
-#'   - `passages`: the interview answers marked public: `date` and `answer`.
+#'   - `passages`: the interview answers marked public: `date`, `answer` and `said`, the day it was given.
 #' @seealso [scaffold_overview()] to start the page from it, [draft_page()] to ask Colette for a draft.
 #' @export
 gather_period <- function(journal, period) {
@@ -197,9 +197,7 @@ overview_material <- function(journal, p) {
   pages <- vapply(sources, function(path) paste0("File: ", path, "\n\n", read_text(file.path(journal$root, path))), "")
   c(
     material("Activity of the period", gathered_markdown(gathered)),
-    material("Interview passages that may be quoted", if (nrow(passages)) {
-      paste0(passages$date, "\nAnswer: ", passages$answer, collapse = "\n\n")
-    } else "(none)"),
+    material("Interview passages that may be quoted", passages_markdown(passages, p$last)),
     material("The pages of the period", paste(pages, collapse = "\n\n---\n\n")),
     material("A skeleton, with the graphs and the links to the pages", drop_status_line(scaffold_overview(journal, p$id, gathered)))
   )

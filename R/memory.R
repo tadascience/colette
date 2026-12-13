@@ -20,7 +20,7 @@ previous_records <- function(journal, before, n = 3L) {
 #'
 #' @param journal A [journal()], or its path.
 #' @param date The day.
-#' @return A data frame with a row per answer marked public: `answer`.
+#' @return A data frame with a row per answer marked public: `answer`, and `said`, the day it was given (`NA` in older records).
 #' @export
 public_passages <- function(journal, date) {
   journal <- journal(journal)
@@ -31,9 +31,10 @@ public_passages <- function(journal, date) {
   passages <- lapply(sort(files), function(file) {
     found <- jsonlite::fromJSON(read_text(file))
     # Files written before may hold the questions too: they are left out.
-    if (length(found)) as.data.frame(found)["answer"]
+    if (!length(found)) return(NULL)
+    data.frame(answer = found$answer, said = found$said %||% NA_character_)
   })
-  do.call(rbind, c(list(data.frame(answer = character())), passages))
+  do.call(rbind, c(list(data.frame(answer = character(), said = character())), passages))
 }
 
 # The public passages of several days, with their date.
@@ -45,7 +46,15 @@ passages_between <- function(journal, from, to) {
     passages <- public_passages(journal, day)
     cbind(date = rep(day, nrow(passages)), passages)
   })
-  do.call(rbind, c(list(data.frame(date = character(), answer = character())), found))
+  do.call(rbind, c(list(data.frame(date = character(), answer = character(), said = character())), found))
+}
+
+# The passages as a model is given them. One said after the period is marked, so that it is not told as known then.
+passages_markdown <- function(passages, last) {
+  if (!nrow(passages)) return("(none)")
+  when <- ifelse(is.na(passages$said), ", said on a day that was not kept", paste0(", said on ", passages$said))
+  after <- !is.na(passages$said) & passages$said > format(last)
+  paste0("About ", passages$date, when, ifelse(after, " (afterwards, looking back)", ""), ":\n", passages$answer, collapse = "\n\n")
 }
 
 # Commits the files, when `memory.commit` says so, and pushes them, when `memory.push` does and GitHub

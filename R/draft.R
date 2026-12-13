@@ -34,6 +34,7 @@ draft_request <- function(journal, period, what, current) {
   }
   heading <- journal$config$entries$summary_heading
   author <- journal$config$author$short_name
+  today <- journal_today(journal)
   persona <- read_persona(journal, "chronicle")
   system <- paste(c(
     sprintf("You are Colette, technical editor and chronicler of %s.", journal$config$organisation),
@@ -51,6 +52,8 @@ draft_request <- function(journal, period, what, current) {
     ),
     "",
     "- Use only the material you are given. Add no fact, number, link or motive that is not in it.",
+    sprintf("- Today is %s.", format(today)),
+    if (today > p$last) sprintf("- Tell %s as it was known then. A passage marked as said afterwards looks back: use it only as that, and say when it was said. Never present later knowledge as known at the time.", p$id),
     "- Numbers come from the activity table. Do not count again.",
     sprintf("- Paragraphs in the first person and quotations in the current text are %s's own words. Keep each one, verbatim. A check refuses the draft otherwise.", author),
     sprintf("- You may quote the interview passages, verbatim, as quotations. Never write as %s, and never write \"I\".", author),
@@ -70,16 +73,14 @@ draft_material <- function(journal, p, current) {
   if (p$kind != "day") return(paste(c(overview_material(journal, p), current), collapse = "\n"))
   entries <- list_entries(journal)
   activity <- read_activity(journal, p$first)
-  passages <- public_passages(journal, p$first)
+  passages <- passages_between(journal, p$first, p$last)
   if (is.null(activity) && !nrow(passages)) {
     cli::cli_abort("There is nothing to write from. Refresh the activity of {p$id} first.")
   }
   before <- utils::tail(entries$path[entries$date < p$first], 1)
   paste(c(
     material("Activity of the day", if (is.null(activity)) "(not collected)" else activity_markdown(journal, activity, p$first)),
-    material("Interview passages that may be quoted", if (nrow(passages)) {
-      paste0("Answer: ", passages$answer, collapse = "\n\n")
-    } else "(none)"),
+    material("Interview passages that may be quoted", passages_markdown(passages, p$last)),
     if (length(before)) material("The previous entry, for its form only", read_text(file.path(journal$root, before))),
     current
   ), collapse = "\n")
