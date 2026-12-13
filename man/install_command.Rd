@@ -28,5 +28,7 @@ The command uses the R that installed it and the colette package installed there
 command follows. It is a script for \code{sh}: there is none for Windows yet.
 }
 \examples{
+\dontshow{if (.Platform$OS.type != "windows") withAutoprint(\{ # examplesIf}
 install_command(tempfile())
+\dontshow{\}) # examplesIf}
 }

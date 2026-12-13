@@ -17,7 +17,7 @@
 #' @param dir Where to write it: a directory on your `PATH`.
 #' @param overwrite Whether to replace a file called `colette` that this function did not write.
 #' @return The path of the command, invisibly.
-#' @examples
+#' @examplesIf .Platform$OS.type != "windows"
 #' install_command(tempfile())
 #' @export
 install_command <- function(dir = "~/.local/bin", overwrite = FALSE) {
