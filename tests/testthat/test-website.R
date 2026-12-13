@@ -12,7 +12,7 @@ test_that("a public journal gets a website, and its own files are kept", {
   cat("*.tmp", file = file.path(j$root, ".gitignore"))
   expect_message(files <- add_website(j), "left as it is")
   expect_setequal(files, c(
-    "_quarto.yml", "_website/title.lua", "_website/sidebar.lua", "_website/feed.lua", "_website/style.css",
+    "_quarto.yml", "_website/title.lua", "_website/pages.lua", "_website/calendar.lua", "_website/feed.lua", "_website/style.css",
     ".github/workflows/website.yml", ".gitignore"
   ))
   expect_equal(readLines(file.path(j$root, "index.qmd")), "mine")
@@ -56,15 +56,29 @@ test_that("the website shows the entries, the latest first, with their dates", {
 
   write_page(j, "2026-12-09", entry("2026-12-09"))
   write_page(j, day, entry(summary = "Two things:\n- gears\n- steam"))
-  write_page(j, "2026-12", "# December 2026\n\nA month of gears.")
+  write_page(j, "2026-12", "# December 2026\n\nA month of gears, through December\n12. It went well.")
   writeLines("secret", file.path(j$root, "notes.md"))
   site <- render_journal(j)
   page <- read_text(file.path(site, "2026/12", paste0(day, ".html")))
   expect_match(page, "<title>10 December 2026 ")
   expect_match(page, "<li>gears</li>")
+  # The calendar: beside a day, and on the first page with the overviews.
+  expect_match(page, '<a href="../../2026/12/2026-12-10.html" aria-label="10 December 2026" aria-current="page">10</a>', fixed = TRUE)
+  expect_match(page, '<a href="../../2026/12/index.html">December 2026</a>', fixed = TRUE)
+  first <- read_text(file.path(site, "index.html"))
+  expect_match(first, 'journal-latest.*10 December 2026.*<li>gears</li>.*href="[^"]*2026-12-10.html#engine".*journal-card.*December 2026.*journal-calendar')
+  # A date at the start of a line is not a list.
+  expect_match(first, "through December\\s+12. It went well")
   expect_false(any(grepl("notes|README|AGENTS|colette.yml", list.files(site, recursive = TRUE))))
   feed <- read_text(file.path(site, "index.xml"))
   expect_match(feed, "<title>10 December 2026</title>.*Thu, 10 Dec 2026 12:00:00 GMT.*Wed, 09 Dec 2026")
   home <- read_text(file.path(site, "index.html"))
   expect_match(home, "quarto-sidebar.*December 2026.*10 December 2026.*9 December 2026")
+
+  # A day left out of the website is not in its calendar.
+  config <- file.path(j$root, "_quarto.yml")
+  write_text(config, sub('    - "[0-9]*/**/*.qmd"', '    - "[0-9]*/**/*.qmd"\n    - "!2026/12/2026-12-09.md"', read_text(config), fixed = TRUE))
+  index <- file.path(j$root, "index.qmd")
+  write_text(index, sub('*-[0-9]*.*md"', '*-[0-9]*.*md"\n    - "!2026/12/2026-12-09.md"', read_text(index), fixed = TRUE))
+  expect_no_match(read_text(file.path(render_journal(j), "index.html")), "2026-12-09")
 })

@@ -6,12 +6,13 @@ quarto-required: ">=1.11.0"
 project:
   type: website
   output-dir: _site
-  # Only the pages of the journal: not its README, its conventions or its tools.
+  # Only the pages of the journal: not its README, its conventions or its tools. A page left out here, such as with
+  # "!2025/**", is left out of the sidebar and the calendar too. Leave it out of the list in index.qmd as well.
   render:
     - index.qmd
     - "[0-9]*/**/*.md"
     - "[0-9]*/**/*.qmd"
-  pre-render: _website/sidebar.lua
+  pre-render: _website/pages.lua
   post-render: _website/feed.lua
 
 metadata-files:
@@ -44,8 +45,8 @@ format:
     css: _website/style.css
     toc: true
 
-# The pages are read as they are on GitHub, where a list needs no blank line before it.
-from: markdown+lists_without_preceding_blankline+autolink_bare_uris
+# The pages are read as GitHub reads them: a list needs no blank line before it, and a line that starts with a date is not one.
+from: commonmark_x+autolink_bare_uris
 filters:
   - at: pre-ast
     path: _website/title.lua
