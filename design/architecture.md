@@ -106,6 +106,7 @@ R/git.R publish.R render.R      publication
 R/website.R                     the files that make a public journal a website
 R/persona.R ai.R interview.R draft.R memory.R
 R/app.R app-*.R                 the Shiny application
+R/command.R                     the `colette` command, which opens it
 inst/persona/                   the generic persona
 inst/templates/                 what create_journal() and add_website() write
 ```
@@ -119,8 +120,7 @@ inst/templates/                 what create_journal() and add_website() write
   person who clicks.
 - Themes, article ideas, interviews about a month or longer.
 
-Until these are settled or dropped, the Python tool, on the `python` branch, remains the way to
-do them.
+The Python tool that did them is no longer kept (2026-12-13).
 
 ## Plan
 
