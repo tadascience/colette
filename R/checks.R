@@ -10,13 +10,36 @@ squash <- function(text) trimws(gsub("\\s+", " ", text))
 
 is_quote <- function(blocks) startsWith(blocks, ">")
 
-# Paragraphs in the first person are the author's own words, and so are quotations. Colette never
-# writes as "I".
-authors_words <- function(text) {
+# Paragraphs in the first person are the author's own words, and so are quotations. In a journal that Colette writes
+# in the first person, `drafted` has the paragraphs that they wrote: those are nobody's own words until the author changes them.
+authors_words <- function(text, drafted = character()) {
   blocks <- paragraphs(text)
   prose <- !grepl("^([>#|*<-]|!\\[)", blocks)
   first_person <- grepl("\\b(I|I['\u2019](m|ve|ll|d)|my|me|mine|myself)\\b", blocks, perl = TRUE)
-  blocks[is_quote(blocks) | (prose & first_person)]
+  blocks[is_quote(blocks) | (prose & first_person & !squash(blocks) %in% drafted)]
+}
+
+# What Colette wrote as "I" in the drafts of a page, kept with the private data. A paragraph that is not there, because it was
+# changed or because the draft was made on another computer, is the author's: in doubt, it is protected.
+drafted_words_path <- function(journal, period) data_file(journal, "drafted-words", paste0(parse_period(period)$id, ".json"))
+
+drafted_words <- function(journal, period, text) {
+  path <- drafted_words_path(journal, period)
+  # The author edited the page, and nobody revised it since: all of it is theirs.
+  line <- status_line(text) %||% ""
+  edited <- grepl("dited by", line) && !grepl("since revised by", line)
+  if (!in_first_person(journal) || edited || !file.exists(path)) return(character())
+  tryCatch(as.character(jsonlite::fromJSON(read_text(path))), error = function(e) character())
+}
+
+keep_drafted_words <- function(journal, period, text, current) {
+  p <- parse_period(period)
+  before <- drafted_words(journal, period, current)
+  new <- setdiff(squash(authors_words(text)), squash(authors_words(current, before)))
+  # The words of an interview are the author's, wherever Colette puts them.
+  said <- squash(unlist(lapply(passages_between(journal, p$first, p$last)$answer, paragraphs)))
+  new <- setdiff(new, said)
+  write_text(drafted_words_path(journal, period), jsonlite::toJSON(union(before, new)))
 }
 
 status_line <- function(text) {
@@ -104,7 +127,8 @@ mark_drafted <- function(journal, text, sources = NULL, agent = NULL) {
 #' (`privacy.forbidden` in the private configuration).
 #'
 #' With `old`, the page as it was, it also checks that the author's own words are still there:
-#' paragraphs in the first person and quotations.
+#' paragraphs in the first person and quotations. Where Colette writes as "I" (`editorial.voice: first` in `colette.yml`),
+#' the paragraphs that they drafted and the author left as they were do not count.
 #'
 #' @param journal A [journal()], or its path.
 #' @param period The page's period.
@@ -140,7 +164,7 @@ check_page <- function(journal, period, text, old = NULL) {
   for (reference in unique(references)) add(sprintf("%s is not a link.", reference))
   if (!is.null(old)) {
     now <- squash(gsub("(^|\n)>[ \t]?", "\\1", text))
-    for (words in authors_words(old)) {
+    for (words in authors_words(old, drafted_words(journal, period, old))) {
       kept <- squash(gsub("(^|\n)>[ \t]?", "\\1", words))
       if (!grepl(kept, now, fixed = TRUE)) {
         add(sprintf("The author\u2019s own words were changed or removed: \u201c%s\u201d", shorten(kept)), TRUE)

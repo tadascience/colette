@@ -19,6 +19,8 @@ shared_defaults <- function() {
     editorial = list(
       agent = "Colette (AI)",
       readers = NULL,
+      # "first": drafts say "I". "named": they say who did what. A journal that does not choose names people.
+      voice = "named",
       co_author = NULL,
       conventions = c("AGENTS.md", "README.md"),
       status_line = TRUE
@@ -121,6 +123,9 @@ read_shared_config <- function(path) {
   if (!is.null(config$editorial$co_author) && !isTRUE(grepl("^[^<>\n]+ <[^<>@\\s]+@[^<>\\s]+>$", config$editorial$co_author, perl = TRUE))) {
     cli::cli_abort("{.file {path}}: {.field editorial.co_author} must look like {.val Name <email>}.")
   }
+  if (!isTRUE(config$editorial$voice %in% c("first", "named"))) {
+    cli::cli_abort("{.file {path}}: {.field editorial.voice} must be {.val first} or {.val named}.")
+  }
   config$editorial$conventions <- as.character(unlist(config$editorial$conventions))
   config$graphs$bands <- as.character(unlist(config$graphs$bands))
   if (length(config$graphs$bands) != 4L) {
@@ -160,6 +165,9 @@ read_private_config <- function(path) {
   }
   config
 }
+
+# Whether drafts are written as the author, "I".
+in_first_person <- function(journal) identical(journal$config$editorial$voice, "first")
 
 is_private <- function(journal) identical(journal$config$visibility, "private")
 

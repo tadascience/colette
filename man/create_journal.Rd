@@ -13,7 +13,8 @@ create_journal(
   timezone = Sys.timezone(),
   format = c("md", "qmd"),
   visibility = c("public", "private"),
-  git = TRUE
+  git = TRUE,
+  voice = c("first", "named")
 )
 }
 \arguments{
@@ -36,6 +37,9 @@ every repository of an owner, only the public ones unless the journal is private
 a GitHub repository of that kind. Do not make a private journal public later: its history stays. Start another.}
 
 \item{git}{Whether to run \verb{git init} when it is not a repository yet.}
+
+\item{voice}{How Colette writes: \code{"first"}, for a personal journal, as its author ("I merged..."), or \code{"named"}, for the journal
+of an organisation or a project, with the name of who did it ("Ada merged...").}
 }
 \value{
 The \code{\link[=journal]{journal()}}.

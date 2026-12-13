@@ -46,7 +46,9 @@ scaffold_entry <- function(journal, date, activity = read_activity(journal(journ
       count_phrase(n$pr_opened, "pull request opened", "pull requests opened"),
       count_phrase(n$pr_merged, "pull request merged", "pull requests merged"),
       count_phrase(n$issue_opened, "issue opened", "issues opened"),
-      count_phrase(n$issue_closed, paste("issue closed by", config$author$short_name), paste("issues closed by", config$author$short_name))
+      # As "I", there is nobody else to name: what others closed is said below.
+      if (in_first_person(journal)) count_phrase(n$issue_closed, "issue closed", "issues closed")
+      else count_phrase(n$issue_closed, paste("issue closed by", config$author$short_name), paste("issues closed by", config$author$short_name))
     ))
     items <- rows[rows$type != "commit", ]
     bullets <- vapply(split(items, factor(items$url, unique(items$url))), function(item) {

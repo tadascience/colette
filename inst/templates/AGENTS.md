@@ -9,7 +9,7 @@ every draft. Change it to make the journal yours.
   per repository, named after it, and what is still open at the end.
 - Record what happened (merged, opened, closed, decided), and link to it
   rather than copying it: `[owner/repo#12](https://github.com/owner/repo/issues/12)`.
+- {{voice}}
 - Say who decided, when it was a decision.
-- Write records without a subject: "Opened…", "Merged…".
-- What {{name}} thinks is in {{name}}'s words, in the first person or quoted. Nobody
-  rewords it, and an agent never writes as "I".
+- What {{name}} thinks is in {{name}}'s words. Nobody rewords it, and an agent adds no opinion, feeling or
+  reason that {{name}} did not give.
