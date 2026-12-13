@@ -1,3 +1,9 @@
+.colette-brand { display: flex; align-items: center; gap: .6rem; width: 100%; font-size: .95rem; font-weight: 400; color: #444; }
+.colette-brand .name { font-size: 1.3rem; font-weight: 700; }
+.colette-brand a { color: var(--bs-primary); text-decoration: none; }
+.colette-brand a:hover { text-decoration: underline; }
+.colette-brand .journal { margin-left: auto; font-weight: 600; }
+.bslib-page-title { flex: 1 1 auto; }
 .colette-calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
 .colette-calendar .weekday { text-align: center; font-size: .7rem; color: var(--bs-secondary-color); }
 .colette-calendar button {

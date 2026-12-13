@@ -1,12 +1,13 @@
 app_ui <- function(journal) {
   shiny::addResourcePath("colette", system.file("www", package = "colette"))
   bslib::page_sidebar(
-    title = journal$config$title,
-    window_title = journal$config$title,
+    title = brand_bar(journal$config$title),
+    window_title = paste(journal$config$title, "\u00b7 colette"),
     lang = "en",
-    theme = bslib::bs_theme(version = 5, primary = "#2f5d8a"),
+    theme = bslib::bs_theme(version = 5, primary = "#a64e76"),
     fillable = TRUE,
-    htmltools::tags$head(htmltools::tags$link(rel = "stylesheet", href = "colette/colette.css")),
+    htmltools::tags$head(htmltools::tags$link(rel = "stylesheet", href = "colette/colette.css"),
+      htmltools::tags$link(rel = "icon", type = "image/svg+xml", href = "colette/colette.svg")),
     sidebar = bslib::sidebar(
       width = 290,
       shiny::uiOutput("calendar"),
@@ -21,6 +22,19 @@ app_ui <- function(journal) {
       bslib::nav_panel("Interview", value = "interview", scrolling(shiny::uiOutput("interview_graph"), shiny::uiOutput("interview"))),
       bslib::nav_panel("Graphs", value = "graphs", scrolling(graphs_ui()))
     )
+  )
+}
+
+# The application's name, and the journal's: the pages that are published carry neither.
+brand_bar <- function(title) {
+  htmltools::div(
+    class = "colette-brand",
+    htmltools::img(src = "colette/colette.svg", alt = "", width = 40, height = 40),
+    htmltools::span(
+      htmltools::span(class = "name", "colette", .noWS = "after"), ", by ",
+      htmltools::a(href = "https://tada.science", target = "_blank", rel = "noopener", "tada.science")
+    ),
+    htmltools::span(class = "journal", title)
   )
 }
 
@@ -290,7 +304,11 @@ interview_view <- function(journal, interview, others, has_ai, busy) {
   turns <- lapply(seq_along(interview$turns), function(i) {
     turn <- interview$turns[[i]]
     if (turn$speaker == "colette") {
-      return(htmltools::div(class = "colette-turn", htmltools::div(class = "who", "Colette"), htmltools::p(class = "said", turn$text)))
+      return(htmltools::div(
+        class = "colette-turn",
+        htmltools::div(class = "who", htmltools::img(src = "colette/colette.svg", alt = "", width = 24, height = 24), "Colette"),
+        htmltools::p(class = "said", turn$text)
+      ))
     }
     mark <- if (interview$recorded) {
       htmltools::span(turn$mark)

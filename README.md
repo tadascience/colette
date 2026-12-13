@@ -1,4 +1,6 @@
-# colette
+# colette, by tada.science <img src="man/figures/logo.svg" align="right" height="139" alt="" />
+
+**An AI-assisted editorial workspace.**
 
 Keep a development journal, with help from an AI editor.
 
