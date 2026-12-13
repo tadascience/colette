@@ -199,3 +199,35 @@ test_that("a push goes only on top of what was checked", {
   expect_match(publish(j)$reason, "must not be published")
   expect_length(git_lines(remote$origin, "branch"), 0L)
 })
+
+test_that("what a merge adds is checked, and patterns match lines as they are in the file", {
+  j <- local_journal(private = list(privacy = list(forbidden = list("^zeppelin"))), git = TRUE)
+  remote <- local_remote(j)
+  put <- function(text) {
+    writeLines(text, file.path(j$root, "notes.txt"))
+    git(j$root, "add", "notes.txt")
+  }
+  put("one")
+  git(j$root, "commit", "--quiet", "-m", "One")
+  git(j$root, "switch", "--quiet", "-c", "side", "HEAD~1")
+  put("two")
+  git(j$root, "commit", "--quiet", "-m", "Two")
+  git(j$root, "switch", "--quiet", "main")
+  git(j$root, "merge", "side", error = FALSE)
+  put("zeppelin")
+  git(j$root, "commit", "--quiet", "-m", "Both")
+  expect_match(publish(j)$reason, "must not be published")
+
+  # The same in a plain commit, and a line that only looks like a header.
+  expect_equal(added_lines(c("diff --git a/x b/x", "--- a/x", "+++ b/x", "@@ -1 +1,2 @@", "-gone", "+zeppelin", "+++ b/y")), c("diff --git a/x b/x", "x", "zeppelin", "++ b/y"))
+})
+
+test_that("tags are not pushed along", {
+  j <- local_journal(git = TRUE)
+  remote <- local_remote(j)
+  git(j$root, "config", "push.followTags", "true")
+  git(j$root, "tag", "-a", "v1", "-m", "Private words")
+  write_page(j, day, entry())
+  expect_equal(publish(j)$status, "published")
+  expect_length(git_lines(remote$origin, "tag"), 0L)
+})

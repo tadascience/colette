@@ -173,7 +173,8 @@ publish_journal <- function(journal, files = NULL, message = NULL, agent = NULL,
   }
   there <- paste0("refs/heads/", config$branch)
   pushed <- git(
-    root, "push", "--quiet", sprintf("--force-with-lease=%s:%s", there, base %||% ""), config$remote, paste0(tip, ":", there),
+    # Only the branch: the message of a tag was not checked.
+    root, "push", "--quiet", "--no-follow-tags", sprintf("--force-with-lease=%s:%s", there, base %||% ""), config$remote, paste0(tip, ":", there),
     error = FALSE
   )
   if (!pushed$ok) {
@@ -248,6 +249,22 @@ outgoing_text <- function(root, base, tip) {
   range <- if (is.null(base)) tip else paste0(base, "..", tip)
   # Commit by commit: a line added and then removed is still in the history.
   messages <- git_lines(root, "log", "--format=%B%n%an <%ae>", range)
-  changes <- git_lines(root, "log", "--patch", "--unified=0", "--no-color", "--no-ext-diff", "--format=", range)
-  paste(c(messages, changes[!startsWith(changes, "-")]), collapse = "\n")
+  # With -c, a merge shows what it has that none of its parents had, such as the way a conflict was resolved.
+  changes <- git_lines(root, "log", "--patch", "-c", "--unified=0", "--no-color", "--no-ext-diff", "--no-textconv", "--format=", range)
+  paste(c(messages, added_lines(changes)), collapse = "\n")
+}
+
+# The lines that a patch adds, as they are in their file, and the names of the files. In a hunk, each line starts with one character per parent of the
+# commit, as many as the header of the hunk has @ but one.
+added_lines <- function(patch) {
+  if (!length(patch)) return(character())
+  header <- startsWith(patch, "diff ")
+  hunk <- grepl("^@@+ -", patch)
+  parents <- ifelse(hunk, nchar(sub("^(@+).*$", "\\1", patch)) - 1L, 0L)
+  parents <- c(0L, parents[header | hunk])[cumsum(header | hunk) + 1L]
+  inside <- parents > 0L & !hunk
+  added <- inside & !grepl("-", substr(patch, 1L, parents), fixed = TRUE)
+  patch[inside] <- substring(patch, parents + 1L)[inside]
+  patch[!inside] <- sub("^[+]{3} b/", "", patch[!inside])
+  patch[added | (!inside & !hunk & !startsWith(patch, "---"))]
 }
