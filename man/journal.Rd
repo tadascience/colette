@@ -22,8 +22,8 @@ keeps nothing else that could not be rebuilt.
 \itemize{
 \item \code{YYYY/MM/YYYY-MM-DD.md}: a day's entry.
 \item \code{YYYY/MM/index.md}, \code{YYYY/Qn/index.md}, \code{YYYY/index.md}: overviews.
-\item \code{github-events.csv}, \code{activity.png}, \code{github-volume.png}: the activity
-of a period and its graphs, which can be regenerated.
+\item \code{github-events.csv}, \code{activity.png}: the activity
+of a period and its graph, which can be regenerated.
 }
 }
 

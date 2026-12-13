@@ -3,7 +3,7 @@
 \name{plot_activity}
 \alias{plot_activity}
 \alias{write_activity_graphs}
-\title{Draw the activity graphs of a period}
+\title{Draw the activity graph of a period}
 \usage{
 plot_activity(journal, period)
 
@@ -15,24 +15,21 @@ write_activity_graphs(journal, period)
 \item{period}{A month (\code{"2026-12"}), a quarter (\code{"2026-Q4"}) or a year (\code{"2026"}).}
 }
 \value{
-\code{plot_activity()} returns a list of two \code{\link[grid:grid.grob]{grid::grob()}}s, \code{streak} and \code{volume},
-and the \code{height} in inches of the first. \code{write_activity_graphs()} returns the paths written,
-relative to the journal, invisibly. Without an entry to draw or without counts, both raise an error of
+\code{plot_activity()} returns a list: \code{streak}, a \code{\link[grid:grid.grob]{grid::grob()}}, and its \code{height} in inches.
+\code{write_activity_graphs()} returns the path written, relative to the journal, invisibly. Without an entry to draw or without counts, both raise an error of
 class \code{colette_no_activity}.
 }
 \description{
-\code{plot_activity()} draws two graphs aligned on the same time axis. The \emph{streak} graph
-has a row per repository and a dot for each day (or week) with an entry about it. The
-\emph{volume} graph counts the author's issue and pull request events.
+\code{plot_activity()} draws a row per repository and a dot for each day (or week) with an entry about it. Ribbons join
+consecutive ones.
 }
 \details{
-The streak graph reads the entries: a repository is on it when an entry has a \verb{##} heading
+The graph reads the entries: a repository is on it when an entry has a \verb{##} heading
 with its name and links to it. Entries with the line
-\verb{<!-- Omit from activity graphs -->} are skipped. The volume graph reads
-\code{github-events.csv}, see \code{\link[=refresh_activity]{refresh_activity()}}.
+\verb{<!-- Omit from activity graphs -->} are skipped. \code{github-events.csv} says until
+when the activity is known, and gives the size of the weekly dots, see \code{\link[=refresh_activity]{refresh_activity()}}.
 
-\code{write_activity_graphs()} saves them as \code{activity.png} and \code{github-volume.png} in the
-directory of the period.
+\code{write_activity_graphs()} saves it as \code{activity.png} in the directory of the period.
 }
 \seealso{
 \code{\link[=plot_day]{plot_day()}} for a day.

@@ -484,17 +484,14 @@ day_graph_view <- function(journal, date) {
 }
 
 graphs_view <- function(journal, period) {
-  files <- file.path(journal$root, graph_files(period))
-  if (!all(file.exists(files))) {
-    return(htmltools::p(class = "text-secondary mt-3", "No graphs for ", period_title(period), " yet."))
+  file <- file.path(journal$root, graph_file(period))
+  if (!file.exists(file)) {
+    return(htmltools::p(class = "text-secondary mt-3", "No graph for ", period_title(period), " yet."))
   }
-  alt <- graph_alt(period)
-  htmltools::div(class = "colette-graph mt-3", lapply(1:2, function(i) {
-    htmltools::img(
-      alt = alt[i],
-      src = paste0("data:image/png;base64,", gsub("\n", "", jsonlite::base64_enc(readBin(files[i], "raw", file.size(files[i])))))
-    )
-  }))
+  htmltools::div(class = "colette-graph mt-3", htmltools::img(
+    alt = graph_alt(period),
+    src = paste0("data:image/png;base64,", gsub("\n", "", jsonlite::base64_enc(readBin(file, "raw", file.size(file)))))
+  ))
 }
 
 publish_dialog <- function(journal, plan, editable) {

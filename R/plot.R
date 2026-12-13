@@ -1,28 +1,24 @@
-# The two graphs of a period: which repositories were worked on (the streak graph), and how
-# many issues and pull requests that was (the volume graph).
+# The graph of a period: which repositories were worked on, and when.
 #
 # A month is drawn by day. A quarter and a year are drawn in Monday-start weeks, from the
 # yearly files.
 
-#' Draw the activity graphs of a period
+#' Draw the activity graph of a period
 #'
-#' `plot_activity()` draws two graphs aligned on the same time axis. The *streak* graph
-#' has a row per repository and a dot for each day (or week) with an entry about it. The
-#' *volume* graph counts the author's issue and pull request events.
+#' `plot_activity()` draws a row per repository and a dot for each day (or week) with an entry about it. Ribbons join
+#' consecutive ones.
 #'
-#' The streak graph reads the entries: a repository is on it when an entry has a `##` heading
+#' The graph reads the entries: a repository is on it when an entry has a `##` heading
 #' with its name and links to it. Entries with the line
-#' `<!-- Omit from activity graphs -->` are skipped. The volume graph reads
-#' `github-events.csv`, see [refresh_activity()].
+#' `<!-- Omit from activity graphs -->` are skipped. `github-events.csv` says until
+#' when the activity is known, and gives the size of the weekly dots, see [refresh_activity()].
 #'
-#' `write_activity_graphs()` saves them as `activity.png` and `github-volume.png` in the
-#' directory of the period.
+#' `write_activity_graphs()` saves it as `activity.png` in the directory of the period.
 #'
 #' @param journal A [journal()], or its path.
 #' @param period A month (`"2026-12"`), a quarter (`"2026-Q4"`) or a year (`"2026"`).
-#' @return `plot_activity()` returns a list of two [grid::grob()]s, `streak` and `volume`,
-#'   and the `height` in inches of the first. `write_activity_graphs()` returns the paths written,
-#'   relative to the journal, invisibly. Without an entry to draw or without counts, both raise an error of
+#' @return `plot_activity()` returns a list: `streak`, a [grid::grob()], and its `height` in inches.
+#'   `write_activity_graphs()` returns the path written, relative to the journal, invisibly. Without an entry to draw or without counts, both raise an error of
 #'   class `colette_no_activity`.
 #' @seealso [plot_day()] for a day.
 #' @export
@@ -30,19 +26,12 @@ plot_activity <- function(journal, period) {
   journal <- journal(journal)
   data <- graph_data(journal, period)
   streak <- streak_plot(journal, data)
-  volume <- volume_plot(journal, data)
-
-  # Same widths for both, so that their time axes line up. Building a grob opens a
-  # graphics device: give it one that writes nowhere.
+  # Building a grob opens a graphics device: give it one that writes nowhere.
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off())
   streak <- ggplot2::ggplotGrob(streak)
-  volume <- ggplot2::ggplotGrob(volume)
-  widths <- grid::unit.pmax(streak$widths, volume$widths)
-  streak$widths <- widths
-  volume$widths <- widths
   height <- 0.65 + length(data$projects) * 0.317 + if (data$weekly) 1.05 else 0.55
-  list(streak = streak, volume = volume, height = height)
+  list(streak = streak, height = height)
 }
 
 #' @rdname plot_activity
@@ -50,18 +39,14 @@ plot_activity <- function(journal, period) {
 write_activity_graphs <- function(journal, period) {
   journal <- journal(journal)
   graphs <- plot_activity(journal, period)
-  files <- graph_files(period)
-  save <- function(path, graph, height) {
-    file <- file.path(journal$root, path)
-    dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
-    temporary <- tempfile(".colette-", dirname(file), ".png")
-    on.exit(unlink(temporary))
-    ggplot2::ggsave(temporary, graph, width = 12.7, height = height, dpi = 170, bg = "white")
-    file.rename(temporary, file)
-  }
-  save(files[1], graphs$streak, graphs$height)
-  save(files[2], graphs$volume, 2.35)
-  invisible(files)
+  path <- graph_file(period)
+  file <- file.path(journal$root, path)
+  dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
+  temporary <- tempfile(".colette-", dirname(file), ".png")
+  on.exit(unlink(temporary))
+  ggplot2::ggsave(temporary, graphs$streak, width = 12.7, height = graphs$height, dpi = 170, bg = "white")
+  file.rename(temporary, file)
+  invisible(path)
 }
 
 # Draws again the graphs that depend on changed files: the month's, and the quarter's and the year's when they
@@ -73,7 +58,7 @@ redraw_graphs <- function(journal, paths) {
     if (!length(folder)) next
     month <- paste0(folder[2], "-", folder[3])
     wider <- c(quarter_of(paste0(month, "-01")), folder[2])
-    drawn <- vapply(wider, function(p) any(file.exists(file.path(journal$root, graph_files(p)))), logical(1))
+    drawn <- vapply(wider, function(p) file.exists(file.path(journal$root, graph_file(p))), logical(1))
     periods <- union(periods, c(month, wider[drawn]))
   }
   files <- problems <- character()
@@ -90,7 +75,7 @@ redraw_graphs <- function(journal, paths) {
   list(files = files, problems = problems)
 }
 
-graph_files <- function(period) file.path(period_folder(period), c("activity.png", "github-volume.png"))
+graph_file <- function(period) file.path(period_folder(period), "activity.png")
 
 no_activity <- function(message) {
   cli::cli_abort(message, class = "colette_no_activity", call = NULL, .envir = parent.frame())
@@ -259,8 +244,8 @@ activity_runs <- function(activity, weekly, dates) {
   runs[runs$end > runs$start, ]
 }
 
-# The background both graphs share: bands for months or weekends, guides, and the time axis.
-activity_panel <- function(journal, data, bottom, top, guides, axis_position) {
+# The background: bands for months or weekends, guides, and the time axis.
+activity_panel <- function(journal, data, bottom, top, guides) {
   colours <- journal$config$graphs$bands
   band <- function(alternate, future) {
     ifelse(future, ifelse(alternate, colours[4], colours[3]), ifelse(alternate, colours[2], colours[1]))
@@ -285,7 +270,7 @@ activity_panel <- function(journal, data, bottom, top, guides, axis_position) {
     bands <- data.frame(left = calendar$day - 0.5, right = calendar$day + 0.5)
     bands$fill <- band(calendar$weekday %in% c(0, 6), future)
   }
-  month_guides <- if (data$weekly && axis_position == "top") axis_days else numeric()
+  month_guides <- if (data$weekly) axis_days else numeric()
   vline <- function(x, ...) ggplot2::geom_vline(xintercept = x, ...)
 
   ggplot2::ggplot() +
@@ -299,15 +284,14 @@ activity_panel <- function(journal, data, bottom, top, guides, axis_position) {
     vline(month_guides, colour = "#8298AD", linewidth = 0.3) +
     ggplot2::scale_x_continuous(
       breaks = axis_days, labels = axis_labels, limits = c(0.5, last_edge),
-      expand = ggplot2::expansion(0), position = axis_position
+      expand = ggplot2::expansion(0), position = "top"
     ) +
     ggplot2::theme_minimal(base_size = 12) +
     ggplot2::theme(
       panel.grid = ggplot2::element_blank(), axis.title = ggplot2::element_blank(),
       axis.text = ggplot2::element_text(colour = "#172A3C"),
       axis.text.x = ggplot2::element_text(face = "bold", size = 9, hjust = if (data$weekly) 0 else 0.5),
-      plot.margin = ggplot2::margin(6, 8, 6, 8),
-      plot.title = ggplot2::element_text(face = "bold", colour = "#172A3C", size = 12)
+      plot.margin = ggplot2::margin(6, 8, 6, 8)
     )
 }
 
@@ -322,7 +306,7 @@ streak_plot <- function(journal, data) {
     if (data$weekly) "Ribbons join consecutive weeks."
     else "Ribbons join consecutive days, bridging weekends without entries."
   )
-  plot <- activity_panel(journal, data, limits[1], limits[2], rows, "top") +
+  plot <- activity_panel(journal, data, limits[1], limits[2], rows) +
     ggplot2::scale_y_continuous(
       breaks = rows, limits = limits, expand = ggplot2::expansion(0),
       labels = sprintf('<span style="color: #727A84;">%s/</span>**%s**', dirname(projects), basename(projects))
@@ -368,25 +352,4 @@ streak_plot <- function(journal, data) {
       range = c(1.8, 6), breaks = breaks, limits = c(0, max(breaks, largest))
     ) +
     ggplot2::guides(size = ggplot2::guide_legend(override.aes = list(fill = "#727A84"), order = 2))
-}
-
-volume_plot <- function(journal, data) {
-  counts <- data$counts
-  line <- journal$config$graphs$line
-  ticks <- unique(round(pretty(c(0, max(1, counts$events)), n = 4)))
-  limits <- c(-0.02 * max(ticks), max(ticks))
-  activity_panel(journal, data, limits[1], limits[2], ticks, "bottom") +
-    ggplot2::geom_line(
-      data = counts[rep(nrow(counts) > 1, nrow(counts)), ],
-      ggplot2::aes(.data$day, .data$events), colour = line, linewidth = 0.85
-    ) +
-    ggplot2::geom_point(
-      data = counts, ggplot2::aes(.data$day, .data$events), shape = 21, fill = line,
-      colour = "white", stroke = 0.38, size = 2.4
-    ) +
-    ggplot2::scale_y_continuous(breaks = ticks, limits = limits, expand = ggplot2::expansion(0)) +
-    ggplot2::labs(title = paste0(
-      if (data$weekly) "Weekly" else "Daily", " activity on ", journal$config$author$short_name,
-      "\u2019s GitHub issues and PRs"
-    ))
 }

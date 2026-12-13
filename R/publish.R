@@ -14,7 +14,7 @@ publish_plan <- function(journal) {
   config <- journal$config$publish
   files <- git_changes(journal$root)
   files$publish <- grepl("^[0-9]{4}/", files$path) &
-    grepl("[.]q?md$|-activity[.]png$|/(github-events|github-events-by-repo)[.]csv$|/(activity|github-volume)[.]png$", files$path)
+    grepl("[.]q?md$|-activity[.]png$|/(github-events|github-events-by-repo)[.]csv$|/activity[.]png$", files$path)
   # The graph of a day shows somebody's hours: only when its page does. A deleted one goes, so that it is no longer there.
   for (i in grep("/[0-9-]{10}-activity[.]png$", files$path)) {
     date <- substr(basename(files$path[i]), 1, 10)

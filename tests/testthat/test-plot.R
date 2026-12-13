@@ -1,4 +1,4 @@
-test_that("graphs are written for a month and a quarter", {
+test_that("a graph is written for a month and a quarter", {
   j <- local_journal(config = list(graphs = list(workstreams = list(list(name = "Engines", colour = "#036853", repos = list("ada/engine"))))))
   expect_error(write_activity_graphs(j, "2026-12"), class = "colette_no_activity")
   refresh_activity(j, "2026-12-10", fake_github(prs = list(gh_item("ada/engine", 1, "Gears", "2026-12-10T09:00:00Z"))))
@@ -6,7 +6,8 @@ test_that("graphs are written for a month and a quarter", {
   write_page(j, "2026-12-10", entry())
   for (period in c("2026-12", "2026-Q4", "2026")) {
     files <- write_activity_graphs(j, period)
-    expect_true(all(file.size(file.path(j$root, files)) > 1000))
+    expect_equal(basename(files), "activity.png")
+    expect_gt(file.size(file.path(j$root, files)), 1000)
   }
   write_page(j, "2026-12-11", entry("2026-12-11"))
   expect_error(write_activity_graphs(j, "2026-12"), "stops before the latest entry")
