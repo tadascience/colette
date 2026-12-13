@@ -24,6 +24,13 @@ create_journal("~/journal", github = "ada", repos = c("ada/engine", "lab/*"), na
 run_app("~/journal")
 ```
 
+Or from a terminal, after `colette::install_command()`:
+
+```sh
+colette ~/journal   # the first time
+colette             # afterwards
+```
+
 `vignette("journal", package = "colette")` goes through a day, the settings, interviews, and
 publishing.
 
@@ -41,13 +48,6 @@ publishing.
   private. The application opens it next to the public one, and neither sees the other.
 - **One interview, several journals.** Yours and your organisation's, public and private: Colette suggests what goes where, word for
   word, and you decide.
-
-## The Python command line
-
-Colette started as a Python command line. It is kept on the [`python`](https://github.com/tadascience/colette/tree/python) branch, with fixes only, until interviews
-in R can do without a paid API. Running with a Codex subscription, reading René's log and opening
-pull requests from Colette's own account are not in the R package. [The proposal](design/architecture.md) says
-what changed and why.
 
 ## Develop
 
