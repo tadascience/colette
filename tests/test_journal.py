@@ -18,13 +18,13 @@ def test_public_passages_are_only_the_public_ones():
         Turn("colette", "Q4?"), Turn("interviewee", "a4", "internal"),
         Turn("colette", "Q5?"), Turn("interviewee", "a5", "public"),
     ]
-    assert interview.public_passages(turns) == [{"question": "Q1?", "answer": "a1"}, {"question": "Q5?", "answer": "a5"}]
+    assert interview.public_passages(turns) == [{"answer": "a1"}, {"answer": "a5"}]
 
 
 def test_sidecar_round_trip(tmp_path):
     record = memory.save_record(tmp_path, date(2026, 12, 11), "daily", "r")
     memory.save_public_passages(record, [{"question": "Q", "answer": "A"}])
-    assert memory.latest_public_passages(tmp_path, date(2026, 12, 11)) == [{"question": "Q", "answer": "A"}]
+    assert memory.latest_public_passages(tmp_path, date(2026, 12, 11)) == [{"answer": "A"}]  # not the question
     assert memory.latest_public_passages(tmp_path, date(2026, 12, 12)) == []
     assert memory.latest_public_passages(None, date(2026, 12, 11)) == []
 
@@ -129,6 +129,17 @@ def test_the_pull_request_is_opened_from_a_throwaway_worktree(tmp_path):
 
 def run_out(cwd, *args):
     return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def test_a_question_that_repeats_a_private_answer_is_not_kept():
+    for mark in ("internal", "off-record"):
+        turns = [
+            interview.Turn("colette", "What was hard?"),
+            interview.Turn("interviewee", "ACME was late", mark),
+            interview.Turn("colette", "ACME was late: how did you cope?"),
+            interview.Turn("interviewee", "I went for a walk", "public"),
+        ]
+        assert interview.public_passages(turns) == [{"answer": "I went for a walk"}]
 
 
 def test_prompt_contains_only_cleared_passages(tmp_path):

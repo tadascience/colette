@@ -104,7 +104,7 @@ def test_record_has_a_header_from_the_tool_and_a_body_from_the_model(tmp_path):
 def test_unmarked_answers_take_the_assignments_default():
     turns = [Turn("colette", "Q?"), Turn("interviewee", "a"), Turn("colette", "R?"), Turn("interviewee", "b", "internal")]
     assert interview.public_passages(turns) == []
-    assert interview.public_passages(turns, "public") == [{"question": "Q?", "answer": "a"}]  # /internal still opts out
+    assert interview.public_passages(turns, "public") == [{"answer": "a"}]  # /internal still opts out
     assert "[unmarked: public]" in interview.transcript_markdown(turns, "Alice", "public")
 
 

@@ -74,7 +74,7 @@ def public_sidecar(record: Path) -> Path:
 
 
 def save_public_passages(record: Path, passages: list[dict]) -> Path:
-    """Keep the answers marked `public`, each with its question, next to the record.
+    """Keep the answers marked `public` next to the record.
 
     This is the only part of an interview that may leave the editorial memory, and only through a
     pull request. It is built from the marks typed during the interview, not from the model's
@@ -86,12 +86,15 @@ def save_public_passages(record: Path, passages: list[dict]) -> Path:
 
 
 def latest_public_passages(memory: Path | None, day: date) -> list[dict]:
-    """The `public` passages of the day's interviews, oldest first."""
+    """The `public` passages of the day's interviews, oldest first.
+
+    Older files also hold the questions, which may repeat something private: they are left out.
+    """
     if memory is None or not (memory / "interviews").is_dir():
         return []
     passages = []
     for path in sorted((memory / "interviews").glob(f"{day.isoformat()}-*.public.json")):
-        passages += json.loads(path.read_text())
+        passages += [{"answer": p["answer"]} for p in json.loads(path.read_text())]
     return passages
 
 

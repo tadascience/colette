@@ -55,7 +55,7 @@ def prompt(
         parts.append(f"# A previous entry, as the model for headings and level of detail ({name})\n\n```markdown\n{text.strip()}\n```\n")
     parts.append(f"# Evidence of {day.isoformat()} (public, gathered mechanically)\n\n{evidence.strip()}\n")
     if passages:
-        shown = "\n\n".join(f"Question: {p['question']}\nAnswer (public, in {config.interviewee}'s words):\n> {p['answer']}" for p in passages)
+        shown = "\n\n".join(f"Answer (public, in {config.interviewee}'s words):\n> {p['answer']}" for p in passages)
         parts.append(f"# Interview passages cleared for the journal\n\n{shown}\n")
     else:
         parts.append("# Interview passages cleared for the journal\n\n(none: write no reflection of the author's.)\n")

@@ -263,14 +263,16 @@ def write_record(
 
 
 def public_passages(turns: list[Turn], default_mark: str = "internal") -> list[dict]:
-    """The answers that are `public`, marked or by the assignment's default, each with its question."""
-    found, question = [], ""
-    for turn in turns:
-        if turn.speaker == "colette":
-            question = turn.text
-        elif (turn.mark or default_mark) == "public":
-            found.append({"question": question, "answer": turn.text})
-    return found
+    """The answers that are `public`, marked or by the assignment's default.
+
+    Without their questions: a question may repeat what was said before it, `internal` or off the record,
+    or what Colette read in an earlier record.
+    """
+    return [
+        {"answer": turn.text}
+        for turn in turns
+        if turn.speaker == "interviewee" and (turn.mark or default_mark) == "public"
+    ]
 
 
 def save_transcript(run_dir, turns: list[Turn], name: str) -> None:
