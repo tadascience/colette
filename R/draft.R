@@ -3,7 +3,7 @@
 #' Colette drafts the summary of a day, its whole entry, or the overview of a longer period. A draft is a suggestion:
 #' it is checked, returned, and never written to the journal. Use [write_page()] to keep it.
 #'
-#' It is written from what may be public: the collected activity, the journal, and the interview answers
+#' It is written from what may be public: the collected activity, the notes already in the page, the journal, and the interview answers
 #' marked public. The overview of a month is written from its entries; that of a quarter or a year from the overviews of its
 #' months, and from the entries of a month that has none. See [gather_period()]. The interview records are not given to the model.
 #'
@@ -69,17 +69,18 @@ draft_request <- function(journal, period, what, current) {
 }
 
 draft_material <- function(journal, p, current) {
+  current_text <- current
   current <- material("The current text", if (nzchar(trimws(current))) current else "(nothing yet)")
   if (p$kind != "day") return(paste(c(overview_material(journal, p), current), collapse = "\n"))
   entries <- list_entries(journal)
   activity <- read_activity(journal, p$first)
   passages <- passages_between(journal, p$first, p$last)
-  if (is.null(activity) && !nrow(passages)) {
-    cli::cli_abort("There is nothing to write from. Refresh the activity of {p$id} first.")
+  if (is.null(activity) && !nrow(passages) && !has_notes(current_text)) {
+    cli::cli_abort("There is nothing to write from. Write a few notes in the page, collect the activity of {p$id}, or be interviewed about it.")
   }
   before <- utils::tail(entries$path[entries$date < p$first], 1)
   paste(c(
-    material("Activity of the day", if (is.null(activity)) "(not collected)" else activity_markdown(journal, activity, p$first)),
+    material("Activity of the day", if (is.null(activity)) "(not collected: it is not known what happened on GitHub. Do not say that nothing did, and give no numbers.)" else activity_markdown(journal, activity, p$first)),
     material("Interview passages that may be quoted", passages_markdown(passages, p$last)),
     if (length(before)) material("The previous entry, for its form only", read_text(file.path(journal$root, before))),
     current
@@ -102,9 +103,15 @@ receive_draft <- function(journal, period, what, current, reply) {
   text <- if (!is.null(old)) replace_status_line(text, old) else drop_status_line(text)
   if (journal$config$editorial$status_line) {
     quoted <- nrow(passages_between(journal, p$first, p$last)) > 0
-    sources <- switch(p$kind, day = "public GitHub activity", month = "the daily entries", "the monthly overviews and daily entries")
-    if (quoted) sources <- paste(sources, if (p$kind == "day") "and an interview" else "and interviews")
-    text <- mark_drafted(journal, text, sources)
+    sources <- c(
+      switch(p$kind,
+        day = if (!is.null(read_activity(journal, p$first))) "public GitHub activity",
+        month = "the daily entries", "the monthly overviews and daily entries"
+      ),
+      if (quoted) if (p$kind == "day") "an interview" else "interviews"
+    )
+    if (!length(sources)) sources <- paste0(journal$config$author$short_name, "\u2019s notes")
+    text <- mark_drafted(journal, text, paste(sources, collapse = " and "))
   }
   problems <- check_page(journal, period, text, old = current)
   if (p$kind != "day") {
@@ -120,6 +127,12 @@ receive_draft <- function(journal, period, what, current, reply) {
     ))
   }
   list(text = text, note = trimws(reply$note), problems = problems, usable = !any(problems$blocking))
+}
+
+# Whether a page says something: more than its headings and status line.
+has_notes <- function(text) {
+  blocks <- paragraphs(gsub("(^|\n)#+ [^\n]*", "\n\n", drop_status_line(text)))
+  length(blocks) > 0L
 }
 
 regex_escape <- function(text) gsub("([][{}()+*^$|\\\\?.])", "\\\\\\1", text)

@@ -4,14 +4,14 @@
 \alias{scaffold_entry}
 \title{Start an entry from the activity of a day}
 \usage{
-scaffold_entry(journal, date, activity)
+scaffold_entry(journal, date, activity = read_activity(journal(journal), date))
 }
 \arguments{
 \item{journal}{A \code{\link[=journal]{journal()}}, or its path.}
 
 \item{date}{The day.}
 
-\item{activity}{What \code{\link[=collect_activity]{collect_activity()}} returned for that day.}
+\item{activity}{What \code{\link[=collect_activity]{collect_activity()}} returned for that day. By default, what was collected before, if anything.}
 }
 \value{
 The entry, as one string. Nothing is written.
@@ -20,4 +20,7 @@ The entry, as one string. Nothing is written.
 Writes a plain first version of an entry, without AI: a section per repository with its
 counts and links, and what was opened that day and not closed. It is a list
 to edit, not a summary: the summary section is left empty.
+}
+\details{
+When the activity was not collected, only the title and the sections to fill in are written.
 }

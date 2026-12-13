@@ -13,14 +13,23 @@ item_link <- function(rows) sprintf("[%s#%d](%s)", rows$repo, rows$number, rows$
 #' counts and links, and what was opened that day and not closed. It is a list
 #' to edit, not a summary: the summary section is left empty.
 #'
+#' When the activity was not collected, only the title and the sections to fill in are written.
+#'
 #' @param journal A [journal()], or its path.
 #' @param date The day.
-#' @param activity What [collect_activity()] returned for that day.
+#' @param activity What [collect_activity()] returned for that day. By default, what was collected before, if anything.
 #' @return The entry, as one string. Nothing is written.
 #' @export
-scaffold_entry <- function(journal, date, activity) {
+scaffold_entry <- function(journal, date, activity = read_activity(journal(journal), date)) {
   journal <- journal(journal)
   config <- journal$config
+  if (is.null(activity)) {
+    # Nobody wrote anything yet, and it is not known what is open: no status line, and no claim.
+    return(paste0(paste(
+      c(paste("#", period_title(date)), paste("##", c(config$entries$summary_heading, config$entries$open_heading))),
+      collapse = "\n\n"
+    ), "\n"))
+  }
   activity <- activity[activity$day == format(as.Date(date)), ]
   counts <- count_by_repo(activity)
   total <- rowSums(counts[event_types])

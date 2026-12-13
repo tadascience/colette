@@ -132,6 +132,18 @@ test_that("a draft is dropped when the text changed or the page is another", {
   })
 })
 
+test_that("a day is started when GitHub cannot be reached", {
+  j <- local_journal()
+  shiny::testServer(app_server(j, NULL, function(...) stop("offline")), {
+    session$setInputs(refresh = 1)
+    expect_null(read_activity(j, state$period))
+    session$setInputs(scaffold = 1)
+    expect_match(state$text, "## summary", fixed = TRUE)
+    session$setInputs(save = 1)
+    expect_true(read_page(j, state$period)$exists)
+  })
+})
+
 test_that("a month is gathered, started, and left for the day it came from", {
   j <- local_journal()
   the_day <- format(journal_today(j))

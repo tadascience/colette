@@ -256,7 +256,7 @@ app_server <- function(journal, ai, api) {
       if (nzchar(trimws(state$text))) cli::cli_abort("This page already has a text. It is not replaced.")
       if (parse_period(state$period)$kind == "day") {
         activity <- read_activity(journal, state$period)
-        if (is.null(activity)) cli::cli_abort("Collect the activity from GitHub first.")
+        if (is.null(activity)) tell("The page starts empty: the activity of this day has not been collected.")
         put_text(scaffold_entry(journal, state$period, activity))
       } else {
         if (!any(gather_period(journal, state$period)$pages$exists)) cli::cli_abort("{period_title(state$period)} has no page to start from.")
