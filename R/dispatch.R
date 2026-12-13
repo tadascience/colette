@@ -264,7 +264,7 @@ dispatch_view <- function(journal, interview, journals, busy) {
 held_elsewhere_view <- function(home) {
   htmltools::p(
     "One interview serves all your journals. It is held in ",
-    htmltools::a(href = journal_address(home), home$config$title),
+    htmltools::a(href = journal_address(home), `data-journal` = NA, home$config$title),
     ", and what you choose for this journal comes here for its drafts."
   )
 }

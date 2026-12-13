@@ -568,6 +568,9 @@ app_server <- function(journal, ai, api, connect = function(model) model_ai(mode
       else think(interview, record_request(journal, interview), record)
     }))
 
+    # Asked by journals.js. What was typed came before, and is kept by now.
+    shiny::observeEvent(input$leave_for, session$sendCustomMessage("colette-go", input$leave_for))
+
     # ---- the tour ----
 
     if (!file.exists(toured_path())) session$sendCustomMessage("colette-tour", TRUE)
