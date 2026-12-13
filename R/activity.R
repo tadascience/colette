@@ -13,6 +13,12 @@ new_activity <- function(day = character(), time = character(), repo = character
   )
 }
 
+# Writing the journal is not part of what it tells: its own repository is left out everywhere.
+not_the_journal <- function(journal, repo) {
+  if (is.null(journal$repo)) return(rep(TRUE, length(repo)))
+  tolower(canonical_repo(journal, repo)) != tolower(canonical_repo(journal, journal$repo))
+}
+
 covers_repo <- function(sources, repo) {
   tolower(repo) %in% tolower(sources) | paste0(tolower(dirname(repo)), "/*") %in% tolower(sources)
 }
@@ -25,6 +31,8 @@ covers_repo <- function(sources, repo) {
 #' Only the repositories in `sources.repos` of `colette.yml` are kept, and only when
 #' GitHub says that they are public, even if `owner/*` matches a private one that
 #' the user can see.
+#'
+#' The journal's own repository is left out: writing the journal is not part of the activity that it tells.
 #'
 #' An issue closed by someone else is listed as `issue_closed_by_other`, and is
 #' not counted as the author's. Merge commits are left out.
@@ -51,7 +59,7 @@ collect_activity <- function(journal, from = NULL, to = from, api = gh::gh) {
   window <- search_range(from, to, config$timezone)
   visibility <- new.env()
   kept <- function(repo) {
-    if (!covers_repo(config$sources$repos, repo)) return(FALSE)
+    if (!covers_repo(config$sources$repos, repo) || !not_the_journal(journal, repo)) return(FALSE)
     if (is.null(visibility[[repo]])) visibility[[repo]] <- !is_private_repo(repo, api)
     visibility[[repo]]
   }
@@ -128,6 +136,7 @@ read_activity <- function(journal, date) {
   if (!file.exists(path)) return(NULL)
   rows <- jsonlite::fromJSON(read_text(path))
   if (!length(rows)) return(new_activity())
+  rows <- rows[not_the_journal(journal, rows$repo), ]
   do.call(new_activity, as.list(rows[names(new_activity())]))
 }
 
