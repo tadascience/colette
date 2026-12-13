@@ -15,7 +15,7 @@ custom_ai(ask, name = "custom")
 \item{ask}{A function of \code{system}, \code{prompt} and \code{fields} that returns a named list. \code{fields} is a named
 character vector: \code{"string"} or \code{"boolean"} for each element wanted.}
 
-\item{name}{What to call the provider in interview records.}
+\item{name}{What to call the provider.}
 }
 \value{
 An object of class \code{colette_ai}, or \code{NULL} when no model is configured. Everything but
@@ -37,9 +37,8 @@ of your files.
 
 Anything else is passed to \code{\link[ellmer:chat-any]{ellmer::chat()}} as it is, and ellmer finds the
 credentials, usually in an environment variable. Most providers bill each
-request to the account that the key belongs to; a local model is free. What
-each reply used is kept in the private data, in \code{ai-usage.csv}, and the
-application shows the total of the month.
+request to the account that the key belongs to; a local model is free. A day
+takes four or five requests.
 
 \code{custom_ai()} makes a provider from a function, to use something else than ellmer or to test.
 }

@@ -2,12 +2,9 @@
 % Please edit documentation in R/plot-day.R
 \name{plot_day}
 \alias{plot_day}
-\alias{write_day_graph}
 \title{Draw how a day went}
 \usage{
 plot_day(journal, date)
-
-write_day_graph(journal, date)
 }
 \arguments{
 \item{journal}{A \code{\link[=journal]{journal()}}, or its path.}
@@ -15,18 +12,13 @@ write_day_graph(journal, date)
 \item{date}{The day. Its activity must have been collected, see \code{\link[=refresh_activity]{refresh_activity()}}.}
 }
 \value{
-\code{plot_day()} returns a ggplot. \code{write_day_graph()} returns the path written, relative to the journal,
-invisibly. Both raise an error of class \code{colette_no_activity} when there is nothing to draw.
+A ggplot. It is an error of class \code{colette_no_activity} when there is nothing to draw.
 }
 \description{
-\code{plot_day()} draws a row per repository, in the order they were started, and a dot for each half hour with activity, from midnight to midnight: pull
+Draws a row per repository, in the order they were started, and a dot for each half hour with activity, from midnight to midnight: pull
 requests, issues and commits. Ribbons join dots at most an hour apart. It shows when things reached GitHub, which is
 not how long anybody worked.
 }
-\details{
-\code{write_day_graph()} saves it next to the day's entry, as \code{YYYY-MM-DD-activity.png}. It makes the hours of the day's activity
-public when the journal is. \code{\link[=publish_journal]{publish_journal()}} leaves the file out unless the entry shows it.
-}
 \seealso{
-\code{\link[=plot_activity]{plot_activity()}} for a month or longer.
+\code{\link[=plot_activity]{plot_activity()}} for a month.
 }

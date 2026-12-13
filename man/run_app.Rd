@@ -7,11 +7,9 @@
 run_app(path = ".", ai = configured_ai(path), api = gh::gh, ...)
 }
 \arguments{
-\item{path}{A \code{\link[=journal]{journal()}}, or its path. Or several, such as a public and a private one: the application opens on the first,
-and its title bar goes from one to the other. Each keeps its own settings, activity, interviews and unsaved text, and is
-published on its own. A journal that dispatches its interviews brings those it dispatches to, see \code{\link[=suggest_dispatch]{suggest_dispatch()}}. One that cannot be opened is reported, and the others are opened.}
+\item{path}{A \code{\link[=journal]{journal()}}, or its path.}
 
-\item{ai}{What \code{\link[=ai_provider]{ai_provider()}} returns, or \code{NULL} to work without AI. By default, what each journal's
+\item{ai}{What \code{\link[=ai_provider]{ai_provider()}} returns, or \code{NULL} to work without AI. By default, what the journal's
 settings say. A model can also be chosen in the application.}
 
 \item{api}{A function called like \code{\link[gh:gh]{gh::gh()}}.}
@@ -19,8 +17,8 @@ settings say. A model can also be chosen in the application.}
 \item{...}{Passed to \code{\link[shiny:runApp]{shiny::runApp()}}, for example \code{port} or \code{launch.browser}.}
 }
 \description{
-Opens a local application to move between days, write entries, collect GitHub activity, draw its
-graphs, be interviewed, ask for drafts, and publish.
+Opens a local application on the current day: what happened on GitHub, a short interview, a draft to edit, and publication. A month goes
+through the same steps. Without AI, it starts the page from the activity, and everything else works.
 }
 \details{
 It only answers to this computer. It has no login, and whoever can open it can publish with your

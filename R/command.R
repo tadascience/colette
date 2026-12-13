@@ -5,8 +5,8 @@
 #' `install_command()` writes a command called `colette`, so that the application opens without starting R first:
 #'
 #' ```sh
-#' colette                              # the journal in this directory, or else the ones opened last time
-#' colette ~/journal ~/journal-private  # these ones
+#' colette            # the journal in this directory, or else the one opened last time
+#' colette ~/journal  # this one
 #' ```
 #'
 #' Press Ctrl+C in the terminal to stop it.
@@ -43,10 +43,10 @@ install_command <- function(dir = "~/.local/bin", overwrite = FALSE) {
   invisible(path)
 }
 
-command_help <- "Usage: colette [JOURNAL]...
+command_help <- "Usage: colette [JOURNAL]
 
-Opens journals in the browser: those given, or the one in this directory, or
-else the ones opened last time. The first one is shown first.
+Opens a journal in the browser: the one given, or the one in this directory, or
+else the one opened last time.
 
   -h, --help     Show this help
   --version      Show the version"
@@ -56,27 +56,25 @@ run_command <- function(args = commandArgs(TRUE), open = run_app) {
   if ("--version" %in% args) return(cat(format(utils::packageVersion("colette")), "\n", sep = ""))
   unknown <- grep("^-", args, value = TRUE)
   if (length(unknown)) cli::cli_abort(c("There is no option {.code {unknown}}.", i = "See {.code colette --help}."), call = NULL)
-  journals <- command_journals(args)
-  # Reported here, before they are remembered.
-  roots <- vapply(journals, function(path) journal(path)$root, "")
-  if (length(args)) write_text(last_journals_path(), jsonlite::toJSON(unname(roots)))
+  if (length(args) > 1L) cli::cli_abort("colette opens one journal at a time.", call = NULL)
+  # Opened here, so that what is wrong with it is reported before it is remembered.
+  root <- journal(command_journal(args))$root
+  if (length(args)) write_text(last_journal_path(), root)
   cli::cli_inform("Press Ctrl+C to stop.")
-  open(unname(roots), launch.browser = TRUE)
+  open(root, launch.browser = TRUE)
 }
 
-last_journals_path <- function() file.path(colette_dir("data"), "last-journals.json")
+last_journal_path <- function() file.path(colette_dir("data"), "last-journal")
 
-command_journals <- function(args) {
+command_journal <- function(args) {
   if (length(args)) return(args)
   if (file.exists("colette.yml")) return(".")
-  file <- last_journals_path()
-  last <- if (file.exists(file)) tryCatch(as.character(jsonlite::fromJSON(read_text(file))), error = function(e) character())
-  found <- last[file.exists(file.path(last, "colette.yml"))]
-  if (!length(found)) {
+  last <- if (file.exists(last_journal_path())) trimws(read_text(last_journal_path()))
+  if (is.null(last) || !file.exists(file.path(last, "colette.yml"))) {
     cli::cli_abort(c(
       "Which journal? There is none in this directory, and none was given before.",
       i = "Give its directory once: {.code colette ~/journal}. After that, {.code colette} is enough."
     ), call = NULL)
   }
-  found
+  last
 }

@@ -18,8 +18,8 @@ The path of the command, invisibly.
 \code{install_command()} writes a command called \code{colette}, so that the application opens without starting R first:
 }
 \details{
-\if{html}{\out{<div class="sourceCode sh">}}\preformatted{colette                              # the journal in this directory, or else the ones opened last time
-colette ~/journal ~/journal-private  # these ones
+\if{html}{\out{<div class="sourceCode sh">}}\preformatted{colette            # the journal in this directory, or else the one opened last time
+colette ~/journal  # this one
 }\if{html}{\out{</div>}}
 
 Press Ctrl+C in the terminal to stop it.

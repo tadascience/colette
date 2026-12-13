@@ -18,14 +18,14 @@ test_that("a page is written, read back, and not overwritten when it changed", {
 test_that("periods name pages", {
   j <- local_journal(config = list(entries = list(format = "qmd")))
   expect_equal(page_path(j, "2026-12"), "2026/12/index.qmd")
-  expect_equal(page_path(j, "2026"), "2026/index.qmd")
   # An existing file wins over the configured format.
   dir.create(file.path(j$root, "2026/12"), recursive = TRUE)
   file.create(file.path(j$root, "2026/12/2026-12-01.md"))
   expect_equal(page_path(j, "2026-12-01"), "2026/12/2026-12-01.md")
   expect_equal(period_title("2026-02-03"), "3 February 2026")
-  for (bad in list("2026-02-30", "2026-13", "2026-Q4", "x", NA, "../2026")) expect_error(parse_period(bad), "not a period")
-  for (path in c("2026/12/2026-12-01.md", "2026/12/index.md", "2026/index.md")) {
+  for (bad in list("2026-02-30", "2026-13", "2026", "2026-Q4", "x", NA, "../2026")) expect_error(parse_period(bad), "not a period")
+  expect_null(path_period("2026/index.md"))
+  for (path in c("2026/12/2026-12-01.md", "2026/12/index.md")) {
     expect_equal(page_path(local_journal(), path_period(path)), path)
   }
 })
@@ -54,6 +54,7 @@ test_that("configuration mistakes are errors", {
   expect_error(local_journal(config = list(autor = "x")), "unknown setting")
   expect_error(local_journal(config = list(timezone = "Paris")), "time zone")
   expect_error(local_journal(config = list(sources = list(repos = "*"))), "sources.repos")
+  expect_error(local_journal(config = list(sources = list(repos = NULL))), "sources.repos")
   expect_error(local_journal(private = list(privacy = list(forbidden = "("))), "regular expression")
 })
 
@@ -63,4 +64,19 @@ test_that("a co-author needs a name and an address", {
 
 test_that("a private setting in the public file is an error", {
   expect_error(local_journal(config = list(memory = list(path = "~/secret"))), "private setting")
+})
+
+test_that("the settings of an earlier version still open, and do nothing", {
+  j <- local_journal(
+    config = list(visibility = "public", editorial = list(readers = "the team"), publish = list(render = TRUE)),
+    private = list(memory = list(path = "~/x", push = TRUE), interview = list(default_mark = "public", dispatch_to = "~/y"), ai = list(model = "codex"))
+  )
+  expect_equal(j$private$ai$model, "codex")
+  expect_null(j$private$memory)
+  expect_null(j$config$publish$render)
+})
+
+test_that("periods step", {
+  expect_equal(step_period("2026-01", -1), "2025-12")
+  expect_equal(step_period("2026-03-01", -1), "2026-02-28")
 })

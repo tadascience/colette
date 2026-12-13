@@ -27,7 +27,7 @@ local_journal <- function(config = list(), private = list(), git = FALSE, env = 
   journal(root)
 }
 
-# A bare repository as `origin`, and a second checkout to play somebody else.
+# A bare repository as `origin`, and a second checkout to play somebody else. For colette, it is ada/log on GitHub.
 local_remote <- function(journal, env = parent.frame()) {
   dir <- withr::local_tempdir(.local_envir = env)
   git(dir, "init", "--quiet", "--bare", "origin.git")
@@ -35,8 +35,33 @@ local_remote <- function(journal, env = parent.frame()) {
   git(journal$root, "remote", "add", "origin", origin)
   git(journal$root, "push", "--quiet", "origin", "main")
   git(dir, "clone", "--quiet", origin, "other")
+  testthat::local_mocked_bindings(journal_repos = function(...) "ada/log", .package = "colette", .env = env)
   list(origin = origin, other = file.path(dir, "other"))
 }
+
+publish <- function(journal, ..., api = fake_github()) publish_journal(journal, ..., api = api)
+
+# The website that GitHub would make, in a copy.
+quarto_site <- function(journal, env = parent.frame()) {
+  copy <- withr::local_tempdir(.local_envir = env)
+  file.copy(setdiff(list.files(journal$root, all.files = TRUE, full.names = TRUE, no.. = TRUE), file.path(journal$root, ".git")), copy, recursive = TRUE)
+  processx::run("quarto", c("render", "--output-dir", "_colette"), wd = copy)
+  file.path(copy, "_colette")
+}
+
+# A model that says what it is told to, and remembers what it was asked.
+scripted_ai <- function(...) {
+  replies <- list(...)
+  seen <- new.env()
+  ai <- custom_ai(function(system, prompt, fields) {
+    seen$requests <- c(seen$requests, list(list(system = system, prompt = prompt, fields = fields)))
+    replies[[length(seen$requests)]]
+  }, "scripted")
+  ai$seen <- seen
+  ai
+}
+asks <- function(question, needed = NULL) c(list(question = question), if (!is.null(needed)) list(needed = needed))
+writes <- function(text) list(text = text, note = "x")
 
 entry <- function(day = "2026-12-10", summary = "Worked on the engine.", extra = character()) {
   paste(c(

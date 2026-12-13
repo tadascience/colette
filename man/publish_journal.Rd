@@ -16,8 +16,8 @@ publish_journal(
 \arguments{
 \item{journal}{A \code{\link[=journal]{journal()}}, or its path.}
 
-\item{files}{Paths relative to the journal. By default, the changed pages, activity files and
-graphs: see \code{\link[=publish_plan]{publish_plan()}}.}
+\item{files}{Paths relative to the journal, published as they are. By default, the changed pages, activity files and
+graphs, after the graphs were drawn again: see \code{\link[=publish_plan]{publish_plan()}}.}
 
 \item{message}{The commit message.}
 
@@ -35,6 +35,8 @@ A list, invisibly:
 before committing; or \code{"unchanged"}, when there was nothing to do.
 \item \code{reason}: why it is not published, or \code{NULL}.
 \item \code{commit}: the short hash of the last local commit, or \code{NULL}.
+\item \code{files}: the paths that were committed.
+\item \code{warnings}: why a graph was not drawn.
 }
 }
 \description{
@@ -45,14 +47,14 @@ person who publishes has read what they publish, and Git keeps every version.
 The steps run in an order that cannot lose work:
 \enumerate{
 \item Check the pages for what must never be published.
-\item Render the journal, if \code{publish.render} says so. If this fails, nothing is committed.
-\item Commit the named files, and only them.
+\item Draw the graphs of the months that changed. One that cannot be drawn is reported, and does not stop the words.
+\item Commit the files, and only them.
 \item Fetch. If the branch moved, replay the local commits on top of it. A conflict is undone, and
 the commit stays as it was.
 \item Check everything that is about to leave, older local commits and messages included, for what must never
 be published.
-\item When \code{colette.yml} has a \code{visibility}, ask GitHub whether the repository is public or private. Nothing is pushed when
-it says otherwise, or does not say.
+\item Ask GitHub whether the repository is public or private. Nothing is pushed when it does not say, when the journal is not on GitHub, or when
+it was private and is public now, until you say that this is what you want: see \code{\link[=journal_visibility]{journal_visibility()}}.
 \item Push, never by force. If this fails, publishing again retries it.
 }
 }

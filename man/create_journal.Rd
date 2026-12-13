@@ -12,7 +12,6 @@ create_journal(
   title = paste0(name, "'s journal"),
   timezone = Sys.timezone(),
   format = c("md", "qmd"),
-  visibility = c("public", "private"),
   git = TRUE,
   voice = c("first", "named")
 )
@@ -23,7 +22,7 @@ create_journal(
 \item{github}{The author's GitHub login.}
 
 \item{repos}{The repositories to collect activity from: \code{"owner/name"}, or \code{"owner/*"} for
-every repository of an owner, only the public ones unless the journal is private.}
+every repository of an owner. Only the public ones are read, unless the journal's own repository is private on GitHub.}
 
 \item{name}{The author's name.}
 
@@ -32,9 +31,6 @@ every repository of an owner, only the public ones unless the journal is private
 \item{timezone}{The calendar that decides what day it is.}
 
 \item{format}{\code{"md"} for Markdown or \code{"qmd"} for Quarto.}
-
-\item{visibility}{\code{"public"} or \code{"private"}. A private journal may read private repositories. Either is published only to
-a GitHub repository of that kind. Do not make a private journal public later: its history stays. Start another.}
 
 \item{git}{Whether to run \verb{git init} when it is not a repository yet.}
 

@@ -25,8 +25,7 @@ not exist.}
 \code{write_page()} returns the page as it now is, invisibly.
 }
 \description{
-A page is named by its period: a day (\code{"2026-12-11"}), or the overview of a month
-(\code{"2026-12"}) or a year (\code{"2026"}).
+A page is named by its period: a day (\code{"2026-12-11"}), or a month (\code{"2026-12"}).
 }
 \details{
 \code{write_page()} never overwrites work it has not seen. Pass the \code{hash} that \code{read_page()}

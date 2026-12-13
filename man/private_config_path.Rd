@@ -16,10 +16,9 @@ private_data_path(path = ".")
 A path, which may not exist yet.
 }
 \description{
-A journal's \code{colette.yml} is published with it. Private settings (the
-editorial memory, the AI provider, patterns that must never be published)
-are kept in a file outside the journal, and so is unfinished work:
-interview transcripts, unsaved text and AI drafts.
+A journal's \code{colette.yml} is published with it. Private settings (the AI provider, patterns that must never be
+published) are kept in a file outside the journal, and so is what is not meant to be published: interviews,
+unsaved text and the collected activity.
 }
 \details{
 Both are under \code{\link[tools:userdir]{tools::R_user_dir()}}, or under the directory named by the

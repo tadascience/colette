@@ -1,7 +1,7 @@
 #' Make a website of a public journal
 #'
 #' Adds to a journal what it needs to be a website on GitHub Pages: a first page with the latest entry, the
-#' graph of the month and the overviews, a calendar and a sidebar to go from day to day, a search, and an RSS feed. The entries stay as they are.
+#' graph of the month and the monthly reviews, a calendar and a sidebar to go from day to day, a search, and an RSS feed. The entries stay as they are.
 #'
 #' GitHub makes the website with Quarto each time the journal is published. It needs neither R nor colette. The files are
 #' written once and are yours to change: those that exist are left as they are.
@@ -13,12 +13,13 @@
 #' An entry in Quarto's format (`.qmd`) that has code to run needs what runs it: add R to
 #' `.github/workflows/website.yml`, or `engine: markdown` to the front matter of the entry to show the code only.
 #'
-#' Only a journal with `visibility: public` in its `colette.yml` can have a website: GitHub Pages can be read by
-#' anybody, even those of a private repository.
+#' Only a journal whose repository is public can have a website: GitHub Pages can be read by anybody, even those of a private
+#' repository. GitHub is asked.
 #'
 #' @param journal A [journal()], or its path.
 #' @param url Where the website will be. By default, where GitHub puts it: `https://<owner>.github.io/<repository>`.
 #'   Give it when the owner's GitHub Pages have a domain of their own.
+#' @param api A function called like [gh::gh()].
 #' @return The paths of the files that were written or changed, relative to the journal, invisibly. [publish_journal()]
 #'   accepts them as `files`.
 #' @examples
@@ -27,19 +28,16 @@
 #' publish_journal("~/journal", files, message = "Make a website of the journal")
 #' }
 #' @export
-add_website <- function(journal, url = NULL) {
+add_website <- function(journal, url = NULL, api = gh::gh) {
   journal <- journal(journal)
-  if (!identical(journal$config$visibility, "public")) {
-    cli::cli_abort(c(
-      "Only a public journal can have a website.",
-      i = if (is.null(journal$config$visibility)) "If this one is public, say so in {.file colette.yml}: {.code visibility: public}."
-    ))
-  }
   if (is.null(journal$repo)) {
     cli::cli_abort(c(
       "The journal is not on GitHub yet: it has no remote called {.val {journal$config$publish$remote}} there.",
       i = "Create a repository and add it first."
     ))
+  }
+  if (!identical(journal_visibility(journal, api), "public")) {
+    cli::cli_abort(c("Only a public journal can have a website.", i = "GitHub says that {.val {journal$repo}} is private."))
   }
   url <- sub("/+$", "", url %||% pages_url(journal$repo))
   if (!rlang::is_string(url) || !grepl("^https?://[^/\\s]+", url, perl = TRUE)) {
@@ -99,7 +97,7 @@ ignore_website <- function(root) {
 
 website_settings <- function(journal) {
   file <- file.path(journal$root, "_quarto.yml")
-  if (!identical(journal$config$visibility, "public") || !file.exists(file)) return(NULL)
+  if (is_private(journal) || !file.exists(file)) return(NULL)
   # Somebody may be editing it: a link is not worth an error.
   settings <- tryCatch(yaml::read_yaml(file), error = function(e) NULL)
   url <- if (is.list(settings) && is.list(settings$website)) settings$website$`site-url`
@@ -139,4 +137,3 @@ link_out <- function(to, text, ...) {
   if (is.null(to)) return(NULL)
   htmltools::a(href = to$url, target = "_blank", rel = "noopener", ..., paste(text, "\u2197"))
 }
-read_on <- function(page) if (page$on == "GitHub") "Read it on GitHub" else "Read it on the website"

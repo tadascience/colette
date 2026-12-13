@@ -43,8 +43,8 @@ test_that("writing the journal is not activity", {
   expect_equal(j$repo, "Lab/journal")
   expect_equal(collect_activity(j, "2026-12-10", api = github)$repo, "lab/belts")
   expect_equal(read_activity(j, "2026-12-10")$repo, "lab/belts")
-  expect_equal(gather_period(j, "2026-12")$repos$repo, "lab/belts")
-  expect_equal(entry_repos(j, list_entries(j))$repos$repo, "lab/belts")
+  expect_equal(gather_month(j, "2026-12")$repos$repo, "lab/belts")
+  expect_equal(entry_repos(j, list_entries(j))$repo, "lab/belts")
 })
 
 test_that("an issue closed by somebody else is not the author's", {

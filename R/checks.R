@@ -37,7 +37,7 @@ keep_drafted_words <- function(journal, period, text, current) {
   before <- drafted_words(journal, period, current)
   new <- setdiff(squash(authors_words(text)), squash(authors_words(current, before)))
   # The words of an interview are the author's, wherever Colette puts them.
-  said <- squash(unlist(lapply(passages_between(journal, p$first, p$last)$answer, paragraphs)))
+  said <- squash(unlist(lapply(answers(journal, p$id), paragraphs)))
   new <- setdiff(new, said)
   write_text(drafted_words_path(journal, period), jsonlite::toJSON(union(before, new)))
 }

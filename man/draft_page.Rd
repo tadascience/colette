@@ -4,22 +4,14 @@
 \alias{draft_page}
 \title{Ask for a draft}
 \usage{
-draft_page(
-  journal,
-  period,
-  what = c("summary", "page"),
-  current = NULL,
-  ai = ai_provider(journal)
-)
+draft_page(journal, period, current = NULL, ai = ai_provider(journal))
 }
 \arguments{
 \item{journal}{A \code{\link[=journal]{journal()}}, or its path.}
 
-\item{period}{A day, or a month or year for an overview.}
+\item{period}{A day or a month.}
 
-\item{what}{\code{"summary"}, to write only the summary section of an entry and leave the rest alone, or \code{"page"}.}
-
-\item{current}{The page as it is now. By default, the file.}
+\item{current}{The page as it is now. By default, the file. A page that does not exist is started first.}
 
 \item{ai}{What \code{\link[=ai_provider]{ai_provider()}} returns.}
 }
@@ -29,12 +21,12 @@ A list: \code{text}, the whole page with the draft in it; \code{note}, what Cole
 example when the author's own words were changed.
 }
 \description{
-Colette drafts the summary of a day, its whole entry, or the overview of a longer period. A draft is a suggestion:
-it is checked, returned, and never written to the journal. Use \code{\link[=write_page]{write_page()}} to keep it.
+Colette drafts the part of a page that tells the story: the summary section of a day's entry, or the review that opens the page of a
+month. The rest of the page is made without AI, see \code{\link[=scaffold_entry]{scaffold_entry()}} and \code{\link[=scaffold_month]{scaffold_month()}}, and stays as it is.
 }
 \details{
-It is written from what may be published: the collected activity, the notes already in the page, the journal, and the interview answers
-marked public. A day's entry also starts from the summary of its interview that the author agreed to, when the interview was held in this journal, see
-\code{\link[=summarise_interview]{summarise_interview()}}. The overview of a month is written from its entries; that of a year from the overviews of its
-months, and from the entries of a month that has none. See \code{\link[=gather_period]{gather_period()}}. The interview records are not given to the model.
+A draft is a suggestion: it is checked, returned, and never written to the journal. Use \code{\link[=write_page]{write_page()}} to keep it.
+
+It is written from the activity, the interview when there is one, and what the page says already. The review of a month is
+written from its entries too.
 }

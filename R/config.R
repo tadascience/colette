@@ -1,8 +1,8 @@
 # Two files configure a journal, because the journal may be public:
 #
 # - `colette.yml`, in the journal: what anybody may read (author, calendar, sources, graphs).
-# - a private file in the user's configuration directory: where the memory is, which AI
-#   provider to use, which patterns must never be published.
+# - a private file in the user's configuration directory: which AI provider to use, which patterns must never be
+#   published.
 #
 # A setting belongs to exactly one of them. Finding a private one in `colette.yml` is an
 # error, so that nobody publishes it by accident.
@@ -10,7 +10,6 @@
 shared_defaults <- function() {
   list(
     title = "Journal",
-    visibility = NULL,
     organisation = NULL,
     author = list(github = NULL, name = NULL, short_name = NULL),
     timezone = "UTC",
@@ -18,7 +17,6 @@ shared_defaults <- function() {
     entries = list(format = "md", summary_heading = "summary", open_heading = "Still open"),
     editorial = list(
       agent = "Colette (AI)",
-      readers = NULL,
       # "first": drafts say "I". "named": they say who did what. A journal that does not choose names people.
       voice = "named",
       co_author = NULL,
@@ -32,19 +30,20 @@ shared_defaults <- function() {
       # past, past alternate (weekends), future, future alternate
       bands = c("#E9EFF5", "#F4F7FA", "#F8FAFC", "#FCFDFE")
     ),
-    publish = list(remote = "origin", branch = "main", render = FALSE)
+    publish = list(remote = "origin", branch = "main")
   )
 }
 
 private_defaults <- function() {
   list(
-    memory = list(path = NULL, commit = FALSE, push = FALSE),
     persona = list(path = NULL),
     ai = list(model = NULL),
-    interview = list(default_mark = "me", dispatch_to = character()),
     privacy = list(forbidden = character())
   )
 }
+
+# Settings that did something before. A file that has one still opens, and the setting does nothing.
+retired_settings <- c("visibility", "editorial.readers", "publish.render", "memory", "interview")
 
 # Settings from the file over the defaults. An unknown name is most often a typo, and a
 # typo in a privacy setting must not pass silently.
@@ -56,6 +55,7 @@ merge_settings <- function(defaults, given, file, prefix = "") {
   if (!is.list(given) || is.null(names(given))) {
     cli::cli_abort("{.file {file}}: {.field {prefix}} must be a set of named settings.")
   }
+  given <- given[!paste0(prefix, names(given)) %in% retired_settings]
   unknown <- setdiff(names(given), names(defaults))
   if (length(unknown)) {
     cli::cli_abort(c(
@@ -88,7 +88,7 @@ read_yaml_file <- function(path) {
 
 read_shared_config <- function(path) {
   given <- read_yaml_file(path)
-  misplaced <- intersect(names(given), names(private_defaults()))
+  misplaced <- intersect(names(given), c(names(private_defaults()), "memory", "interview"))
   if (length(misplaced)) {
     cli::cli_abort(c(
       "{.file {path}}: {.field {misplaced}} {?is a/are} private setting{?s}.",
@@ -100,10 +100,9 @@ read_shared_config <- function(path) {
   config$author$name <- config$author$name %||% config$author$github
   config$author$short_name <- config$author$short_name %||% strsplit(config$author$name, " ")[[1]][1]
   config$organisation <- config$organisation %||% config$title
-  # Without it, a journal is treated as public: only public repositories are read.
-  if (!is.null(config$visibility) && !isTRUE(config$visibility %in% c("public", "private"))) {
-    cli::cli_abort("{.file {path}}: {.field visibility} must be {.val public} or {.val private}.")
-  }
+  # GitHub says what the journal is. But a journal that was declared private, before that, is not published for the first time
+  # without a word if GitHub says that it is public: see known_visibility().
+  config$was_private <- identical(given$visibility, "private")
   if (!isTRUE(config$timezone %in% OlsonNames())) {
     cli::cli_abort("{.file {path}}: {.field timezone} {.val {config$timezone}} is not a known time zone.")
   }
@@ -116,6 +115,12 @@ read_shared_config <- function(path) {
     cli::cli_abort(c(
       "{.file {path}}: {.field sources.repos} has {.val {bad}}.",
       i = "Use {.val owner/name}, or {.val owner/*} for every repository of an owner (only the public ones, unless the journal is private)."
+    ))
+  }
+  if (!length(repos)) {
+    cli::cli_abort(c(
+      "{.file {path}} lists no repository in {.field sources.repos}.",
+      i = "Only the repositories listed there are read: {.val owner/name}, or {.val owner/*}."
     ))
   }
   config$sources$repos <- repos
@@ -144,12 +149,6 @@ read_private_config <- function(path) {
   if (file.exists(path)) {
     config <- merge_settings(config, read_yaml_file(path), path)
   }
-  # `internal` was the name of `me`.
-  if (identical(config$interview$default_mark, "internal")) config$interview$default_mark <- "me"
-  if (!isTRUE(config$interview$default_mark %in% c("public", "team", "me"))) {
-    cli::cli_abort("{.file {path}}: {.field interview.default_mark} must be {.val public}, {.val team} or {.val me}.")
-  }
-  config$interview$dispatch_to <- path.expand(as.character(unlist(config$interview$dispatch_to)))
   config$privacy$forbidden <- as.character(unlist(config$privacy$forbidden))
   for (pattern in config$privacy$forbidden) {
     # A pattern that cannot be used must stop everything, not be skipped at publication.
@@ -158,18 +157,12 @@ read_private_config <- function(path) {
       error = function(e) cli::cli_abort("{.file {path}}: {.val {pattern}} is not a valid regular expression.")
     )
   }
-  for (field in c("memory", "persona")) {
-    if (!is.null(config[[field]]$path)) {
-      config[[field]]$path <- path.expand(config[[field]]$path)
-    }
-  }
+  if (!is.null(config$persona$path)) config$persona$path <- path.expand(config$persona$path)
   config
 }
 
 # Whether drafts are written as the author, "I".
 in_first_person <- function(journal) identical(journal$config$editorial$voice, "first")
-
-is_private <- function(journal) identical(journal$config$visibility, "private")
 
 check_string <- function(x, name, path) {
   if (!rlang::is_string(x) || !nzchar(x)) {
@@ -189,10 +182,9 @@ colette_dir <- function(which) {
 
 #' Where the private configuration and data of a journal are
 #'
-#' A journal's `colette.yml` is published with it. Private settings (the
-#' editorial memory, the AI provider, patterns that must never be published)
-#' are kept in a file outside the journal, and so is unfinished work:
-#' interview transcripts, unsaved text and AI drafts.
+#' A journal's `colette.yml` is published with it. Private settings (the AI provider, patterns that must never be
+#' published) are kept in a file outside the journal, and so is what is not meant to be published: interviews,
+#' unsaved text and the collected activity.
 #'
 #' Both are under [tools::R_user_dir()], or under the directory named by the
 #' `COLETTE_HOME` environment variable when it is set.

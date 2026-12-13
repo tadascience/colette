@@ -13,14 +13,8 @@ publish_plan <- function(journal) {
   }
   config <- journal$config$publish
   files <- git_changes(journal$root)
-  files$publish <- grepl("^[0-9]{4}/", files$path) &
-    grepl("[.]q?md$|-activity[.]png$|/(github-events|github-events-by-repo)[.]csv$|/activity[.]png$", files$path)
-  # The graph of a day shows somebody's hours: only when its page does. A deleted one goes, so that it is no longer there.
-  for (i in grep("/[0-9-]{10}-activity[.]png$", files$path)) {
-    date <- substr(basename(files$path[i]), 1, 10)
-    shown <- tryCatch(shows_day_graph(read_page(journal, date)$text, date), error = function(e) FALSE)
-    files$publish[i] <- shown || grepl("D", files$status[i])
-  }
+  files$publish <- grepl("^[0-9]{4}/.*(github-events|github-events-by-repo)[.]csv$|^[0-9/]+/activity[.]png$", files$path) |
+    !vapply(files$path, function(path) is.null(path_period(path)), logical(1))
   files <- files[order(!files$publish, files$path), ]
   rownames(files) <- NULL
 
@@ -47,9 +41,8 @@ publish_plan <- function(journal) {
 path_period <- function(path) {
   day <- regmatches(path, regexec("^[0-9]{4}/[0-9]{2}/([0-9]{4}-[0-9]{2}-[0-9]{2})[.]q?md$", path))[[1]]
   if (length(day)) return(day[2])
-  index <- regmatches(path, regexec("^([0-9]{4})(/([0-9]{2}))?/index[.]q?md$", path))[[1]]
-  if (length(index)) return(if (nzchar(index[4])) paste0(index[2], "-", index[4]) else index[2])
-  NULL
+  month <- regmatches(path, regexec("^([0-9]{4})/([0-9]{2})/index[.]q?md$", path))[[1]]
+  if (length(month)) paste0(month[2], "-", month[3])
 }
 
 #' Publish a journal
@@ -60,19 +53,19 @@ path_period <- function(path) {
 #' The steps run in an order that cannot lose work:
 #'
 #' 1. Check the pages for what must never be published.
-#' 2. Render the journal, if `publish.render` says so. If this fails, nothing is committed.
-#' 3. Commit the named files, and only them.
+#' 2. Draw the graphs of the months that changed. One that cannot be drawn is reported, and does not stop the words.
+#' 3. Commit the files, and only them.
 #' 4. Fetch. If the branch moved, replay the local commits on top of it. A conflict is undone, and
 #'    the commit stays as it was.
 #' 5. Check everything that is about to leave, older local commits and messages included, for what must never
 #'    be published.
-#' 6. When `colette.yml` has a `visibility`, ask GitHub whether the repository is public or private. Nothing is pushed when
-#'    it says otherwise, or does not say.
+#' 6. Ask GitHub whether the repository is public or private. Nothing is pushed when it does not say, when the journal is not on GitHub, or when
+#'    it was private and is public now, until you say that this is what you want: see [journal_visibility()].
 #' 7. Push, never by force. If this fails, publishing again retries it.
 #'
 #' @param journal A [journal()], or its path.
-#' @param files Paths relative to the journal. By default, the changed pages, activity files and
-#'   graphs: see [publish_plan()].
+#' @param files Paths relative to the journal, published as they are. By default, the changed pages, activity files and
+#'   graphs, after the graphs were drawn again: see [publish_plan()].
 #' @param message The commit message.
 #' @param agent An agent to credit as co-author, as `"Name <email>"`. By default, `editorial.co_author` in `colette.yml`,
 #'   when a draft was used in the application for one of the pages.
@@ -83,6 +76,8 @@ path_period <- function(path) {
 #'     before committing; or `"unchanged"`, when there was nothing to do.
 #'   - `reason`: why it is not published, or `NULL`.
 #'   - `commit`: the short hash of the last local commit, or `NULL`.
+#'   - `files`: the paths that were committed.
+#'   - `warnings`: why a graph was not drawn.
 #' @export
 publish_journal <- function(journal, files = NULL, message = NULL, agent = NULL, api = gh::gh,
                             progress = function(text) NULL) {
@@ -91,8 +86,11 @@ publish_journal <- function(journal, files = NULL, message = NULL, agent = NULL,
   config <- journal$config$publish
   outcome <- function(status, reason = NULL) {
     commit <- if (status != "blocked" && has_ref(root, "HEAD")) git_lines(root, "rev-parse", "--short", "HEAD")
-    invisible(list(status = status, reason = reason, commit = commit))
+    invisible(list(
+      status = status, reason = reason, commit = commit, files = if (status != "blocked") files, warnings = warnings
+    ))
   }
+  warnings <- character()
   plan <- publish_plan(journal)
   if (git_busy(root)) {
     return(outcome("blocked", "A merge or a rebase is in progress in the journal. Finish it first."))
@@ -103,7 +101,12 @@ publish_journal <- function(journal, files = NULL, message = NULL, agent = NULL,
     return(outcome("blocked", sprintf("The journal is on %s. It is published from \u201c%s\u201d.", on, config$branch)))
   }
 
-  files <- files %||% plan$files$path[plan$files$publish]
+  if (is.null(files)) {
+    progress("Drawing the graphs")
+    warnings <- redraw_graphs(journal, plan$files$path[plan$files$publish])$problems
+    plan <- publish_plan(journal)
+    files <- plan$files$path[plan$files$publish]
+  }
   unknown <- setdiff(files, plan$files$path)
   if (length(unknown)) {
     cli::cli_abort("{.file {unknown}} {?is/are} not {?a changed file/changed files} of the journal.")
@@ -113,14 +116,6 @@ publish_journal <- function(journal, files = NULL, message = NULL, agent = NULL,
     return(outcome("blocked", paste0(bad$path, ": ", bad$problem, collapse = "\n")))
   }
   if (length(files)) {
-    if (isTRUE(config$render)) {
-      progress("Rendering with Quarto")
-      failed <- tryCatch({
-        unlink(dirname(render_journal(journal)), recursive = TRUE)
-        NULL
-      }, error = function(e) rlang::cnd_message(e))
-      if (!is.null(failed)) return(outcome("blocked", failed))
-    }
     progress("Committing")
     message <- message %||% default_message(files)
     periods <- unlist(lapply(files, path_period))
@@ -172,21 +167,12 @@ publish_journal <- function(journal, files = NULL, message = NULL, agent = NULL,
   outcome("published")
 }
 
-# Why the journal must not be pushed where it would go, or NULL.
+# Why the journal must not be pushed, or NULL.
 visibility_problem <- function(journal, api) {
-  wanted <- journal$config$visibility
-  if (is.null(wanted)) return(NULL)
-  for (repo in push_repos(journal$root, journal$config$publish$remote)) {
-    if (is.na(repo)) {
-      return(sprintf("The journal is declared %s, and its remote is not on GitHub: this cannot be checked.", wanted))
-    }
-    private <- tryCatch(is_private_repo(repo, api), error = function(e) NA)
-    if (is.na(private)) {
-      return(sprintf("The journal is declared %s, and GitHub does not say whether %s is.", wanted, repo))
-    }
-    found <- if (private) "private" else "public"
-    if (found != wanted) return(sprintf("The journal is declared %s, and %s is %s on GitHub.", wanted, repo, found))
-  }
+  found <- tryCatch(journal_visibility(journal, api), colette_visibility = function(e) e)
+  if (inherits(found, "condition")) return(conditionMessage(found))
+  if (is.na(found)) return("The journal\u2019s remote is not on GitHub: it is not known who can read it.")
+  if (is_exposed(journal)) return(paste(exposure_warning(journal), "To publish it as a public journal, say so in the application or with accept_public()."))
   NULL
 }
 

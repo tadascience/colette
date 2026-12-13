@@ -2,12 +2,10 @@
 
 A development journal: what happened, why, and what is still open.
 
-{{about}}
-
 - Daily entries: `YYYY/MM/YYYY-MM-DD.{{format}}`.
-- Overviews of a month or a year: `YYYY/MM/index.{{format}}`, `YYYY/index.{{format}}`.
+- Monthly reviews: `YYYY/MM/index.{{format}}`.
 - `github-events.csv` and the graphs next to them are made from
-  {{activity}}, and can be made again.
+  GitHub activity, and can be made again.
 
 Each page ends with a line that says who drafted it and who edited it.
 
