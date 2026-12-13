@@ -35,6 +35,8 @@ create_journal(
 run_app("~/journal")
 ```
 
+The first time, a short tour shows what is where. *Tour*, at the top, opens it again.
+
 Only the repositories in `repos` are read, and only the public ones, even when
 `lab/*` matches a private one that you can see. The journal's own repository is left out: writing it is not part of what it tells.
 

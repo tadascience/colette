@@ -467,6 +467,14 @@ app_server <- function(journal, ai, api, connect = function(model) model_ai(mode
       else think(interview, record_request(journal, interview), record)
     }))
 
+    # ---- the tour ----
+
+    if (!file.exists(toured_path())) session$sendCustomMessage("colette-tour", TRUE)
+    shiny::observeEvent(input$toured, {
+      dir.create(dirname(toured_path()), recursive = TRUE, showWarnings = FALSE, mode = "0700")
+      write_text(toured_path(), "")
+    })
+
     # ---- setting AI up ----
 
     declined <- file.path(journal$data, "without-ai")
