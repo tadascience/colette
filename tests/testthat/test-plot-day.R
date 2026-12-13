@@ -22,11 +22,51 @@ test_that("a day is told by repository and half hour", {
   expect_error(plot_day(j, "2026-12-12"), class = "colette_no_activity")
 })
 
-test_that("a short day is shown among eight hours, within the day", {
-  expect_equal(day_hours(c(9, 10.5)), c(6, 14))
-  expect_equal(day_hours(c(0, 23.5)), c(0, 24))
-  expect_equal(day_hours(23.5), c(16, 24))
-  expect_equal(day_hours(0), c(0, 8))
+test_that("every day is shown from midnight to midnight", {
+  j <- busy_day()
+  grDevices::pdf(NULL)
+  withr::defer(grDevices::dev.off())
+  built <- ggplot2::ggplot_build(plot_day(j, day))
+  expect_equal(built$layout$panel_params[[1]]$x.range, c(0, 24))
+})
+
+test_that("activity that may be incomplete is known", {
+  j <- local_journal()
+  today <- journal_today(j)
+  collected <- function(date, time) Sys.setFileTime(activity_file(j, date), as.POSIXct(paste(date, time), tz = "Europe/Paris"))
+  expect_match(activity_gap(j, day), "not been collected")
+  expect_match(activity_gap(j, "2026-12"), "not been collected")
+  expect_null(activity_gap(j, format(today + 1)))
+  refresh_activity(j, day, fake_github())
+  # It was collected today, long after that day.
+  if (today > as.Date(day)) expect_null(activity_gap(j, day))
+  collected(day, "18:05:00")
+  expect_equal(activity_gap(j, day), "The activity of 10 December 2026 was collected at 18:05, before the day was over.")
+  expect_match(activity_gap(j, "2026-12"), if (today > as.Date(day)) "stops at 10 December 2026" else "18:05")
+  # A month that is over, and that another computer collected.
+  other <- local_journal()
+  refresh_activity(other, "2026-11-30", fake_github())
+  unlink(activity_file(other, "2026-11-30"))
+  expect_null(activity_gap(other, "2026-11"))
+  refresh_activity(other, today, fake_github())
+  expect_match(activity_gap(other, month_of(today)), "of today was collected at [0-9:]{5}, before")
+})
+
+test_that("a graph collects what is missing before it is drawn", {
+  j <- busy_day()
+  the_day <- format(journal_today(j))
+  write_page(j, the_day, entry(the_day))
+  github <- fake_github(prs = list(gh_item("ada/engine", 1, "Gears", paste0(the_day, "T08:00:00Z"))))
+  shiny::testServer(app_server(j, NULL, github), {
+    month <- month_of(the_day)
+    session$setInputs(graph_period = month)
+    expect_match(output$graphs$html, "Collect and draw again", fixed = TRUE)
+    session$setInputs(update_activity = month)
+    expect_match(output$graphs$html, "data:image/png", fixed = TRUE)
+    expect_false(is.null(read_activity(j, the_day)))
+    session$setInputs(graph_period = the_day)
+    expect_match(output$interview_graph$html, "Collect from GitHub", fixed = TRUE)
+  })
 })
 
 test_that("the hours are for the interview, and not for a draft", {

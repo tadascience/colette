@@ -389,6 +389,16 @@ diff_lines <- function(old, new) {
   sub("^@@.*", "\u22ef", lines)
 }
 
+# What is missing from the activity, if anything, and the button that gets it.
+gap_view <- function(gap, period, label) {
+  if (is.null(gap)) return(NULL)
+  htmltools::div(
+    class = "d-flex gap-2 align-items-center flex-wrap my-2",
+    htmltools::span(class = "text-warning-emphasis small", gap),
+    value_button("update_activity", period, label, class = "btn btn-sm btn-primary")
+  )
+}
+
 # The graph of a day, drawn for the screen only.
 day_graph_view <- function(journal, date) {
   if (is.null(day_timeline(journal, date))) return(NULL)

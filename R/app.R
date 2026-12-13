@@ -258,13 +258,23 @@ app_server <- function(journal, ai, api) {
       }
       activity_view(journal, read_activity(journal, state$period))
     })
-    shiny::observeEvent(input$refresh, report({
-      # A period that is not over is collected up to today.
-      p <- parse_period(state$period)
+    # A period that is not over is collected up to today.
+    collect <- function(period) {
       shiny::withProgress(message = "Collecting from GitHub\u2026", value = NULL, {
-        refresh_activity(journal, if (p$kind == "day") p$first else min(p$last, journal_today(journal)), api)
+        refresh_activity(journal, min(parse_period(period)$last, journal_today(journal)), api)
       })
       changed()
+    }
+    draw <- function(period) {
+      shiny::withProgress(message = "Drawing\u2026", value = NULL, write_activity_graphs(journal, period))
+      changed()
+    }
+    shiny::observeEvent(input$refresh, report(collect(state$period)))
+    # From a graph: collects what is missing, then draws. The graph of a day is drawn when it is shown.
+    shiny::observeEvent(input$update_activity, report({
+      period <- parse_period(input$update_activity)
+      collect(period$id)
+      if (period$kind != "day") draw(period$id)
     }))
     shiny::observeEvent(input$scaffold, report({
       if (nzchar(trimws(state$text))) cli::cli_abort("This page already has a text. It is not replaced.")
@@ -290,10 +300,16 @@ app_server <- function(journal, ai, api) {
     output$graphs <- shiny::renderUI({
       state$files
       shiny::req(input$graph_period)
-      if (parse_period(input$graph_period)$kind != "day") return(graphs_view(journal, input$graph_period))
+      gap <- activity_gap(journal, input$graph_period)
+      if (parse_period(input$graph_period)$kind != "day") {
+        return(htmltools::tagList(
+          gap_view(gap, input$graph_period, "Collect and draw again"), graphs_view(journal, input$graph_period)
+        ))
+      }
       htmltools::tagList(
+        gap_view(activity_gap(journal, state$period), state$period, "Collect from GitHub"),
         htmltools::p(class = "text-secondary small mt-2", "It shows the hours of the day. It stays in the application unless you add it to the page."),
-        day_graph() %||% htmltools::p(class = "text-secondary", "No activity to draw. Collect it from GitHub in the Activity tab.")
+        day_graph() %||% htmltools::p(class = "text-secondary", "No activity to draw.")
       )
     })
     # Drawn once, for the two tabs that show it.
@@ -302,8 +318,12 @@ app_server <- function(journal, ai, api) {
       if (parse_period(state$period)$kind == "day") day_graph_view(journal, state$period)
     })
     output$interview_graph <- shiny::renderUI({
-      graph <- shiny::req(day_graph())
-      htmltools::tags$details(open = NA, class = "mb-3", htmltools::tags$summary("How the day went"), graph)
+      state$files
+      shiny::req(parse_period(state$period)$kind == "day")
+      gap <- gap_view(activity_gap(journal, state$period), state$period, "Collect from GitHub")
+      graph <- day_graph()
+      if (is.null(graph)) return(gap)
+      htmltools::tags$details(open = NA, class = "mb-3", htmltools::tags$summary("How the day went"), gap, graph)
     })
     page_shows_graph <- shiny::reactive({
       parse_period(state$period)$kind == "day" && shows_day_graph(state$text, state$period)
@@ -324,10 +344,7 @@ app_server <- function(journal, ai, api) {
       put_text(remove_day_graph(state$text, state$period))
       tell("Removed from the page, which is not saved yet.")
     }))
-    shiny::observeEvent(input$redraw, report({
-      shiny::withProgress(message = "Drawing\u2026", value = NULL, write_activity_graphs(journal, input$graph_period))
-      changed()
-    }))
+    shiny::observeEvent(input$redraw, report(draw(input$graph_period)))
 
     # ---- drafts ----
 

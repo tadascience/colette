@@ -131,6 +131,38 @@ read_activity <- function(journal, date) {
   do.call(new_activity, as.list(rows[names(new_activity())]))
 }
 
+# When a day was last collected here, on the journal's calendar. NULL when it was not, or on another computer.
+collected_at <- function(journal, date) {
+  path <- activity_file(journal, date)
+  if (file.exists(path)) as.POSIXlt(file.mtime(path), tz = journal$config$timezone)
+}
+
+# Why the activity of a period may be incomplete, in a sentence, or NULL when it is up to date. Everything that happened
+# in a day is known only once it is over: a day collected before its end may have had more.
+activity_gap <- function(journal, period) {
+  p <- parse_period(period)
+  today <- journal_today(journal)
+  wanted <- min(p$last, today)
+  if (p$first > today) return(NULL)
+  if (p$kind == "day") {
+    last <- if (!is.null(collected_at(journal, p$first))) p$first
+  } else {
+    files <- activity_files(p$first)
+    counts <- read_counts(journal, if (p$kind == "month") files$month else files$year)
+    start <- if (p$kind == "month") p$first else as.Date(paste0(p$year, "-01-01"))
+    if (!is.null(counts) && nrow(counts)) last <- start + max(counts$day) - 1 else last <- NULL
+    if (!is.null(last) && last < p$first) last <- NULL
+  }
+  if (is.null(last)) return("The activity has not been collected from GitHub yet.")
+  if (last < wanted) return(sprintf("The activity stops at %s.", period_title(last)))
+  at <- collected_at(journal, wanted)
+  if (is.null(at) || as.Date(format(at, "%Y-%m-%d")) > wanted) return(NULL)
+  sprintf(
+    "The activity of %s was collected at %s, before the day was over.",
+    if (wanted == today) "today" else period_title(wanted), format(at, "%H:%M")
+  )
+}
+
 keep_activity <- function(journal, activity, from, to) {
   for (day in format(seq(as.Date(from), as.Date(to), by = "day"))) {
     write_text(

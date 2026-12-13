@@ -5,7 +5,7 @@
 
 #' Draw how a day went
 #'
-#' `plot_day()` draws a row per repository, in the order they were started, and a dot for each half hour with activity: pull
+#' `plot_day()` draws a row per repository, in the order they were started, and a dot for each half hour with activity, from midnight to midnight: pull
 #' requests, issues and commits. Ribbons join dots at most an hour apart. It shows when things reached GitHub, which is
 #' not how long anybody worked.
 #'
@@ -28,7 +28,8 @@ plot_day <- function(journal, date) {
   dots <- day$dots
   rows <- seq_along(day$repos)
   limits <- c(0.55, length(rows) + 0.45)
-  hours <- day_hours(dots$slot)
+  # The whole day, so that one day compares with another.
+  hours <- c(0, 24)
   colours <- workstream_colours(journal)
   # Without workstreams, everything would be "Other", in grey.
   named <- any(dots$workstream != "Other")
@@ -42,7 +43,7 @@ plot_day <- function(journal, date) {
     ) +
     ggplot2::annotate("segment", x = hours[1], xend = hours[2], y = rows, yend = rows, colour = "#A5BACB", linewidth = 0.23) +
     ggplot2::geom_vline(xintercept = seq(hours[1], hours[2]), colour = "white", linewidth = 0.4) +
-    ggplot2::geom_vline(xintercept = intersect(12, seq(hours[1], hours[2])), colour = "#8298AD", linewidth = 0.45) +
+    ggplot2::geom_vline(xintercept = 12, colour = "#8298AD", linewidth = 0.45) +
     ggplot2::geom_segment(
       data = day$runs[day$runs$end > day$runs$start, ],
       ggplot2::aes(x = .data$start + 0.25, xend = .data$end + 0.25, y = .data$row, yend = .data$row, colour = .data$workstream),
@@ -63,7 +64,7 @@ plot_day <- function(journal, date) {
       size = ggplot2::guide_legend(override.aes = list(fill = "#727A84"), order = 2)
     ) +
     ggplot2::scale_x_continuous(
-      breaks = seq(hours[1], hours[2]), labels = sprintf("%02d:00", seq(hours[1], hours[2])),
+      breaks = seq(0, 24, by = 2), labels = sprintf("%02d:00", seq(0, 24, by = 2)),
       limits = hours, expand = ggplot2::expansion(0), position = "top"
     ) +
     ggplot2::scale_y_continuous(
@@ -124,16 +125,6 @@ day_timeline <- function(journal, date) {
     repo = r$repo[1], row = r$row[1], workstream = r$workstream[1], start = min(r$slot), end = max(r$slot), events = sum(r$events)
   )))
   list(dots = dots, runs = runs, repos = repos)
-}
-
-# The hours to show: those with activity, and eight at least, so that a short day does not look like a long one.
-day_hours <- function(slots, least = 8) {
-  from <- floor(min(slots))
-  to <- floor(max(slots)) + 1
-  missing <- max(0, least - (to - from))
-  from <- max(0, from - missing %/% 2)
-  to <- min(24, max(to, from + least))
-  c(min(from, to - min(least, to)), to)
 }
 
 # The same, for Colette to read before an interview.
