@@ -255,7 +255,7 @@ exposed_view <- function(journal) {
   htmltools::div(
     class = "alert alert-danger mb-0", role = "alert",
     htmltools::p(htmltools::strong("This journal is public now. "), exposure_warning(journal)),
-    htmltools::p("Nothing more is published until you decide."),
+    htmltools::p("Until you decide, nothing more is published, and Colette reads nothing of it."),
     shiny::actionButton("accept_public", "I checked: publish it as a public journal", class = "btn-sm btn-outline-danger")
   )
 }

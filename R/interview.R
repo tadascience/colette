@@ -117,6 +117,7 @@ transcript <- function(journal, interview) {
 }
 
 question_request <- function(journal, interview) {
+  check_reviewed(journal)
   if (interview$finished) cli::cli_abort("The interview is finished.")
   if (waiting_for_answer(interview)) cli::cli_abort("The last question has no answer yet.")
   p <- parse_period(interview$period)

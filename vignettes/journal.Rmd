@@ -79,7 +79,7 @@ You decide on GitHub, where the repository of the journal is public or private. 
 | unknown: GitHub does not answer | nothing | commits here, and pushes nothing |
 
 **Think before making a private journal public.** GitHub shows its whole history at once, earlier versions of the pages included, and colette cannot prevent it.
-When it notices, it forgets the activity that it had collected, says so, and pushes nothing until you confirm.
+When it notices, it forgets the activity that it had collected, says so, and neither pushes nor gives the journal to a model until you confirm.
 Starting another journal is safer.
 
 ## Publishing

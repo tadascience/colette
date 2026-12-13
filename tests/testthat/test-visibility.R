@@ -132,3 +132,49 @@ test_that("a page says whether its activity is public", {
   journal_visibility(j, github("private"))
   expect_match(mark_drafted(j, "# x"), "from GitHub activity", fixed = TRUE)
 })
+
+test_that("a journal is published to one repository only", {
+  j <- local_journal(git = TRUE)
+  local_remote(j)
+  write_page(j, day, entry())
+  local_mocked_bindings(journal_repos = function(...) c("ada/log", "ada/mirror"))
+  result <- publish(j)
+  expect_equal(result$status, "committed")
+  expect_match(result$reason, "publishes to one only")
+  # The same one under two addresses.
+  local_mocked_bindings(journal_repos = function(...) c("ada/log", "Ada/log"))
+  expect_equal(publish(j)$status, "published")
+})
+
+test_that("a model is given nothing of a journal that became public, until it is accepted", {
+  j <- local_journal(git = TRUE)
+  local_mocked_bindings(journal_repos = function(...) "ada/log")
+  for (d in c(day, "2026-12-11")) refresh_activity(j, d, github("private"))
+  write_page(j, day, entry())
+  # The files of the journal still count the private repository: only the last day is collected again.
+  refresh_activity(j, "2026-12-12", github())
+  expect_true("lab/secret" %in% gather_month(j, "2026-12")$repos$repo)
+  talk <- start_interview(j, "2026-12")
+  expect_error(question_request(j, talk), "until you have checked")
+  expect_error(draft_request(j, "2026-12", scaffold_month(j, "2026-12")), "until you have checked")
+  expect_error(draft_request(j, day, entry()), "until you have checked")
+  accept_public(j, github())
+  expect_type(question_request(j, talk), "list")
+})
+
+test_that("what a private journal collected is not seen once its repository is gone", {
+  j <- local_journal(git = TRUE)
+  repos <- "ada/log"
+  local_mocked_bindings(journal_repos = function(...) repos)
+  refresh_activity(j, day, github("private"))
+  expect_true("lab/secret" %in% read_activity(j, day)$repo)
+  repos <- character()
+  expect_null(read_activity(j, day))
+  expect_no_match(scaffold_entry(j, day), "Zeppelin")
+  expect_error(question_request(j, start_interview(j, day)), "no repository on GitHub any more")
+  expect_equal(unique(collect_activity(j, day, api = github())$repo), "ada/engine")
+  # A public repository still needs the author to say so.
+  repos <- "ada/other"
+  journal_visibility(j, github())
+  expect_true(is_exposed(j))
+})

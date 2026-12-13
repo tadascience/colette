@@ -35,7 +35,7 @@ A list, invisibly:
 before committing; or \code{"unchanged"}, when there was nothing to do.
 \item \code{reason}: why it is not published, or \code{NULL}.
 \item \code{commit}: the short hash of the last local commit, or \code{NULL}.
-\item \code{files}: the paths that were committed.
+\item \code{files}: the paths that were committed, or once published, all those that were pushed, earlier commits included.
 \item \code{warnings}: why a graph was not drawn.
 }
 }
@@ -53,8 +53,8 @@ The steps run in an order that cannot lose work:
 the commit stays as it was.
 \item Check everything that is about to leave, older local commits and messages included, for what must never
 be published.
-\item Ask GitHub whether the repository is public or private. Nothing is pushed when it does not say, when the journal is not on GitHub, or when
-it was private and is public now, until you say that this is what you want: see \code{\link[=journal_visibility]{journal_visibility()}}.
+\item Ask GitHub whether the repository is public or private. Nothing is pushed when it does not say, when the journal is not on GitHub or is pushed to another repository than it
+is fetched from, or when it was private and is public now, until you say that this is what you want: see \code{\link[=journal_visibility]{journal_visibility()}}.
 \item Push, never by force. If this fails, publishing again retries it.
 }
 }

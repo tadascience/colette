@@ -139,3 +139,26 @@ test_that("an agent is credited when a draft was used", {
   publish(j)
   expect_no_match(message(), "Co-authored-by")
 })
+
+test_that("a copy of an activity file is not published", {
+  j <- local_journal(git = TRUE)
+  dir.create(file.path(j$root, "2026/12/old"), recursive = TRUE)
+  paths <- c(
+    "2026/github-events.csv", "2026/github-events-by-repo.csv", "2026/12/github-events.csv", "2026/12/activity.png",
+    "2026/12/raw-github-events.csv", "2026/12/old/github-events.csv", "2026/12/github-events-by-repo.csv", "2026/activity.png"
+  )
+  for (path in paths) writeLines("x", file.path(j$root, path))
+  files <- publish_plan(j)$files
+  expect_setequal(files$path[files$publish], paths[1:4])
+})
+
+test_that("a retry says what it published", {
+  j <- local_journal(git = TRUE)
+  local_remote(j)
+  write_page(j, day, entry())
+  first <- publish(j, api = function(...) stop("offline"))
+  expect_equal(first$status, "committed")
+  again <- publish(j)
+  expect_equal(again$status, "published")
+  expect_equal(again$files, page_path(j, day))
+})

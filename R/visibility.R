@@ -24,8 +24,8 @@ journal_repos <- function(journal) {
 #' @section When a private journal becomes public:
 #' GitHub shows the whole history of a repository, not only its last version, and it does so as soon as you change its
 #' visibility there. colette cannot prevent it, nor undo it. What it does is notice: the activity that it had collected is
-#' forgotten, since it may name private repositories, and nothing more is pushed until you have looked at the
-#' journal and called `accept_public()`. The pages, the activity files and the history are left as they are, for you to check. To tell the
+#' forgotten, since it may name private repositories. Nothing more is pushed, and nothing of the journal is given to a model, until you have looked at the
+#' journal and called `accept_public()`. The pages, the activity files with their counts per repository and the history are left as they are, for you to check. To tell the
 #' work in public, starting another journal is safer.
 #'
 #' It can only notice what it saw: on a computer where the journal was never opened while it was private, it says nothing.
@@ -70,11 +70,32 @@ known_visibility <- function(journal) {
 is_private <- function(journal) identical(known_visibility(journal), "private")
 is_exposed <- function(journal) identical(known_visibility(journal), "exposed")
 
+# Without a repository on GitHub, a journal is treated as public, whatever it was before.
+reads_private <- function(journal) {
+  if (!is_private(journal)) return(FALSE)
+  repos <- journal_repos(journal)
+  length(repos) > 0L && !anyNA(repos)
+}
+
+# The pages and the counts of a journal that was private may name private repositories. A model gets nothing of them until the author has
+# looked, or GitHub says again that the journal is private.
+check_reviewed <- function(journal) {
+  if (is_exposed(journal)) cli::cli_abort(c(
+    "This journal was private, and is public now: Colette reads nothing of it until you have checked it.",
+    i = "Then say so in the application, or with {.fn accept_public}."
+  ))
+  if (is_private(journal) && !reads_private(journal)) cli::cli_abort(c(
+    "This journal was private, and has no repository on GitHub any more: Colette reads nothing of it.",
+    i = "Give it a private repository on GitHub again."
+  ))
+}
+
 remember_visibility <- function(journal, found) {
   before <- known_visibility(journal)
   if (found == "public" && isTRUE(before %in% c("private", "exposed"))) {
     # Collected when private repositories could be read. It can be collected again.
-    if (before == "private") unlink(file.path(journal$data, "activity"), recursive = TRUE)
+    # "activity" is where earlier versions kept it.
+    unlink(file.path(journal$data, c("activity-private", "activity")), recursive = TRUE)
     found <- "exposed"
   }
   if (!identical(found, before) || !file.exists(visibility_path(journal))) write_text(visibility_path(journal), found)
@@ -84,6 +105,7 @@ exposure_warning <- function(journal) {
   paste(
     "GitHub says that this journal is public, and it was private before. Anybody can read its whole history there, whatever colette does.",
     "Its pages, activity files and earlier versions may name private repositories or tell what was said for yourself.",
+    "Once you accept, they are used like any other: for graphs, for reviews of the month and by Colette.",
     "Look at them, and make the repository private again on GitHub if that is not what you want."
   )
 }

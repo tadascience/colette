@@ -33,8 +33,8 @@ Asks GitHub about the repository of the journal. There is no setting for it: you
 
 GitHub shows the whole history of a repository, not only its last version, and it does so as soon as you change its
 visibility there. colette cannot prevent it, nor undo it. What it does is notice: the activity that it had collected is
-forgotten, since it may name private repositories, and nothing more is pushed until you have looked at the
-journal and called \code{accept_public()}. The pages, the activity files and the history are left as they are, for you to check. To tell the
+forgotten, since it may name private repositories. Nothing more is pushed, and nothing of the journal is given to a model, until you have looked at the
+journal and called \code{accept_public()}. The pages, the activity files with their counts per repository and the history are left as they are, for you to check. To tell the
 work in public, starting another journal is safer.
 
 It can only notice what it saw: on a computer where the journal was never opened while it was private, it says nothing.

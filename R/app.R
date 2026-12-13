@@ -549,7 +549,7 @@ app_server <- function(journal, ai, api, connect = model_ai) {
       later <- any(vapply(pages, function(page) page$on == "website", logical(1)))
       tell(
         paste0(if (length(pages)) "Published." else "Published, without any entry: only other files had changed.", if (later) " The website follows in a few minutes."),
-        more = if (length(pages)) lapply(names(pages), function(period) htmltools::div(link_out(pages[[period]], period_title(period))))
+        more = if (length(pages)) lapply(utils::tail(names(pages), 5), function(period) htmltools::div(link_out(pages[[period]], period_title(period))))
       )
     }
     shiny::observeEvent(input$publish_now, report({

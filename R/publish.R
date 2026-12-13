@@ -13,7 +13,9 @@ publish_plan <- function(journal) {
   }
   config <- journal$config$publish
   files <- git_changes(journal$root)
-  files$publish <- grepl("^[0-9]{4}/.*(github-events|github-events-by-repo)[.]csv$|^[0-9/]+/activity[.]png$", files$path) |
+  # The files that colette writes, and not a copy of one next to it.
+  written <- "^[0-9]{4}/(([0-9]{2}/)?github-events[.]csv|github-events-by-repo[.]csv|[0-9]{2}/activity[.]png)$"
+  files$publish <- grepl(written, files$path) |
     !vapply(files$path, function(path) is.null(path_period(path)), logical(1))
   files <- files[order(!files$publish, files$path), ]
   rownames(files) <- NULL
@@ -59,8 +61,8 @@ path_period <- function(path) {
 #'    the commit stays as it was.
 #' 5. Check everything that is about to leave, older local commits and messages included, for what must never
 #'    be published.
-#' 6. Ask GitHub whether the repository is public or private. Nothing is pushed when it does not say, when the journal is not on GitHub, or when
-#'    it was private and is public now, until you say that this is what you want: see [journal_visibility()].
+#' 6. Ask GitHub whether the repository is public or private. Nothing is pushed when it does not say, when the journal is not on GitHub or is pushed to another repository than it
+#'    is fetched from, or when it was private and is public now, until you say that this is what you want: see [journal_visibility()].
 #' 7. Push, never by force. If this fails, publishing again retries it.
 #'
 #' @param journal A [journal()], or its path.
@@ -76,7 +78,7 @@ path_period <- function(path) {
 #'     before committing; or `"unchanged"`, when there was nothing to do.
 #'   - `reason`: why it is not published, or `NULL`.
 #'   - `commit`: the short hash of the last local commit, or `NULL`.
-#'   - `files`: the paths that were committed.
+#'   - `files`: the paths that were committed, or once published, all those that were pushed, earlier commits included.
 #'   - `warnings`: why a graph was not drawn.
 #' @export
 publish_journal <- function(journal, files = NULL, message = NULL, agent = NULL, api = gh::gh,
@@ -130,6 +132,7 @@ publish_journal <- function(journal, files = NULL, message = NULL, agent = NULL,
     forget_drafted(journal, periods)
   }
 
+  committed <- files
   if (!config$remote %in% git_lines(root, "remote")) {
     if (!length(files)) return(outcome("unchanged"))
     return(outcome("committed", sprintf("The journal has no remote called \u201c%s\u201d to push to.", config$remote)))
@@ -159,9 +162,11 @@ publish_journal <- function(journal, files = NULL, message = NULL, agent = NULL,
   }
   elsewhere <- visibility_problem(journal, api)
   if (!is.null(elsewhere)) return(outcome("committed", paste(elsewhere, "Nothing was pushed.")))
+  files <- outgoing_files(root, upstream)
   progress("Pushing")
   pushed <- git(root, "push", "--quiet", config$remote, paste0("HEAD:refs/heads/", config$branch), error = FALSE)
   if (!pushed$ok) {
+    files <- committed
     return(outcome("committed", paste("The push was refused. Publish again to retry.", trimws(pushed$stderr))))
   }
   outcome("published")
@@ -171,6 +176,10 @@ publish_journal <- function(journal, files = NULL, message = NULL, agent = NULL,
 visibility_problem <- function(journal, api) {
   found <- tryCatch(journal_visibility(journal, api), colette_visibility = function(e) e)
   if (inherits(found, "condition")) return(conditionMessage(found))
+  if (length(unique(tolower(journal_repos(journal)))) > 1L) {
+    # What one of them has, another may not: the commits checked above are those that the first one misses.
+    return("The journal\u2019s remote is fetched from one repository and pushed to another. colette publishes to one only.")
+  }
   if (is.na(found)) return("The journal\u2019s remote is not on GitHub: it is not known who can read it.")
   if (is_exposed(journal)) return(paste(exposure_warning(journal), "To publish it as a public journal, say so in the application or with accept_public()."))
   NULL
@@ -198,6 +207,13 @@ rebase_onto <- function(root, upstream) {
     "The same text was changed here and on the remote", where,
     ". Your version is safe in a local commit. Combine them with Git, then publish again."
   )
+}
+
+# The files that a push would change, relative to the journal.
+outgoing_files <- function(root, upstream) {
+  quiet <- c("-c", "core.quotepath=off")
+  if (has_ref(root, upstream)) git_lines(root, quiet, "diff", "--name-only", "--relative", upstream, "HEAD")
+  else git_lines(root, quiet, "ls-tree", "-r", "--name-only", "HEAD", ".")
 }
 
 # The lines and messages that a push would make public.

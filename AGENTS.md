@@ -38,8 +38,9 @@ Not wanted: several journals, yearly or quarterly reviews, a hosted version, tea
 - Activity comes only from the repositories in `sources.repos`. There is no default of "everything".
 - GitHub says whether the journal is public, never a setting. Only a private journal reads private repositories, and they are left out when the activity is
   collected, before anything is made from it. A journal that is not on GitHub is treated as public. When GitHub does not answer, nothing is collected.
-- A journal is pushed only when GitHub says what it is, asked at each push. One that was private and is now public is not pushed until
-  its author accepts it, and the activity collected before is deleted.
+- A journal is pushed only when GitHub says what it is, asked at each push. One that was private and is now public is not pushed, nor
+  given to a model, until its author accepts it, and the activity collected before is deleted.
+- A journal is fetched from and pushed to one repository. Anything else is refused.
 - Only a public journal gets a website, and its workflow does nothing in a private repository: GitHub Pages can be read by anybody.
 - Work is never lost. A page that changed on disk is not overwritten, typed text is kept as it is typed, and a
   publication that fails leaves a file or a local commit. Nothing is ever pushed by force.

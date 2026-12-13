@@ -36,8 +36,9 @@ The files are the source of truth; there is no database.
   question, draft or count can know of it. Not on GitHub is the same as public. No answer is an error, and nothing is collected;
 - **whether to push**, in `publish_journal()`, asked again each time. Without an answer, the commit stays on the computer.
 
-What GitHub said last is kept, for one reason: to notice a private journal that became public. The collected activity is then deleted, and pushing is blocked until the author
-calls `accept_public()`. The history is already visible on GitHub by then: colette says so, and cannot do more.
+What GitHub said last is kept, for one reason: to notice a private journal that became public. The collected activity is then deleted, and nothing is pushed or given to a model until the author
+calls `accept_public()`. Accepting covers what the files of the journal hold, counts of private repositories included.
+What is collected for a private journal is also kept apart from the rest, so that a journal that lost its repository, and is treated as public, does not see it. The history is already visible on GitHub by then: colette says so, and cannot do more.
 
 ## AI
 

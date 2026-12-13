@@ -36,6 +36,7 @@ draft_base <- function(journal, period, current) {
 }
 
 draft_request <- function(journal, period, base) {
+  check_reviewed(journal)
   p <- parse_period(period)
   daily <- p$kind == "day"
   author <- journal$config$author$short_name

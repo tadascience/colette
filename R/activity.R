@@ -145,7 +145,10 @@ count_totals <- function(activity) {
 
 # The collected activity of a day is kept outside the journal: the journal holds the
 # counts, and the list can be collected again.
-activity_file <- function(journal, date) data_file(journal, "activity", paste0(format(as.Date(date)), ".json"))
+# What was collected for a private journal is kept apart: it may name private repositories, and a journal treated as public does not see it.
+activity_file <- function(journal, date) {
+  data_file(journal, if (reads_private(journal)) "activity-private" else "activity-public", paste0(format(as.Date(date)), ".json"))
+}
 
 read_activity <- function(journal, date) {
   path <- activity_file(journal, date)
