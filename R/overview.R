@@ -51,6 +51,7 @@ gather_period <- function(journal, period) {
   by_repo <- within(files$repos) %||%
     data.frame(repo = character(), events = integer(), commits = integer(), date = as.Date(character()))
   by_repo$repo <- canonical_repo(journal, by_repo$repo)
+  by_repo <- by_repo[not_the_journal(journal, by_repo$repo), ]
 
   entries <- list_entries(journal)
   entries <- entries[entries$date >= p$first & entries$date <= p$last, ]

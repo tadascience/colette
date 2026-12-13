@@ -27,6 +27,26 @@ test_that("only listed and public repositories are collected", {
   expect_equal(activity$time[activity$type == "commit"], "23:30")
 })
 
+test_that("writing the journal is not activity", {
+  j <- local_journal(git = TRUE)
+  expect_null(j$repo)
+  git(j$root, "remote", "add", "origin", "https://github.com/Lab/journal.git")
+  github <- fake_github(prs = list(
+    gh_item("lab/journal", 1, "Entry", "2026-12-10T09:00:00Z"), gh_item("lab/belts", 2, "Belts", "2026-12-10T09:00:00Z")
+  ))
+  before <- collect_activity(j, "2026-12-10", api = github)
+  expect_setequal(before$repo, c("lab/journal", "lab/belts"))
+  # Collected, counted and written about before it was left out.
+  refresh_activity(j, "2026-12-10", github)
+  write_page(j, "2026-12-10", "# 10 December 2026\n\n## journal\n\n## belts\n\nhttps://github.com/lab/journal/pull/1 https://github.com/lab/belts/pull/2")
+  j <- journal(j$root)
+  expect_equal(j$repo, "Lab/journal")
+  expect_equal(collect_activity(j, "2026-12-10", api = github)$repo, "lab/belts")
+  expect_equal(read_activity(j, "2026-12-10")$repo, "lab/belts")
+  expect_equal(gather_period(j, "2026-12")$repos$repo, "lab/belts")
+  expect_equal(entry_repos(j, list_entries(j))$repos$repo, "lab/belts")
+})
+
 test_that("an issue closed by somebody else is not the author's", {
   activity <- collect_activity(local_journal(), day, api = api())
   expect_equal(activity$number[activity$type == "issue_closed"], 4L)

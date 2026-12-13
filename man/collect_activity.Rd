@@ -26,6 +26,8 @@ Only the repositories in \code{sources.repos} of \code{colette.yml} are kept, an
 GitHub says that they are public, even if \verb{owner/*} matches a private one that
 the user can see.
 
+The journal's own repository is left out: writing the journal is not part of the activity that it tells.
+
 An issue closed by someone else is listed as \code{issue_closed_by_other}, and is
 not counted as the author's. Merge commits are left out.
 }
