@@ -6,26 +6,76 @@
 #' It only answers to this computer. It has no login, and whoever can open it can publish with your
 #' credentials: do not host it.
 #'
-#' @param path A [journal()], or its path.
-#' @param ai What [ai_provider()] returns, or `NULL` to work without AI. A model can also be chosen in the application.
+#' @param path A [journal()], or its path. Or several, such as a public and a private one: the application opens on the first,
+#'   and its title bar goes from one to the other. Each keeps its own settings, activity, interviews and unsaved text, and is
+#'   published on its own. One that cannot be opened is reported, and the others are opened.
+#' @param ai What [ai_provider()] returns, or `NULL` to work without AI. By default, what each journal's
+#'   settings say. A model can also be chosen in the application.
 #' @param api A function called like [gh::gh()].
 #' @param ... Passed to [shiny::runApp()], for example `port` or `launch.browser`.
 #' @export
 run_app <- function(path = ".", ai = configured_ai(path), api = gh::gh, ...) {
+  # `ai` is evaluated after this, for the journals that could be opened.
+  path <- open_journals(path)
   shiny::runApp(colette_app(path, ai, api), host = "127.0.0.1", ...)
 }
 
-# The application opens without AI rather than not at all.
-configured_ai <- function(path) {
-  tryCatch(ai_provider(path), error = function(e) {
-    cli::cli_inform(c("!" = "Starting without AI.", i = error_text(e)))
-    NULL
+# A list of journals, named as in the address of their page.
+open_journals <- function(path) {
+  if (inherits(path, "colette_journal")) path <- list(path)
+  if (!length(path)) cli::cli_abort("There is no journal to open.")
+  journals <- if (length(path) == 1L) {
+    list(journal(path[[1]]))
+  } else {
+    # One journal works without the other.
+    Filter(Negate(is.null), lapply(path, function(one) {
+      tryCatch(journal(one), error = function(e) {
+        cli::cli_warn(c("A journal is left out.", i = "{error_text(e)}"))
+        NULL
+      })
+    }))
+  }
+  if (!length(journals)) cli::cli_abort("None of these journals can be opened.")
+  names(journals) <- vapply(journals, function(j) journal_id(j$root), "")
+  if (anyDuplicated(names(journals))) cli::cli_abort("The same journal is given twice.")
+  if (anyDuplicated(normalizePath(vapply(journals, memory_path, ""), winslash = "/", mustWork = FALSE))) {
+    cli::cli_abort(c(
+      "Two journals have the same {.field memory.path}: the interviews of one would reach the drafts of the other.",
+      i = "Give each its own, in the files given by {.fn private_config_path}."
+    ))
+  }
+  journals
+}
+
+# Who answers for each journal. The application opens without AI rather than not at all.
+configured_ai <- function(journals) {
+  lapply(journals, function(journal) {
+    tryCatch(ai_provider(journal), error = function(e) {
+      cli::cli_inform(c("!" = "Starting without AI.", i = error_text(e)))
+      NULL
+    })
   })
 }
 
+# The journal named in the address of a page, `?journal=<id>`, or the first one.
+asked_journal <- function(search, journals) {
+  id <- shiny::parseQueryString(search %||% "")$journal
+  if (!is.null(id) && id %in% names(journals)) id else names(journals)[1]
+}
+
 colette_app <- function(path, ai = NULL, api = gh::gh) {
-  journal <- journal(path)
-  shiny::shinyApp(app_ui(journal), app_server(journal, ai, api), onStart = function() {
+  journals <- open_journals(path)
+  if (is.null(ai) || inherits(ai, "colette_ai")) ai <- rep(list(ai), length(journals))
+  # A server for each journal, which is given no other: that is what keeps them apart. Going to another journal loads the page
+  # again, in a new session.
+  servers <- Map(function(journal, ai) app_server(journal, ai, api), journals, ai)
+  ui <- function(request) {
+    app_ui(journals[[asked_journal(request$QUERY_STRING, journals)]], journals)
+  }
+  server <- function(input, output, session) {
+    servers[[asked_journal(shiny::isolate(session$clientData$url_search), journals)]](input, output, session)
+  }
+  shiny::shinyApp(ui, server, onStart = function() {
     # Messages are shown on a page, which wraps them itself.
     old <- options(cli.width = 10000L)
     shiny::onStop(function() options(old))
@@ -467,6 +517,9 @@ app_server <- function(journal, ai, api, connect = function(model) model_ai(mode
       else think(interview, record_request(journal, interview), record)
     }))
 
+    # Asked by journals.js. What was typed came before, and is kept by now.
+    shiny::observeEvent(input$leave_for, session$sendCustomMessage("colette-go", input$leave_for))
+
     # ---- the tour ----
 
     if (!file.exists(toured_path())) session$sendCustomMessage("colette-tour", TRUE)
@@ -604,7 +657,7 @@ app_server <- function(journal, ai, api, connect = function(model) model_ai(mode
           files <- union(files, intersect(redrawn$files, publish_plan(journal)$files$path))
         }
         publish_journal(
-          journal, files = files, message = if (nzchar(message)) message,
+          journal, files = files, message = if (nzchar(message)) message, api = api,
           progress = function(text) shiny::setProgress(message = paste0(text, "\u2026"))
         )
       })

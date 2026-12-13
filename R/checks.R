@@ -61,7 +61,7 @@ drafted_by <- function(line) {
 #'
 #' @param journal A [journal()], or its path.
 #' @param text The page.
-#' @param sources What a new draft was written from.
+#' @param sources What a new draft was written from. By default, GitHub activity.
 #' @param agent Who drafted it. By default, `editorial.agent` in `colette.yml`.
 #' @return The page with its new status line.
 #' @export
@@ -78,9 +78,10 @@ mark_edited <- function(journal, text) {
 
 #' @rdname mark_edited
 #' @export
-mark_drafted <- function(journal, text, sources = "public GitHub activity", agent = NULL) {
+mark_drafted <- function(journal, text, sources = NULL, agent = NULL) {
   journal <- journal(journal)
   agent <- agent %||% agent_name(journal)
+  sources <- sources %||% activity_source(journal)
   old <- status_line(text)
   line <- if (is.null(old)) {
     sprintf("*Draft by %s from %s.*", agent, sources)

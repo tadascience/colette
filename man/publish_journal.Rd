@@ -9,6 +9,7 @@ publish_journal(
   files = NULL,
   message = NULL,
   agent = NULL,
+  api = gh::gh,
   progress = function(text) NULL
 )
 }
@@ -22,6 +23,8 @@ graphs: see \code{\link[=publish_plan]{publish_plan()}}.}
 
 \item{agent}{An agent to credit as co-author, as \code{"Name <email>"}. By default, \code{editorial.co_author} in \code{colette.yml},
 when a draft was used in the application for one of the pages.}
+
+\item{api}{A function called like \code{\link[gh:gh]{gh::gh()}}.}
 
 \item{progress}{A function called with a short text before each step.}
 }
@@ -48,6 +51,8 @@ The steps run in an order that cannot lose work:
 the commit stays as it was.
 \item Check everything that is about to leave, older local commits and messages included, for what must never
 be published.
+\item When \code{colette.yml} has a \code{visibility}, ask GitHub whether the repository is public or private. Nothing is pushed when
+it says otherwise, or does not say.
 \item Push, never by force. If this fails, publishing again retries it.
 }
 }

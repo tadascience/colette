@@ -14,4 +14,5 @@ ai <- custom_ai(function(...) {
   replies[[n]]
 })
 github <- fake_github(prs = list(gh_item("ada/engine", 1, "Gears", paste0(Sys.getenv("TEST_DAY"), "T09:00:00Z"))))
-colette:::colette_app(Sys.getenv("TEST_JOURNAL"), ai, github)
+# Several journals are separated by line breaks.
+colette:::colette_app(strsplit(Sys.getenv("TEST_JOURNAL"), "\n")[[1]], ai, github)

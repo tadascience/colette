@@ -9,11 +9,13 @@
 #' @param path The directory.
 #' @param github The author's GitHub login.
 #' @param repos The repositories to collect activity from: `"owner/name"`, or `"owner/*"` for
-#'   every public repository of an owner.
+#'   every repository of an owner, only the public ones unless the journal is private.
 #' @param name The author's name.
 #' @param title The journal's title.
 #' @param timezone The calendar that decides what day it is.
 #' @param format `"md"` for Markdown or `"qmd"` for Quarto.
+#' @param visibility `"public"` or `"private"`. A private journal may read private repositories. Either is published only to
+#'   a GitHub repository of that kind. Do not make a private journal public later: its history stays. Start another.
 #' @param git Whether to run `git init` when it is not a repository yet.
 #' @return The [journal()].
 #' @examples
@@ -22,10 +24,13 @@
 #' list.files(path)
 #' @export
 create_journal <- function(path, github, repos, name = github, title = paste0(name, "'s journal"),
-                           timezone = Sys.timezone(), format = c("md", "qmd"), git = TRUE) {
+                           timezone = Sys.timezone(), format = c("md", "qmd"),
+                           visibility = c("public", "private"), git = TRUE) {
+  visibility <- rlang::arg_match(visibility)
   format <- rlang::arg_match(format)
   config <- list(
     title = title,
+    visibility = visibility,
     author = list(github = github, name = name),
     timezone = timezone %||% "UTC",
     sources = list(repos = as.list(repos)),
@@ -48,8 +53,16 @@ create_journal <- function(path, github, repos, name = github, title = paste0(na
   }
   fill <- function(file) {
     text <- read_text(system.file("templates", file, package = "colette"))
-    for (field in c("title", "format", "name")) {
-      value <- switch(field, title = title, format = format, name = config$author$short_name)
+    about <- if (visibility == "private") {
+      "This journal is private. Nothing in it is copied to a public place unless its author chooses to."
+    } else {
+      "This journal is public. Nothing private goes in it: no private repository, no name of one."
+    }
+    for (field in c("title", "format", "name", "activity", "about")) {
+      value <- switch(field,
+        title = title, format = format, name = config$author$short_name, about = about,
+        activity = activity_source(list(config = config))
+      )
       text <- gsub(paste0("{{", field, "}}"), value, text, fixed = TRUE)
     }
     text

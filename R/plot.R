@@ -361,7 +361,7 @@ streak_plot <- function(journal, data) {
     ) +
     ggplot2::scale_size(
       name = paste0(
-        'Public GitHub events per week<br><span style="color: #727A84;">',
+        if (is_private(journal)) "GitHub" else "Public GitHub", ' events per week<br><span style="color: #727A84;">',
         "PRs opened or merged \u00b7 issues opened \u00b7 issues ", journal$config$author$short_name,
         " closed \u00b7 +1 for commits</span>"
       ),

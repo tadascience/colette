@@ -71,7 +71,16 @@ ahead_behind <- function(root, upstream) {
 # owner/repo of a remote on github.com, or NULL.
 github_remote <- function(root, remote = "origin") {
   url <- git_lines(root, "remote", "get-url", remote, error = FALSE)
-  if (!length(url)) return(NULL)
+  if (length(url)) github_repo(url[1])
+}
+
+# owner/repo of each place that a push goes to, which may not be where a fetch comes from. NA for one that is not on github.com.
+push_repos <- function(root, remote = "origin") {
+  urls <- git_lines(root, "remote", "get-url", "--push", "--all", remote, error = FALSE)
+  vapply(urls, function(url) github_repo(url) %||% NA_character_, "", USE.NAMES = FALSE)
+}
+
+github_repo <- function(url) {
   found <- regmatches(url, regexec("^(?:https://(?:[^/@]+@)?|ssh://git@|git@)github[.]com[:/]([^/]+/[^/]+?)(?:[.]git)?/?$", url, perl = TRUE))[[1]]
   if (length(found)) found[2]
 }

@@ -23,14 +23,14 @@ covers_repo <- function(sources, repo) {
   tolower(repo) %in% tolower(sources) | paste0(tolower(dirname(repo)), "/*") %in% tolower(sources)
 }
 
-#' Collect an author's public GitHub activity
+#' Collect an author's GitHub activity
 #'
 #' Lists what the journal's author opened, merged and closed, and their commits, on
 #' their own calendar. No AI is involved: it is a fixed set of searches.
 #'
 #' Only the repositories in `sources.repos` of `colette.yml` are kept, and only when
 #' GitHub says that they are public, even if `owner/*` matches a private one that
-#' the user can see.
+#' the user can see. A journal with `visibility: private` keeps the private ones too.
 #'
 #' The journal's own repository is left out: writing the journal is not part of the activity that it tells.
 #'
@@ -60,6 +60,7 @@ collect_activity <- function(journal, from = NULL, to = from, api = gh::gh) {
   visibility <- new.env()
   kept <- function(repo) {
     if (!covers_repo(config$sources$repos, repo) || !not_the_journal(journal, repo)) return(FALSE)
+    if (is_private(journal)) return(TRUE)
     if (is.null(visibility[[repo]])) visibility[[repo]] <- !is_private_repo(repo, api)
     visibility[[repo]]
   }
@@ -289,8 +290,11 @@ merge_days <- function(old, new, start) {
   merged[order(merged$day), ]
 }
 
+# What a page says that it was written from.
+activity_source <- function(journal) if (is_private(journal)) "GitHub activity" else "public GitHub activity"
+
 # The activity as Markdown: what a model is given, and what the author can read.
-# Without the hours: a draft is made public, and somebody's hours are theirs to show. See timeline_markdown().
+# Without the hours: a draft is made to be published, and somebody's hours are theirs to show. See timeline_markdown().
 activity_markdown <- function(journal, activity, date) {
   labels <- c(
     pr_opened = "Pull requests opened", pr_merged = "Pull requests merged",

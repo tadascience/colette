@@ -3,6 +3,8 @@
 These are the editorial rules. Colette, the AI editor, is given this file with
 every draft. Change it to make the journal yours.
 
+{{about}}
+
 - Open an entry with the point of the day, in a few sentences. Then a section
   per repository, named after it, and what is still open at the end.
 - Record what happened (merged, opened, closed, decided), and link to it

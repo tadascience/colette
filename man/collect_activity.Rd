@@ -2,7 +2,7 @@
 % Please edit documentation in R/activity.R
 \name{collect_activity}
 \alias{collect_activity}
-\title{Collect an author's public GitHub activity}
+\title{Collect an author's GitHub activity}
 \usage{
 collect_activity(journal, from = NULL, to = from, api = gh::gh)
 }
@@ -24,7 +24,7 @@ their own calendar. No AI is involved: it is a fixed set of searches.
 \details{
 Only the repositories in \code{sources.repos} of \code{colette.yml} are kept, and only when
 GitHub says that they are public, even if \verb{owner/*} matches a private one that
-the user can see.
+the user can see. A journal with \code{visibility: private} keeps the private ones too.
 
 The journal's own repository is left out: writing the journal is not part of the activity that it tells.
 
