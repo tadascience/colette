@@ -177,7 +177,13 @@ test_that("in a browser, one goes from a journal to the other, and writes in the
   open <- function(title) {
     app$run_js("window.old = true")
     app$run_js(sprintf("[...document.querySelectorAll('nav.journal a')].find(a => a.textContent.includes('%s')).click()", title))
-    app$wait_for_js("window.old !== true && document.querySelector('.colette-editor textarea') !== null")
+    # Asked again and again from here: a wait inside the page ends with the page.
+    there <- "window.old !== true && document.querySelector('.colette-editor textarea') !== null"
+    for (i in 1:100) {
+      if (isTRUE(tryCatch(app$get_js(there), error = function(e) FALSE))) return(invisible())
+      Sys.sleep(0.1)
+    }
+    stop("The other journal did not open.")
   }
   shown <- function() app$get_js("document.querySelector('nav.journal .here').textContent")
   text <- function() app$get_js("document.querySelector('.colette-editor textarea').value")

@@ -8,6 +8,7 @@ app_ui <- function(journal, journals = list(journal)) {
     theme = bslib::bs_theme(version = 5, primary = "#a64e76"),
     fillable = TRUE,
     htmltools::tags$head(htmltools::tags$link(rel = "stylesheet", href = "colette/colette.css"),
+      htmltools::tags$script(src = "colette/journals.js"),
       htmltools::tags$link(rel = "icon", type = "image/svg+xml", href = "colette/colette.svg")),
     sidebar = bslib::sidebar(
       width = 290,
@@ -41,7 +42,7 @@ journal_names <- function(journal, journals) {
   htmltools::tags$nav(class = "journal", `aria-label` = "Journals", lapply(journals, function(j) {
     here <- j$root == journal$root
     htmltools::a(
-      class = if (here) "here", `aria-current` = if (here) "page",
+      class = if (here) "here", `data-journal` = NA, `aria-current` = if (here) "page",
       href = paste0("?journal=", utils::URLencode(journal_id(j$root), reserved = TRUE)),
       j$config$title, visibility_badge(j)
     )
