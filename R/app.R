@@ -7,12 +7,20 @@
 #' credentials: do not host it.
 #'
 #' @param path A [journal()], or its path.
-#' @param ai What [ai_provider()] returns, or `NULL` to work without AI.
+#' @param ai What [ai_provider()] returns, or `NULL` to work without AI. A model can also be chosen in the application.
 #' @param api A function called like [gh::gh()].
 #' @param ... Passed to [shiny::runApp()], for example `port` or `launch.browser`.
 #' @export
-run_app <- function(path = ".", ai = ai_provider(path), api = gh::gh, ...) {
+run_app <- function(path = ".", ai = configured_ai(path), api = gh::gh, ...) {
   shiny::runApp(colette_app(path, ai, api), host = "127.0.0.1", ...)
+}
+
+# The application opens without AI rather than not at all.
+configured_ai <- function(path) {
+  tryCatch(ai_provider(path), error = function(e) {
+    cli::cli_inform(c("!" = "Starting without AI.", i = error_text(e)))
+    NULL
+  })
 }
 
 colette_app <- function(path, ai = NULL, api = gh::gh) {
@@ -45,10 +53,13 @@ tell <- function(text, type = "message", session = shiny::getDefaultReactiveDoma
   )
 }
 
-app_server <- function(journal, ai, api) {
+# `connect` makes a provider from the name of a model.
+app_server <- function(journal, ai, api, connect = ellmer_ai) {
   force(journal)
-  force(ai)
   force(api)
+  force(connect)
+  # Here and not in a session: it stays when the page is loaded again.
+  ai <- shiny::reactiveVal(ai)
   function(input, output, session) {
     today <- function() format(journal_today(journal))
     state <- shiny::reactiveValues(
@@ -142,7 +153,7 @@ app_server <- function(journal, ai, api) {
         period_nav(state$period, state$day, today()),
         htmltools::h1(class = "h4 mb-0 me-auto", period_title(state$period)),
         shiny::uiOutput("saved", inline = TRUE),
-        if (!is.null(ai)) htmltools::tagList(
+        if (!is.null(ai())) htmltools::tagList(
           if (daily) shiny::actionButton("ask_summary", "Suggest a summary", class = "btn-sm", disabled = busy),
           shiny::actionButton("ask_page", if (daily) "Suggest the entry" else "Suggest the overview", class = "btn-sm", disabled = busy)
         ),
@@ -345,12 +356,12 @@ app_server <- function(journal, ai, api) {
 
     ask_draft <- function(what) {
       report({
-        need_ai(ai)
+        need_ai(ai())
         period <- state$period
         current <- state$text
         request <- draft_request(journal, period, what, current)
         state$drafting <- TRUE
-        answer <- promises::then(run_request_async(ai, request), function(reply) {
+        answer <- promises::then(run_request_async(ai(), request), function(reply) {
           state$drafting <- FALSE
           if (state$period != period) {
             tell(sprintf("The draft for %s is dropped: you moved to another page.", period_title(period)), "warning", session)
@@ -399,14 +410,14 @@ app_server <- function(journal, ai, api) {
       state$interview
       interview_view(
         journal, state$interview, list_interviews(journal, parse_period(state$period)$first),
-        !is.null(ai), state$thinking
+        !is.null(ai()), state$thinking
       )
     })
     # Runs a request, then `done(reply)`. The interview is in its file before and after.
     think <- function(interview, request, done) {
       state$interview <- interview
       state$thinking <- TRUE
-      answer <- promises::then(run_request_async(ai, request), function(reply) {
+      answer <- promises::then(run_request_async(ai(), request), function(reply) {
         state$thinking <- FALSE
         result <- done(reply)
         # The page may have changed meanwhile: show the interview only where it belongs.
@@ -419,21 +430,22 @@ app_server <- function(journal, ai, api) {
       invisible(NULL)
     }
     next_question <- function(interview) {
+      name <- ai()$name
       think(interview, question_request(journal, interview), function(reply) {
-        receive_question(journal, interview, reply, ai$name)
+        receive_question(journal, interview, reply, name)
       })
     }
     shiny::observeEvent(input$interview_start, report({
-      need_ai(ai)
+      need_ai(ai())
       focus <- trimws(input$interview_focus)
       next_question(start_interview(journal, state$period, input$interview_kind, focus = if (nzchar(focus)) focus))
     }))
     shiny::observeEvent(input$interview_answer, report({
-      need_ai(ai)
+      need_ai(ai())
       next_question(give_answer(journal, state$interview, input$answer, input$answer_mark))
     }))
     shiny::observeEvent(input$interview_continue, report({
-      need_ai(ai)
+      need_ai(ai())
       next_question(state$interview)
     }))
     shiny::observeEvent(input$interview_end, report(state$interview <- end_interview(journal, state$interview)))
@@ -445,13 +457,90 @@ app_server <- function(journal, ai, api) {
     }))
     shiny::observeEvent(input$interview_record, report({
       interview <- state$interview
+      name <- ai()$name
       record <- function(notes) {
-        done <- save_record(journal, interview, notes, if (!is.null(notes)) ai$name, api)
+        done <- save_record(journal, interview, notes, if (!is.null(notes)) name, api)
         tell(done$kept, session = session)
         read_interview(journal, interview$id)
       }
-      if (is.null(ai)) state$interview <- record(NULL)
+      if (is.null(ai())) state$interview <- record(NULL)
       else think(interview, record_request(journal, interview), record)
+    }))
+
+    # ---- setting AI up ----
+
+    declined <- file.path(journal$data, "without-ai")
+    looked <- shiny::reactiveVal(0L)  # goes up to look again for a key, or for Ollama
+    trying <- shiny::reactiveVal(FALSE)
+    failure <- shiny::reactiveVal(NULL)
+    ai_name <- shiny::reactive(ai()$name)
+    output$ai_status <- shiny::renderUI({
+      state$files
+      if (is.null(ai_name())) return(ai_invitation(file.exists(declined)))
+      htmltools::p(class = "colette-legend mb-0", paste0("AI: ", ai_name(), " \u00b7 "), shiny::actionLink("setup_ai", "Change"))
+    })
+    shiny::observeEvent(input$decline_ai, {
+      write_text(data_file(journal, "without-ai"), "")
+      changed()
+    })
+    open_setup <- function() {
+      failure(NULL)
+      shiny::showModal(if (requireNamespace("ellmer", quietly = TRUE)) setup_ai_dialog(ai()$name) else shiny::modalDialog(
+        title = "Set up AI", "Colette reaches AI services with the ellmer package. Install it in R, then come back here:",
+        htmltools::tags$pre("pak::pak(\"ellmer\")")
+      ))
+    }
+    shiny::observeEvent(input$setup_ai, open_setup())
+    shiny::observeEvent(input$setup_ai_here, open_setup())
+    shiny::observeEvent(input$ai_service, failure(NULL))
+    shiny::observeEvent(input$ai_check, {
+      if (file.exists(renviron_path())) readRenviron(renviron_path())
+      looked(looked() + 1L)
+    })
+    ollama <- shiny::reactive({
+      looked()
+      if (identical(input$ai_service, "ollama")) local_models()
+    })
+    output$ai_details <- shiny::renderUI({
+      looked()
+      service_view(shiny::req(input$ai_service), shiny::isolate(ai()$name), ollama())
+    })
+    output$ai_connect_button <- shiny::renderUI({
+      looked()
+      service <- shiny::req(input$ai_service)
+      ready <- if (service == "ollama") length(ollama()) > 0L else has_key(ai_services[[service]])
+      shiny::actionButton("ai_connect", if (trying()) "Connecting\u2026" else "Connect", class = "btn-primary", disabled = !ready || trying())
+    })
+    output$ai_result <- shiny::renderUI({
+      htmltools::div(class = "alert alert-danger", style = "white-space: pre-wrap", role = "alert", shiny::req(failure()))
+    })
+    shiny::observeEvent(input$ai_connect, {
+      if (trying()) return()
+      model <- trimws(input$ai_model %||% "")
+      model <- paste(c(shiny::req(input$ai_service), if (nzchar(model)) model), collapse = "/")
+      failure(NULL)
+      trying(TRUE)
+      # Kept only when it answers.
+      answer <- promises::then(promises::promise(function(resolve, reject) {
+        resolve(run_request_async(connect(model), hello_request()))
+      }), function(reply) {
+        save_model(journal, model)
+        ai(connect(model))
+        trying(FALSE)
+        shiny::removeModal(session)
+        tell(paste0("Colette is ready, with ", model, "."), session = session)
+      })
+      promises::catch(answer, function(e) {
+        trying(FALSE)
+        failure(paste0("It did not work, and nothing was changed.\n", error_text(e)))
+      })
+      invisible(NULL)
+    })
+    shiny::observeEvent(input$ai_stop, report({
+      save_model(journal, NULL)
+      ai(NULL)
+      shiny::removeModal()
+      tell("Colette works without AI now. Your interviews and pages are as they were.")
     }))
 
     # ---- publication ----

@@ -1,0 +1,75 @@
+test_that("the model is written without touching the rest of the private settings", {
+  j <- local_journal()
+  path <- private_config_path(j$root)
+  model <- function() read_private_config(path)$ai$model
+  save_model(j, NULL)
+  expect_false(file.exists(path))
+  save_model(j, "openai")
+  expect_equal(model(), "openai")
+  before <- c("# mine", "ai:", "  # why", "  model: old", "privacy:", "  # names", "  forbidden: ['a\\b']")
+  writeLines(before, path)
+  save_model(j, "ollama/some:model")
+  expect_equal(model(), "ollama/some:model")
+  expect_equal(readLines(path), c("# mine", "ai:", '  model: "ollama/some:model"', before[c(3, 5:7)]))
+  save_model(j, NULL)
+  expect_null(model())
+  expect_equal(readLines(path), before[-4])
+  writeLines("ai: {model: old}", path)
+  save_model(j, "mistral")
+  expect_equal(model(), "mistral")
+  if (.Platform$OS.type == "unix") expect_equal(format(file.mode(path)), "600")
+})
+
+test_that("a service says what it needs, and never asks for a key", {
+  withr::local_envvar(ANTHROPIC_API_KEY = "", OPENAI_API_KEY = "sk-secret", GEMINI_API_KEY = "", GOOGLE_API_KEY = "x")
+  expect_false(has_key(ai_services$anthropic))
+  expect_true(has_key(ai_services$google_gemini))
+  missing <- as.character(service_view("anthropic", NULL))
+  expect_match(missing, "ANTHROPIC_API_KEY=", fixed = TRUE)
+  expect_no_match(missing, "<input")
+  expect_match(as.character(service_view("openai", "openai/some-model")), 'value="some-model"', fixed = TRUE)
+  dialog <- as.character(setup_ai_dialog(NULL))
+  expect_match(dialog, "OpenAI (GPT) — key found", fixed = TRUE)
+  expect_no_match(dialog, "sk-secret")
+  expect_match(as.character(service_view("ollama", NULL, NULL)), "Install Ollama")
+  expect_match(as.character(service_view("ollama", NULL, "some:model")), "some:model")
+})
+
+test_that("a model is kept only when it answers, and can be dropped", {
+  skip_if_not_installed("ellmer")
+  j <- local_journal()
+  model <- function() read_private_config(private_config_path(j$root))$ai$model
+  wait <- function(session, done) for (i in 1:20) if (!done()) { later::run_now(0.1); session$flushReact() }
+  connect <- function(name) custom_ai(function(...) {
+    if (name == "openai/wrong") stop("no such model")
+    list(ready = TRUE)
+  }, name)
+  shiny::testServer(app_server(j, NULL, fake_github(), connect), {
+    expect_match(output$ai_status$html, "more useful with AI")
+    expect_match(output$interview$html, "Set up AI")
+    # What it adds is told before the button is used.
+    expect_match(output$ai_status$html, "bslib-tooltip.*Interview you.*Suggest a summary")
+    expect_no_match(output$interview$html, "interview_focus")
+    expect_no_match(output$page_header$html, "Suggest")
+
+    session$setInputs(ai_service = "openai", ai_model = "wrong", ai_connect = 1)
+    wait(session, function() !is.null(failure()))
+    expect_match(failure(), "no such model")
+    expect_null(ai_name())
+    expect_false(file.exists(private_config_path(j$root)))
+
+    session$setInputs(ai_model = "", ai_connect = 2)
+    wait(session, function() !is.null(ai_name()))
+    expect_equal(model(), "openai")
+    expect_match(output$ai_status$html, "AI: openai", fixed = TRUE)
+    expect_match(output$interview$html, "interview_focus")
+    expect_match(output$page_header$html, "Suggest")
+
+    session$setInputs(ai_stop = 1)
+    expect_null(ai_name())
+    expect_null(model())
+    session$setInputs(decline_ai = 1)
+    expect_no_match(output$ai_status$html, "more useful")
+    expect_match(output$ai_status$html, "Set up AI")
+  })
+})

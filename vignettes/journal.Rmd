@@ -134,8 +134,8 @@ Colette needs the ellmer package and a model:
 pak::pak("ellmer")
 ```
 
-Set `ai.model` as above, and the credentials that the provider needs, for example the `ANTHROPIC_API_KEY`
-environment variable. Most providers bill each request. A local model, such as
+Then choose *Set up AI* in the application: it says which services it finds a key for, and what the others need. Keys stay in
+environment variables, such as `ANTHROPIC_API_KEY` in `~/.Renviron`. You can also set `ai.model` yourself, as above. Most providers bill each request. A local model, such as
 `ollama/<model>`, does not, and keeps what you say on your computer. colette sends a request only when you click a button that
 asks for one.
 

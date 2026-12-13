@@ -32,6 +32,10 @@ ai_provider <- function(journal) {
   model <- journal$private$ai$model
   if (is.null(model)) return(NULL)
   rlang::check_installed("ellmer", "to use AI features.")
+  ellmer_ai(model)
+}
+
+ellmer_ai <- function(model) {
   chat <- function(system) ellmer::chat(model, system_prompt = system, echo = "none")
   structure(list(
     name = model,
@@ -87,7 +91,7 @@ need_ai <- function(ai) {
   if (is.null(ai)) {
     cli::cli_abort(c(
       "No AI model is configured for this journal.",
-      i = "Name one as {.field ai.model} in the file given by {.fn private_config_path}."
+      i = "Choose {.emph Set up AI} in the application, or name one as {.field ai.model} in the file given by {.fn private_config_path}."
     ))
   }
 }

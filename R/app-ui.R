@@ -12,7 +12,8 @@ app_ui <- function(journal) {
       width = 290,
       shiny::uiOutput("calendar"),
       shiny::actionButton("publish", "Publish\u2026", class = "btn-primary"),
-      shiny::uiOutput("pending")
+      shiny::uiOutput("pending"),
+      shiny::uiOutput("ai_status")
     ),
     shiny::uiOutput("page_header"),
     bslib::navset_card_underline(
@@ -276,9 +277,13 @@ interview_view <- function(journal, interview, others, has_ai, busy) {
     }))
   }
   no_ai <- if (!has_ai) htmltools::div(
-    class = "alert alert-secondary",
-    "Interviews and drafts need an AI model. Name one as ", htmltools::code("ai: model:"), " in ",
-    htmltools::code(private_config_path(journal$root)), ", then restart. Everything else works without one."
+    class = "colette-invitation d-flex gap-3 align-items-center mb-3",
+    htmltools::img(src = "colette/colette.svg", alt = "", width = 64, height = 64),
+    htmltools::div(
+      htmltools::strong("Colette can interview you about your day"),
+      htmltools::p(class = "mb-2", "They read its activity, and ask about what it does not say: why, what was hard, what comes next. It needs AI."),
+      setup_ai_button("setup_ai_here")
+    )
   )
   start <- function(label, class) {
     htmltools::div(
@@ -288,9 +293,10 @@ interview_view <- function(journal, interview, others, has_ai, busy) {
       shiny::actionButton("interview_start", label, class = paste(class, "mb-3"), disabled = !has_ai || busy)
     )
   }
+  # Nothing to fill in that cannot be used.
+  if (!has_ai && is.null(interview)) return(no_ai)
   if (is.null(interview)) {
     return(htmltools::tagList(
-      no_ai,
       htmltools::p("Colette reads the day's activity and entry, then asks a few questions about what they do not say."),
       htmltools::p(
         class = "text-secondary",

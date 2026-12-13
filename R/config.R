@@ -45,7 +45,8 @@ private_defaults <- function() {
 # Settings from the file over the defaults. An unknown name is most often a typo, and a
 # typo in a privacy setting must not pass silently.
 merge_settings <- function(defaults, given, file, prefix = "") {
-  if (is.null(given)) {
+  # An empty file is no setting, not a mistake.
+  if (!length(given)) {
     return(defaults)
   }
   if (!is.list(given) || is.null(names(given))) {
