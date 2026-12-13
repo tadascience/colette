@@ -44,7 +44,7 @@ Only the repositories in `repos` are read, and only the public ones unless the j
 
 1. Choose the day in the calendar.
 2. **Activity**: *Collect from GitHub*, then *Start the page from this* for a first version with a section
-   per repository, its links, and what is still open. Without activity, the page starts with its title and empty sections:
+   per repository, its links, and what is still open. A journal may also follow no repository, with `repos: []`. Without activity, the page starts with its title and empty sections:
    Colette can draft from the notes you write there.
 3. **Write**: edit it. The page is shown next to it. What you type is kept as you go, outside the journal,
    until you save.

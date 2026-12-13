@@ -111,6 +111,9 @@ collect_activity <- function(journal, from = NULL, to = from, api = gh::gh) {
   activity
 }
 
+# A journal may follow no repository, and be written from interviews and notes alone: nothing is missing from it.
+follows_repos <- function(journal) length(journal$config$sources$repos) > 0L
+
 # How many events of each type, per day and repository.
 count_by_repo <- function(activity) {
   keys <- unique(activity[c("day", "repo")])
@@ -151,6 +154,7 @@ collected_at <- function(journal, date) {
 # in a day is known only once it is over: a day collected before its end may have had more. Today is never over while it is
 # written about, at the end of the day: what was collected in the last two hours is good enough.
 activity_gap <- function(journal, period, now = Sys.time()) {
+  if (!follows_repos(journal)) return(NULL)
   p <- parse_period(period)
   today <- journal_today(journal)
   wanted <- min(p$last, today)

@@ -76,6 +76,8 @@ redraw_graphs <- function(journal, paths) {
     drawn <- vapply(wider, function(p) any(file.exists(file.path(journal$root, graph_files(p)))), logical(1))
     periods <- union(periods, c(month, wider[drawn]))
   }
+  # Without activity there is nothing to draw, which is not a problem.
+  if (!follows_repos(journal)) periods <- character()
   files <- problems <- character()
   for (day in unlist(lapply(paths, path_period))) {
     if (parse_period(day)$kind != "day" || !shows_day_graph(read_page(journal, day)$text, day)) next
