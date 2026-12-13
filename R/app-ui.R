@@ -59,7 +59,28 @@ brand_bar <- function(journal, journals) {
       htmltools::a(href = "https://tada.science", target = "_blank", rel = "noopener", "tada.science")
     ),
     journal_names(journal, journals),
-    tour_button()
+    tour_button(),
+    love_button()
+  )
+}
+
+# For who likes colette. These are links, opened by a click: the application itself asks GitHub nothing, and tells it nothing.
+love_button <- function() {
+  link <- function(href, title, text) htmltools::tags$li(htmltools::a(
+    class = "dropdown-item", href = href, target = "_blank", rel = "noopener",
+    htmltools::strong(title), htmltools::div(class = "colette-legend", text)
+  ))
+  htmltools::div(
+    class = "dropdown colette-love",
+    htmltools::tags$button(
+      type = "button", class = "btn btn-sm btn-outline-secondary", `data-bs-toggle` = "dropdown", `aria-expanded` = "false",
+      `aria-label` = "Show colette some love", title = "Show colette some love", "\u2665"
+    ),
+    htmltools::tags$ul(
+      class = "dropdown-menu dropdown-menu-end",
+      link("https://github.com/tadascience/colette", "Star colette on GitHub", "It helps others find it."),
+      link("https://github.com/sponsors/tadascience", "Sponsor its development", "Through GitHub Sponsors.")
+    )
   )
 }
 

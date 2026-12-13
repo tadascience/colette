@@ -69,3 +69,6 @@
 .colette-dispatch legend { float: none; width: auto; margin: 0; padding: 0 .3rem; font-size: .95rem; }
 .colette-dispatch .passage { display: flex; gap: .6rem; align-items: baseline; padding: .2rem 0; }
 .colette-dispatch .passage span { white-space: pre-wrap; }
+.colette-brand .colette-love > button { color: var(--bs-primary); }
+.colette-brand .colette-love > button:hover, .colette-brand .colette-love > button.show { color: #fff; }
+.colette-brand .colette-love .dropdown-item, .colette-brand .colette-love .dropdown-item:hover { color: inherit; text-decoration: none; }

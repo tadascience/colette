@@ -24,3 +24,11 @@ test_that("the tour opens by itself once", {
   shiny::testServer(app_server(j, NULL, fake_github()), session$setInputs(tab = "write"), session = listening())
   expect_equal(sent, "colette-tour")
 })
+
+test_that("the heart leads to the repository and to its sponsors page", {
+  page <- as.character(htmltools::renderTags(app_ui(local_journal()))$html)
+  expect_match(page, 'aria-label="Show colette some love"', fixed = TRUE)
+  for (href in c("https://github.com/tadascience/colette", "https://github.com/sponsors/tadascience")) {
+    expect_match(page, sprintf('href="%s" target="_blank" rel="noopener"', href), fixed = TRUE)
+  }
+})
