@@ -239,8 +239,9 @@ asks for one.
 
 An interview is saved after each answer. Close the application and continue tomorrow if you like.
 
-It ends with a summary of what Colette understood, for you to agree to or to correct. It is made from everything that is on the record, so it
-goes in the private record and nowhere else: drafts are written from the passages that the marks allow, in your words. If you take an answer
+It ends with a summary of what Colette understood, for you to agree to or to correct. It is made from everything that is on the record, so read it
+as something that this journal may tell: once you agree, it goes in the private record, and the draft of the day starts from it. What you said is still quoted only where its mark
+allows, and the other journals that the interview serves do not get the summary. If you take an answer
 off the record after that, the summary is dropped, and you can ask for another.
 
 **Drafts.** *Suggest a summary* and *Suggest the entry* show a draft next to your text. It goes into the editor if you say so, and into

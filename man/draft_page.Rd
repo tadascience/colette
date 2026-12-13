@@ -34,6 +34,7 @@ it is checked, returned, and never written to the journal. Use \code{\link[=writ
 }
 \details{
 It is written from what may be published: the collected activity, the notes already in the page, the journal, and the interview answers
-marked public. The overview of a month is written from its entries; that of a year from the overviews of its
+marked public. A day's entry also starts from the summary of its interview that the author agreed to, when the interview was held in this journal, see
+\code{\link[=summarise_interview]{summarise_interview()}}. The overview of a month is written from its entries; that of a year from the overviews of its
 months, and from the entries of a month that has none. See \code{\link[=gather_period]{gather_period()}}. The interview records are not given to the model.
 }
