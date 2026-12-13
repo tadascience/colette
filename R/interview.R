@@ -225,18 +225,11 @@ on_record <- function(interview) {
   interview
 }
 
+# The answers marked public, without their questions: a question may repeat what was said before it, or what Colette read in
+# an earlier record.
 passages_of <- function(interview) {
-  interview <- on_record(interview)
-  question <- ""
-  found <- list()
-  for (turn in interview$turns) {
-    if (turn$speaker == "colette") {
-      question <- if (turn$text == withheld_question) "" else turn$text
-    } else if (turn$mark == "public") {
-      found <- c(found, list(list(question = question, answer = turn$text)))
-    }
-  }
-  found
+  public <- Filter(function(turn) turn$speaker == "interviewee" && turn$mark == "public", interview$turns)
+  lapply(public, function(turn) list(answer = turn$text))
 }
 
 #' Write the record of an interview
@@ -246,7 +239,8 @@ passages_of <- function(interview) {
 #' it: an interpretation, labelled as theirs, and themes for later. They never rewrite the conversation
 #' itself.
 #'
-#' The answers marked public are also written to `interviews/<id>.public.json`. Only those can reach the journal.
+#' The answers marked public are also written to `interviews/<id>.public.json`, without their questions, which may repeat
+#' something private. Only those can reach the journal.
 #'
 #' @param journal A [journal()], or its path.
 #' @param interview A finished interview, see [start_interview()].

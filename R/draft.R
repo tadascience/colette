@@ -78,7 +78,7 @@ draft_material <- function(journal, p, current) {
   paste(c(
     material("Activity of the day", if (is.null(activity)) "(not collected)" else activity_markdown(journal, activity, p$first)),
     material("Interview passages that may be quoted", if (nrow(passages)) {
-      paste0("Question: ", passages$question, "\nAnswer: ", passages$answer, collapse = "\n\n")
+      paste0("Answer: ", passages$answer, collapse = "\n\n")
     } else "(none)"),
     if (length(before)) material("The previous entry, for its form only", read_text(file.path(journal$root, before))),
     current

@@ -2,7 +2,7 @@
 # `memory.path` in the private configuration, or in the private data directory.
 #
 # - `interviews/DATE-KIND.md`: the record.
-# - `interviews/DATE-KIND.public.json`: the answers marked public, each with its question. The only part
+# - `interviews/DATE-KIND.public.json`: the answers marked public, without their questions. The only part
 #   that may reach the journal. Edit it to withdraw a passage.
 
 memory_path <- function(journal) journal$private$memory$path %||% file.path(journal$data, "memory")
@@ -16,9 +16,11 @@ previous_records <- function(journal, before, n = 3L) {
 
 #' The public passages of a day's interviews
 #'
+#' The answers only: a question may repeat something said in private.
+#'
 #' @param journal A [journal()], or its path.
 #' @param date The day.
-#' @return A data frame with a row per answer marked public: `question` and `answer`.
+#' @return A data frame with a row per answer marked public: `answer`.
 #' @export
 public_passages <- function(journal, date) {
   journal <- journal(journal)
@@ -28,9 +30,10 @@ public_passages <- function(journal, date) {
   )
   passages <- lapply(sort(files), function(file) {
     found <- jsonlite::fromJSON(read_text(file))
-    if (length(found)) as.data.frame(found)[c("question", "answer")]
+    # Files written before may hold the questions too: they are left out.
+    if (length(found)) as.data.frame(found)["answer"]
   })
-  do.call(rbind, c(list(data.frame(question = character(), answer = character())), passages))
+  do.call(rbind, c(list(data.frame(answer = character())), passages))
 }
 
 # The public passages of several days, with their date.
@@ -42,7 +45,7 @@ passages_between <- function(journal, from, to) {
     passages <- public_passages(journal, day)
     cbind(date = rep(day, nrow(passages)), passages)
   })
-  do.call(rbind, c(list(data.frame(date = character(), question = character(), answer = character())), found))
+  do.call(rbind, c(list(data.frame(date = character(), answer = character())), found))
 }
 
 # Commits the files, when `memory.commit` says so, and pushes them, when `memory.push` does and GitHub

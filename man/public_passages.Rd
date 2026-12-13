@@ -12,8 +12,8 @@ public_passages(journal, date)
 \item{date}{The day.}
 }
 \value{
-A data frame with a row per answer marked public: \code{question} and \code{answer}.
+A data frame with a row per answer marked public: \code{answer}.
 }
 \description{
-The public passages of a day's interviews
+The answers only: a question may repeat something said in private.
 }

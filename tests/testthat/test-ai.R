@@ -62,7 +62,7 @@ test_that("what is said off the record is nowhere afterwards", {
   expect_length(files, 3L)
   for (file in files) expect_no_match(read_text(file), "Bob")
   expect_match(read_text(record$path), "> A new engine.", fixed = TRUE)
-  expect_equal(public_passages(j, day), data.frame(question = "", answer = "A new engine."))
+  expect_equal(public_passages(j, day), data.frame(answer = "A new engine."))
   expect_error(record_interview(j, read_interview(j, iv$id), ai), "already has a record")
 })
 
@@ -113,6 +113,25 @@ test_that("a draft that changes the author's words or invents a quotation is not
   draft <- draft_page(j, day, "summary", entry(), scripted_ai(list(text = "New.\n\n> I never said this", note = "x")))
   expect_false(draft$usable)
   expect_match(draft$problems$problem, "not in what was said")
+})
+
+test_that("a question that repeats a private answer stays private", {
+  j <- local_journal()
+  turn <- function(speaker, text, mark = NULL) list(speaker = speaker, text = text, mark = mark)
+  interview <- start_interview(j, day)
+  interview$turns <- list(
+    turn("colette", "What was hard?"), turn("interviewee", "ACME was late.", "internal"),
+    turn("colette", "ACME was late: how did you cope?"), turn("interviewee", "I went for a walk.", "public")
+  )
+  save_record(j, end_interview(j, interview))
+  expect_equal(public_passages(j, day), data.frame(answer = "I went for a walk."))
+  file <- file.path(memory_path(j), "interviews", paste0(interview$id, ".public.json"))
+  expect_false(grepl("ACME", read_text(file)))
+  # A file from before, with its questions.
+  write_text(file, '[{"question": "ACME was late: how did you cope?", "answer": "I went for a walk."}]')
+  prompt <- draft_request(j, day, "page", "")$prompt
+  expect_match(prompt, "I went for a walk.", fixed = TRUE)
+  expect_false(grepl("ACME", prompt))
 })
 
 test_that("drafts are given public passages only", {
