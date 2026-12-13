@@ -22,7 +22,7 @@ app_ui <- function(journal, journals = list(journal)) {
     bslib::navset_card_underline(
       id = "tab", full_screen = TRUE,
       bslib::nav_panel("Write", value = "write", write_ui()),
-      bslib::nav_panel("Activity", value = "activity", scrolling(activity_ui())),
+      bslib::nav_panel("Activity", value = "activity", scrolling(activity_ui(journal))),
       bslib::nav_panel("Interview", value = "interview", scrolling(shiny::uiOutput("interview_gaps"), shiny::uiOutput("interview_graph"), shiny::uiOutput("interview"))),
       bslib::nav_panel("Graphs", value = "graphs", scrolling(graphs_ui()))
     )
@@ -78,11 +78,11 @@ write_ui <- function() {
   )
 }
 
-activity_ui <- function() {
+activity_ui <- function(journal) {
   htmltools::tagList(
     htmltools::div(
       class = "d-flex gap-2 align-items-center",
-      shiny::actionButton("refresh", "Collect from GitHub", class = "btn-sm"),
+      if (follows_repos(journal)) shiny::actionButton("refresh", "Collect from GitHub", class = "btn-sm"),
       shiny::actionButton("scaffold", "Start the page from this", class = "btn-sm")
     ),
     shiny::uiOutput("activity")
@@ -249,6 +249,12 @@ gathered_view <- function(journal, gathered, today) {
 }
 
 activity_view <- function(journal, activity) {
+  if (is.null(activity) && !follows_repos(journal)) {
+    return(htmltools::p(
+      class = "text-secondary mt-3", "This journal follows no repository: it is written from interviews and notes. To follow some, list them under ",
+      htmltools::code("sources: repos:"), " in its ", htmltools::code("colette.yml"), "."
+    ))
+  }
   if (is.null(activity)) {
     return(htmltools::p(class = "text-secondary mt-3", "The activity of this day has not been collected here yet. You can write without it."))
   }

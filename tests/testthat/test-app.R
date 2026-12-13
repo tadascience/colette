@@ -216,3 +216,16 @@ test_that("Colette is credited in the commit of a page that used a draft, and on
   publish_journal(j)
   expect_no_match(message(), "Co-authored-by")
 })
+
+test_that("a journal that follows no repository misses no activity", {
+  j <- create_journal(file.path(local_journal()$root, "notes"), "ada", character(), timezone = "UTC", git = FALSE)
+  today <- format(journal_today(j))
+  expect_null(activity_gap(j, today))
+  expect_null(activity_gap(j, substr(today, 1, 7)))
+  page <- write_page(j, today, entry(today))
+  expect_equal(redraw_graphs(j, page$path), list(files = character(), problems = character()))
+  expect_no_match(as.character(htmltools::renderTags(app_ui(j))$html), 'id="refresh"')
+  expect_match(as.character(activity_view(j, NULL)), "follows no repository")
+  # Asked by name, it still says why.
+  expect_error(collect_activity(j, today, api = fake_github()), "lists no repository")
+})

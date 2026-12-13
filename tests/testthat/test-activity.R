@@ -126,3 +126,19 @@ test_that("a month that was passed over is collected whole", {
   refresh_activity(j, "2026-11-30", fake_github())
   expect_equal(read_counts(j, "2026/11/github-events.csv")$day, 1:30)
 })
+
+test_that("collecting says how far it is, and never goes back", {
+  j <- local_journal()
+  told <- list()
+  github <- fake_github(
+    prs = list(gh_item("ada/engine", 1, "Gears", "2026-12-10T09:00:00Z")),
+    issues = lapply(2:4, function(n) gh_item("lab/x", n, "Bug", "2026-12-10T09:00:00Z", closed = "2026-12-10T10:00:00Z", pr = FALSE)),
+    closers = list("2" = "ada", "3" = "ada", "4" = "bob")
+  )
+  collect_activity(j, "2026-12-10", api = github, progress = function(done, text) told <<- c(told, list(list(done, text))))
+  done <- vapply(told, function(x) x[[1]], 0)
+  text <- vapply(told, function(x) x[[2]], "")
+  expect_false(is.unsorted(done))
+  expect_true(all(done >= 0 & done < 1))
+  expect_true(all(c("Issues closed", "Who closed issue 3 of 3", "Commits", "Issues opened") %in% text))
+})

@@ -221,3 +221,14 @@ test_that("an answer marked internal, from before, is for oneself", {
   record_interview(j, read_interview(j, interview$id), NULL)
   expect_equal(nrow(public_passages(j, day)), 0L)
 })
+
+test_that("only journals that follow repositories are said to miss activity", {
+  four <- local_four()
+  file <- file.path(four$blog$root, "colette.yml")
+  config <- yaml::read_yaml(file)
+  config$sources$repos <- list()
+  yaml::write_yaml(config, file)
+  shiny::testServer(app_server(four$mine, NULL, fake_github()), {
+    expect_match(output$interview_gaps$html, "in team and org.", fixed = TRUE)
+  })
+})
