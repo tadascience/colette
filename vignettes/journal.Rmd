@@ -101,7 +101,7 @@ The title bar goes from one to the other, and says which one you are writing. A 
   one to the public one. In a private journal, an answer marked public may be quoted in that journal, and nowhere else.
 - *Publish* first asks GitHub whether the repository is of the kind that `visibility` says. If it is not, or if GitHub does not
   answer, nothing is pushed.
-- If both journals name the same `memory.path`, the records of the private one go in its `private-journal/` directory.
+- If both journals name the same `memory.path`, the records of the private one go in a directory of its name there: `journal-private/`.
 
 Do not make a private journal public later: its history and its collected activity stay. Start another.
 

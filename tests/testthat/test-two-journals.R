@@ -92,7 +92,7 @@ test_that("a push is checked where it goes, not where a fetch comes from", {
 test_that("nothing of the private journal reaches the public one, in the same memory", {
   pair <- local_pair()
   record <- interviewed(pair$private, "The plan is zeppelins.")
-  expect_true(startsWith(normalizePath(record$path), normalizePath(file.path(pair$memory, "private-journal"))))
+  expect_true(startsWith(normalizePath(record$path), normalizePath(file.path(pair$memory, basename(pair$private$root)))))
   keep_activity(pair$private, new_activity(day, "10:00", "lab/secret", "pr_opened", 2L, "Zeppelin plans", "u", "ada"), day, day)
   write_page(pair$private, day, entry(summary = "Zeppelins all day."))
   keep_unsaved(pair$private, day, "zeppelin", NULL)
