@@ -38,8 +38,8 @@ publishing.
 
 ## The Python command line
 
-Colette started as a Python command line. It is in this repository's history, at commit
-[`7a378c0`](https://github.com/tadascience/colette/tree/7a378c0). Running with a Codex subscription, reading René's log and opening
+Colette started as a Python command line. It is kept on the [`python`](https://github.com/tadascience/colette/tree/python) branch, with fixes only, until interviews
+in R can do without a paid API. Running with a Codex subscription, reading René's log and opening
 pull requests from Colette's own account are not in the R package. [The proposal](design/architecture.md) says
 what changed and why.
 

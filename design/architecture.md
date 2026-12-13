@@ -118,7 +118,7 @@ inst/templates/                 what create_journal() writes
   person who clicks.
 - Themes, article ideas, interviews about a month or longer.
 
-Until these are settled or dropped, the Python tool on `main` remains the way to
+Until these are settled or dropped, the Python tool, on the `python` branch, remains the way to
 do them.
 
 ## Plan
