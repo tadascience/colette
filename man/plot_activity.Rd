@@ -2,34 +2,33 @@
 % Please edit documentation in R/plot.R
 \name{plot_activity}
 \alias{plot_activity}
-\alias{write_activity_graphs}
-\title{Draw the activity graph of a period}
+\alias{write_activity_graph}
+\title{Draw the activity graph of a month}
 \usage{
-plot_activity(journal, period)
+plot_activity(journal, month)
 
-write_activity_graphs(journal, period)
+write_activity_graph(journal, month)
 }
 \arguments{
 \item{journal}{A \code{\link[=journal]{journal()}}, or its path.}
 
-\item{period}{A month (\code{"2026-12"}) or a year (\code{"2026"}).}
+\item{month}{A month (\code{"2026-12"}).}
 }
 \value{
-\code{plot_activity()} returns a list: \code{streak}, a \code{\link[grid:grid.grob]{grid::grob()}}, and its \code{height} in inches.
-\code{write_activity_graphs()} returns the path written, relative to the journal, invisibly. Without an entry to draw or without counts, both raise an error of
-class \code{colette_no_activity}.
+\code{plot_activity()} returns a ggplot. \code{write_activity_graph()} returns the path written, relative to the journal, invisibly.
+Without an entry to draw or without counts, both raise an error of class \code{colette_no_activity}.
 }
 \description{
-\code{plot_activity()} draws a row per repository and a dot for each day (or week) with an entry about it. Ribbons join
-consecutive ones.
+\code{plot_activity()} draws a row per repository and a dot for each day with an entry about it. Ribbons join
+consecutive days.
 }
 \details{
 The graph reads the entries: a repository is on it when an entry has a \verb{##} heading
 with its name and links to it. Entries with the line
 \verb{<!-- Omit from activity graphs -->} are skipped. \code{github-events.csv} says until
-when the activity is known, and gives the size of the weekly dots, see \code{\link[=refresh_activity]{refresh_activity()}}.
+when the activity is known, see \code{\link[=refresh_activity]{refresh_activity()}}.
 
-\code{write_activity_graphs()} saves it as \code{activity.png} in the directory of the period.
+\code{write_activity_graph()} saves it as \code{activity.png} in the directory of the month. \code{\link[=publish_journal]{publish_journal()}} does it for the months that changed.
 }
 \seealso{
 \code{\link[=plot_day]{plot_day()}} for a day.

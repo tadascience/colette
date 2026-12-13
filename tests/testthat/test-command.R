@@ -11,12 +11,14 @@ test_that("the command opens what is given, what is here, or what was opened las
   expect_error(opened(), "Which journal")
   expect_error(opened(tempdir()), "not a journal")
   expect_error(opened("--fast"), "no option")
-  expect_equal(opened(c(one$root, two$root)), c(one$root, two$root))
-  expect_equal(opened(), c(one$root, two$root))
-  # Here, without forgetting the others.
+  expect_error(opened(c(one$root, two$root)), "one journal")
+  expect_equal(opened(one$root), one$root)
+  expect_equal(opened(), one$root)
+  # Here, without forgetting the other.
   withr::with_dir(two$root, expect_equal(opened(), two$root))
+  expect_equal(opened(), one$root)
   unlink(one$root, recursive = TRUE)
-  expect_equal(opened(), two$root)
+  expect_error(opened(), "Which journal")
   expect_output(run_command("--help"), "Usage: colette")
 })
 

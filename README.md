@@ -5,11 +5,11 @@
 Keep a development journal, with help from an AI editor.
 
 colette is an R package with a Shiny application for a journal kept as Markdown
-files in a Git repository. It collects your public GitHub activity, draws graphs of
-it, helps you write and preview a page per day, and publishes them.
+files in a Git repository. It collects your GitHub activity, draws graphs of
+it, helps you write a page per day and a review per month, and publishes them.
 
 Colette is also who helps you write: an AI technical editor who can interview you about
-a day and suggest a summary. You decide what goes in. Everything else works without AI.
+a day or a month and suggest a draft. You decide what goes in. Everything else works without AI.
 
 **Status:** early. It is made for [tada.science's journal](https://github.com/tadascience/journal) first,
 and meant to be useful for yours.
@@ -36,20 +36,16 @@ publishing.
 
 ## What to expect
 
+- **One journal.** In one GitHub repository, with two kinds of pages: the day and the month.
+- **About ten minutes a day.** Open it: what happened on GitHub is there. Answer three or four questions, edit the draft, publish.
 - **Your files are the source of truth.** Markdown, CSV and PNG files in your repository, and no database.
 - **Software does what software can.** Collecting, counting, drawing, checking and publishing use no AI.
-- **AI suggests, you decide.** A draft is shown next to your text and never saved for you. One that
+- **AI suggests, you decide.** A draft is never saved for you. It is shown next to your text when there is one, and one that
   changes your own words is refused.
-- **Publishing cannot lose your work.** A failed render, a conflict or a network error leaves your text in its
-  file or in a local commit.
+- **Publishing cannot lose your work.** A conflict or a network error leaves your text in its file or in a local commit.
+- **What is private stays private.** GitHub says whether the journal's repository is public. If it is, only public repositories are
+  read. Only those that you list are, in any case. Interviews are kept in a file on your computer.
 - **A website, if you want one.** `add_website()` puts a public journal on GitHub Pages, with a search and an RSS feed.
-- **Private things stay out of the journal.** Interview records, transcripts and private settings are kept elsewhere.
-  Only the repositories that you list are read, and only the public ones.
-- **A private journal, if you want one.** It may read private repositories, and is pushed only to a repository that GitHub says is
-  private. The application opens it next to the public one, and neither sees the other.
-- **One thing at a time.** Choose a day, see where you worked, answer one question after the other, and agree to what Colette understood.
-- **One interview, several journals.** Yours and your organisation's, public and private: Colette suggests what goes where, word for
-  word, and you decide.
 
 ## Develop
 

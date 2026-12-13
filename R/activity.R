@@ -28,9 +28,13 @@ covers_repo <- function(sources, repo) {
 #' Lists what the journal's author opened, merged and closed, and their commits, on
 #' their own calendar. No AI is involved: it is a fixed set of searches.
 #'
-#' Only the repositories in `sources.repos` of `colette.yml` are kept, and only when
-#' GitHub says that they are public, even if `owner/*` matches a private one that
-#' the user can see. A journal with `visibility: private` keeps the private ones too.
+#' Only the repositories in `sources.repos` of `colette.yml` are kept. Which of them depends on the journal's own repository, as
+#' GitHub describes it at that moment, see [journal_visibility()]:
+#' - a public journal keeps the public ones only, even if `owner/*` matches a private one that the user can see;
+#' - a private journal keeps the private ones too;
+#' - a journal that is not on GitHub is treated as a public one.
+#'
+#' It is an error when GitHub does not say, for the journal or for one of the repositories. Nothing is collected then.
 #'
 #' The journal's own repository is left out: writing the journal is not part of the activity that it tells.
 #'
@@ -50,12 +54,8 @@ collect_activity <- function(journal, from = NULL, to = from, api = gh::gh, prog
   from <- as.Date(from %||% journal_today(journal))
   to <- as.Date(to %||% from)
   if (from > to) cli::cli_abort("{.arg from} must not be after {.arg to}.")
-  if (!length(config$sources$repos)) {
-    cli::cli_abort(c(
-      "{.file colette.yml} lists no repository in {.field sources.repos}.",
-      i = "Only the repositories listed there are read."
-    ))
-  }
+  # Here, so that nothing made from the activity has to ask: a private repository never gets past this function in a public journal.
+  private_too <- identical(journal_visibility(journal, api), "private")
   author <- config$author$github
   window <- search_range(from, to, config$timezone)
   # Six searches. What each one finds may need more requests, which are told too.
@@ -67,7 +67,7 @@ collect_activity <- function(journal, from = NULL, to = from, api = gh::gh, prog
   visibility <- new.env()
   kept <- function(repo) {
     if (!covers_repo(config$sources$repos, repo) || !not_the_journal(journal, repo)) return(FALSE)
-    if (is_private(journal)) return(TRUE)
+    if (private_too) return(TRUE)
     if (is.null(visibility[[repo]])) {
       progress((at - 1) / 6, "Checking which repositories are public")
       visibility[[repo]] <- !is_private_repo(repo, api)
@@ -123,11 +123,16 @@ collect_activity <- function(journal, from = NULL, to = from, api = gh::gh, prog
   ))
   activity <- activity[order(activity$day, activity$repo, match(activity$type, event_types), activity$time), ]
   rownames(activity) <- NULL
-  activity
+  structure(activity, private_too = private_too)
 }
 
-# A journal may follow no repository, and be written from interviews and notes alone: nothing is missing from it.
-follows_repos <- function(journal) length(journal$config$sources$repos) > 0L
+# Collecting takes a while, and the journal may have become public meanwhile. GitHub is asked again, and what was read as for a private one is
+# dropped if so, before anything is written.
+check_still_private <- function(journal, activity, api) {
+  if (isTRUE(attr(activity, "private_too")) && !identical(journal_visibility(journal, api), "private")) {
+    cli::cli_abort("The journal is not private any more: what was being collected for it is dropped. Collect again.")
+  }
+}
 
 # How many events of each type, per day and repository.
 count_by_repo <- function(activity) {
@@ -148,7 +153,10 @@ count_totals <- function(activity) {
 
 # The collected activity of a day is kept outside the journal: the journal holds the
 # counts, and the list can be collected again.
-activity_file <- function(journal, date) data_file(journal, "activity", paste0(format(as.Date(date)), ".json"))
+# What was collected for a private journal is kept apart: it may name private repositories, and a journal treated as public does not see it.
+activity_file <- function(journal, date, private = reads_private(journal)) {
+  data_file(journal, if (private) "activity-private" else "activity-public", paste0(format(as.Date(date)), ".json"))
+}
 
 read_activity <- function(journal, date) {
   path <- activity_file(journal, date)
@@ -169,7 +177,6 @@ collected_at <- function(journal, date) {
 # in a day is known only once it is over: a day collected before its end may have had more. Today is never over while it is
 # written about, at the end of the day: what was collected in the last two hours is good enough.
 activity_gap <- function(journal, period, now = Sys.time()) {
-  if (!follows_repos(journal)) return(NULL)
   p <- parse_period(period)
   today <- journal_today(journal)
   wanted <- min(p$last, today)
@@ -177,11 +184,10 @@ activity_gap <- function(journal, period, now = Sys.time()) {
   if (p$kind == "day") {
     last <- if (!is.null(collected_at(journal, p$first))) p$first
   } else {
-    files <- activity_files(p$first)
-    counts <- read_counts(journal, if (p$kind == "month") files$month else files$year)
-    start <- if (p$kind == "month") p$first else as.Date(paste0(p$year, "-01-01"))
-    if (!is.null(counts) && nrow(counts)) last <- start + max(counts$day) - 1 else last <- NULL
-    if (!is.null(last) && last < p$first) last <- NULL
+    covered <- as.Date(paste0(p$year, "-01-01")) + read_counts(journal, activity_files(p$first)$year)$day - 1
+    # The files start later: they are not extended backwards.
+    if (length(covered) && min(covered) > p$last) return(NULL)
+    last <- if (length(covered) && max(covered) >= p$first) min(max(covered), p$last)
   }
   if (is.null(last)) return("The activity has not been collected from GitHub yet.")
   if (last < wanted) return(sprintf("The activity stops at %s.", period_title(last)))
@@ -197,7 +203,8 @@ activity_gap <- function(journal, period, now = Sys.time()) {
 keep_activity <- function(journal, activity, from, to) {
   for (day in format(seq(as.Date(from), as.Date(to), by = "day"))) {
     write_text(
-      activity_file(journal, day),
+      # Where it belongs by how it was collected, whatever was found of the journal since.
+      activity_file(journal, day, private = attr(activity, "private_too") %||% reads_private(journal)),
       jsonlite::toJSON(activity[activity$day == day, ], na = "null", pretty = TRUE)
     )
   }
@@ -245,6 +252,7 @@ refresh_activity <- function(journal, date = NULL, api = gh::gh, progress = func
   )
   activity <- collect_activity(journal, from, date, api, progress)
   # Everything is collected before anything is written.
+  check_still_private(journal, activity, api)
   days <- seq(from, date, by = "day")
   counts <- data.frame(date = days)
   for (type in counted_types) {
@@ -273,11 +281,13 @@ refresh_activity <- function(journal, date = NULL, api = gh::gh, progress = func
   invisible(structure(today, files = unlist(files, use.names = FALSE)))
 }
 
-# What is done when a day is looked at, without being asked. It completes the files of the journal where they stop, as
+# What is done when a page is looked at, without being asked. A month is completed up to today. For a day, it completes the files of the journal where they stop, as
 # refresh_activity() does. A day that they already passed is kept in the private data only: looking at the past does not
 # change what the journal says of it.
-look_up_day <- function(journal, date, api = gh::gh, progress = function(done, text) NULL) {
-  date <- as.Date(date)
+look_up <- function(journal, period, api = gh::gh, progress = function(done, text) NULL) {
+  p <- parse_period(period)
+  if (p$kind == "month") return(invisible(refresh_activity(journal, min(p$last, journal_today(journal)), api, progress)))
+  date <- p$first
   files <- activity_files(date)
   last <- function(path, start) {
     counts <- read_counts(journal, path)
@@ -286,19 +296,9 @@ look_up_day <- function(journal, date, api = gh::gh, progress = function(done, t
   ends <- c(last(files$year, format(date, "%Y-01-01")), last(files$month, format(date, "%Y-%m-01")))
   if (!length(ends) || all(ends <= date)) return(invisible(refresh_activity(journal, date, api, progress)))
   activity <- collect_activity(journal, date, date, api, progress)
+  check_still_private(journal, activity, api)
   keep_activity(journal, activity, date, date)
   invisible(activity)
-}
-
-# Several journals of one person ask GitHub the same things about a day: each question is asked once. Each journal still keeps
-# only what its own sources and visibility allow. Made for one collection, and forgotten after it.
-asking_once <- function(api) {
-  seen <- new.env()
-  function(...) {
-    key <- rlang::hash(list(...))
-    if (is.null(seen[[key]])) seen[[key]] <- list(api(...))
-    seen[[key]][[1]]
-  }
 }
 
 activity_files <- function(date) {
@@ -341,7 +341,7 @@ merge_days <- function(old, new, start) {
 activity_source <- function(journal) if (is_private(journal)) "GitHub activity" else "public GitHub activity"
 
 # The activity as Markdown: what a model is given, and what the author can read.
-# Without the hours: a draft is made to be published, and somebody's hours are theirs to show. See timeline_markdown().
+# Without the hours: somebody's hours are theirs to show.
 activity_markdown <- function(journal, activity, date) {
   labels <- c(
     pr_opened = "Pull requests opened", pr_merged = "Pull requests merged",

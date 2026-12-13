@@ -1,5 +1,20 @@
+# Waits for the model and for GitHub, which are fakes that answer at once.
+settle <- function(session, state) {
+  for (i in 1:60) {
+    later::run_now(0.1)
+    session$flushReact()
+    if (!nzchar(state$busy) && is.null(state$looking)) break
+  }
+  expect_equal(state$busy, "")
+  expect_null(state$looking)
+  session$flushReact()
+}
+author <- function(...) custom_ai(function(system, prompt, fields) {
+  if ("text" %in% names(fields)) writes("Better.") else asks("Why?", if ("needed" %in% names(fields)) FALSE)
+})
+
 # In a real browser, on a journal with a remote. The model and GitHub are fakes.
-test_that("a day is written, left, found again, interviewed, drafted and published", {
+test_that("a day goes from GitHub to publication", {
   skip_on_cran()
   skip_if_not_installed("shinytest2")
   skip_if(is.null(tryCatch(chromote::find_chrome(), error = function(e) NULL)))
@@ -11,43 +26,38 @@ test_that("a day is written, left, found again, interviewed, drafted and publish
 
   # The application runs in another process, with the same fakes: see app/app.R.
   source <- if (requireNamespace("pkgload", quietly = TRUE) && pkgload::is_dev_package("colette")) pkgload::pkg_path()
-  withr::local_envvar(TEST_JOURNAL = j$root, TEST_DAY = yesterday, TEST_SOURCE = source %||% "")
+  withr::local_envvar(TEST_JOURNAL = j$root, TEST_DAY = today, TEST_SOURCE = source %||% "")
   app <- shinytest2::AppDriver$new(test_path("app"), load_timeout = 60000, timeout = 20000)
-
-  # A first visit starts with the tour, which goes through its steps, and back to where one was.
-  app$wait_for_js("document.getElementById('tour').open")
-  for (step in tour_steps()) {
-    expect_equal(app$get_js("document.querySelector('#tour .step:not([hidden]) h2').textContent"), step$title)
-    expect_equal(app$get_js("document.getElementById('tour').classList.contains('centred')"), is.null(step$at))
-    app$run_js("document.querySelector('#tour [data-move=\"1\"]').click()")
-    app$wait_for_idle()
-  }
-  expect_false(app$get_js("document.getElementById('tour').open"))
-  expect_equal(app$get_value(input = "tab"), "interview")
   withr::defer(app$stop())
-  go <- function(day, tab = "write") {
+  app$set_window_size(1280, 720)
+  go <- function(day) {
     app$run_js(sprintf("Shiny.setInputValue('go', '%s', {priority: 'event'})", day))
     app$wait_for_idle()
-    # A day opens on what happened in it.
-    expect_equal(app$get_value(input = "tab"), "interview")
-    app$set_inputs(tab = tab)
-    app$wait_for_idle()
   }
+  step <- function() app$get_value(input = "step")
   editor <- function() app$get_js("document.querySelector('.colette-editor textarea').value")
-  type <- function(text) {
-    app$run_js(sprintf(
-      "var t = document.querySelector('.colette-editor textarea'); t.value = %s; t.dispatchEvent(new Event('input', {bubbles: true}));",
-      jsonlite::toJSON(text, auto_unbox = TRUE)
-    ))
-  }
+  type <- function(text) app$run_js(sprintf(
+    "var t = document.querySelector('.colette-editor textarea'); t.value = %s; t.dispatchEvent(new Event('input', {bubbles: true}));",
+    jsonlite::toJSON(text, auto_unbox = TRUE)
+  ))
+  fits <- function(id) app$get_js(sprintf(
+    "(() => { const box = document.getElementById('%s').getBoundingClientRect(); return box.height > 0 && box.top >= 0 && box.bottom <= window.innerHeight; })()", id
+  ))
 
+  # Today, and what happened, without being asked.
+  app$wait_for_js("document.querySelector('#look img') !== null")
+  app$wait_for_idle()
+  expect_equal(step(), "look")
+  expect_match(app$get_text("#look"), "1 PR opened, in 1 repository.", fixed = TRUE)
+  expect_true(fits("open_interview"))
+
+  # Typed on another page, and left at once: the text is found again, and the file is as it was.
   go(yesterday)
-  expect_match(editor(), "Old summary.", fixed = TRUE)
-  # Typed, and left at once: the text is found again, and the file is as it was.
+  expect_equal(step(), "write")
   mine <- entry(yesterday, "Old summary.\n\nI was tired.")
   type(mine)
   go(today)
-  expect_equal(editor(), "")
+  expect_equal(step(), "look")
   go(yesterday)
   expect_equal(trimws(editor()), mine)
   expect_no_match(read_page(j, yesterday)$text, "tired")
@@ -55,57 +65,38 @@ test_that("a day is written, left, found again, interviewed, drafted and publish
   app$wait_for_idle()
   expect_match(read_page(j, yesterday)$text, "tired")
 
-  # Nobody asked: choosing the day was enough.
-  go(yesterday, "activity")
-  app$wait_for_js("document.getElementById('activity').textContent.includes('Gears')")
+  go(today)
+  app$click("open_interview")
+  for (i in 1:3) {
+    app$wait_for_js(sprintf("document.getElementById('talk').textContent.includes('Question %d?')", i))
+    app$wait_for_idle()
+    expect_true(fits("interview_answer"))
+    expect_equal(app$get_js("document.activeElement.id"), "answer")
+    # Typed, and sent from the keyboard at once.
+    app$run_js(paste(
+      "var a = document.getElementById('answer'); a.focus(); document.execCommand('insertText', false, 'They were loose.');",
+      "a.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', ctrlKey: true, bubbles: true}));"
+    ))
+  }
+  # The draft follows, in the editor, and nothing is saved.
+  app$wait_for_js("(document.querySelector('.colette-editor textarea') || {value: ''}).value.includes('Tightened the gears')")
+  app$wait_for_idle()
+  expect_equal(step(), "write")
+  expect_match(editor(), "## engine\n\n1 pull request opened.", fixed = TRUE)
+  expect_false(read_page(j, today)$exists)
+  expect_equal(answers(j, today), rep("They were loose.", 3))
 
-  app$set_inputs(tab = "interview")
-  app$wait_for_js("document.querySelector('#interview_graph img') !== null")
-  app$set_window_size(1280, 720)
-  # Everything is on the screen, from the first question to the summary.
-  fits <- function(id) app$get_js(sprintf(
-    "(() => { const box = document.getElementById('%s').getBoundingClientRect(); return box.height > 0 && box.top >= 0 && box.bottom <= window.innerHeight; })()", id
-  ))
-  app$wait_for_idle()
-  expect_true(fits("interview_start"))
-  app$click("interview_start")
-  app$wait_for_js("document.getElementById('answer') !== null")
-  app$wait_for_idle()
-  expect_match(app$get_text("#interview"), "Why gears?", fixed = TRUE)
-  expect_null(app$get_html("#interview_graph img"))
-  expect_true(fits("interview_answer"))
-  expect_equal(app$get_js("document.activeElement.id"), "answer")
-  app$set_inputs(answer_mark = "public")
-  # Typed, and sent from the keyboard at once.
-  app$run_js(paste(
-    "var a = document.getElementById('answer'); a.focus(); document.execCommand('insertText', false, 'They were loose.');",
-    "a.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', ctrlKey: true, bubbles: true}));"
-  ))
-  app$wait_for_js("document.getElementById('summary') !== null")
-  app$wait_for_idle()
-  expect_equal(app$get_value(input = "summary"), "You tightened the gears.")
-  expect_true(fits("summary_agree"))
-  app$set_inputs(summary = "You tightened the gears, which were loose.")
-  app$click("summary_agree")
-  app$wait_for_js("document.getElementById('draft_entry') !== null")
-  expect_equal(public_passages(j, yesterday)$answer, "They were loose.")
-  expect_match(app$get_text("#interview"), "which were loose", fixed = TRUE)
-
-  # This draft drops a paragraph of the author's: it is shown, and cannot be used.
-  app$set_inputs(tab = "write")
-  app$click("ask_summary")
-  app$wait_for_idle()
-  expect_match(app$get_text("#draft"), "own words")
-  expect_null(app$get_html("#draft_use"))
-
+  type(sub("Tightened the gears", "I tightened the gears", editor()))
   app$click("publish")
+  app$wait_for_js("document.getElementById('publish_now') !== null")
   app$wait_for_idle()
-  path <- paste0(format(as.Date(yesterday), "%Y/%m/"), yesterday, ".md")
-  app$set_inputs(publish_edited = path)
+  app$set_inputs(publish_edited = today)
   app$click("publish_now")
   app$wait_for_idle(duration = 1500)
   git(remote$other, "pull", "--quiet")
+  path <- page_path(j, today)
   published <- read_text(file.path(remote$other, path))
+  expect_match(published, "I tightened the gears", fixed = TRUE)
   expect_match(published, "edited by [Ada](https://github.com/ada)", fixed = TRUE)
   expect_true(file.exists(file.path(remote$other, dirname(path), "activity.png")))
   expect_equal(nrow(git_changes(j$root)), 0L)
@@ -116,7 +107,6 @@ test_that("saving never replaces a file that changed, and says so", {
   the_day <- format(journal_today(j))
   write_page(j, the_day, "# one")
   shiny::testServer(app_server(j, NULL, fake_github()), {
-    session$setInputs(tab = "write")
     load <- state$load
     session$setInputs(typed = list(load = load, text = "# mine"))
     expect_true(is_dirty())
@@ -144,112 +134,188 @@ test_that("a restart finds unsaved text, and still notices that the file changed
   write_page(j, the_day, "# theirs", page$hash)
   shiny::testServer(app_server(j, NULL, fake_github()), {
     expect_equal(state$text, "# mine")
+    expect_equal(state$step, "write")
     session$setInputs(save = 1)
     expect_equal(read_page(j, the_day)$text, "# theirs\n")
   })
 })
 
-test_that("a draft is dropped when the text changed or the page is another", {
+test_that("an interview leads to the draft, and one that was left is found where it was", {
+  j <- local_journal()
+  the_day <- format(journal_today(j))
+  shiny::testServer(app_server(j, author(), fake_github()), {
+    settle(session, state)
+    session$setInputs(open_interview = 1)
+    settle(session, state)
+    expect_equal(state$step, "talk")
+    expect_match(output$talk$html, "Question 1 of 3", fixed = TRUE)
+    session$setInputs(interview_answer = 1)
+    expect_equal(questions_asked(state$interview), 1L)
+    session$setInputs(answer = "Half an")
+  })
+  shiny::testServer(app_server(j, author(), fake_github()), {
+    settle(session, state)
+    expect_equal(state$step, "talk")
+    session$setInputs(answer = "Because.", interview_answer = 1)
+    settle(session, state)
+    session$setInputs(answer = "So.", interview_end = 1)
+    settle(session, state)
+    expect_equal(answers(j, the_day), c("Because.", "So."))
+    expect_equal(state$step, "write")
+    expect_match(state$text, "Better.", fixed = TRUE)
+    expect_null(state$draft)
+    expect_false(read_page(j, the_day)$exists)
+    session$setInputs(change_answer = list(turn = 2L, text = "No."))
+    expect_equal(answers(j, the_day)[1], "No.")
+  })
+})
+
+test_that("a model that fails loses nothing", {
+  j <- local_journal()
+  broken <- TRUE
+  ai <- custom_ai(function(system, prompt, fields) {
+    if (broken) stop("no more credit")
+    if ("text" %in% names(fields)) writes("Better.") else asks("Why?", if ("needed" %in% names(fields)) FALSE)
+  })
+  shiny::testServer(app_server(j, ai, fake_github()), {
+    settle(session, state)
+    session$setInputs(open_interview = 1)
+    settle(session, state)
+    expect_match(output$talk$html, "Shall we go on", fixed = TRUE)
+    broken <<- FALSE
+    session$setInputs(interview_continue = 1)
+    settle(session, state)
+    expect_true(waiting_for_answer(state$interview))
+    broken <<- TRUE
+    session$setInputs(answer = "Because.", interview_end = 1)
+    settle(session, state)
+    expect_match(output$talk$html, "Draft from your answers", fixed = TRUE)
+    broken <<- FALSE
+    session$setInputs(draft_again = 1)
+    settle(session, state)
+    expect_match(state$text, "Better.", fixed = TRUE)
+  })
+})
+
+test_that("a draft never replaces a text by itself", {
   j <- local_journal()
   the_day <- format(journal_today(j))
   write_page(j, the_day, entry(the_day))
-  keep_activity(j, new_activity(), the_day, the_day)
-  ai <- custom_ai(function(...) list(text = "Better.", note = "x"))
-  shiny::testServer(app_server(j, ai, fake_github()), {
-    session$setInputs(ask_summary = 1)
-    for (i in 1:20) if (is.null(state$draft)) { later::run_now(0.1); session$flushReact() }
+  shiny::testServer(app_server(j, author(), fake_github()), {
+    settle(session, state)
+    session$setInputs(ask_draft = 1)
+    settle(session, state)
     expect_true(state$draft$usable)
+    expect_no_match(state$text, "Better")
     session$setInputs(typed = list(load = state$load, text = paste0(state$text, "\nMore")))
     session$setInputs(draft_use = 1)
     expect_match(state$text, "More")
     expect_no_match(state$text, "Better")
+
+    session$setInputs(ask_draft = 2)
+    settle(session, state)
+    session$setInputs(draft_use = 2)
+    expect_match(state$text, "Better")
     expect_no_match(read_page(j, the_day)$text, "Better")
+    # Discarded, then saved with other changes: no credit.
+    session$setInputs(revert_now = 1)
+    session$setInputs(typed = list(load = state$load, text = paste0(state$text, "\nMine.")))
+    session$setInputs(save = 1)
+    expect_false(was_drafted(j, the_day))
+    session$setInputs(ask_draft = 3)
+    settle(session, state)
+    session$setInputs(draft_use = 3)
+  })
+  # Used, and left unsaved until the application is opened again.
+  shiny::testServer(app_server(j, author(), fake_github()), {
+    session$setInputs(save = 1)
+    expect_true(was_drafted(j, the_day))
   })
 })
 
-test_that("a day is started when GitHub cannot be reached", {
+test_that("a page is written when GitHub cannot be reached, and without AI", {
   j <- local_journal()
   shiny::testServer(app_server(j, NULL, function(...) stop("offline")), {
-    session$setInputs(refresh = 1)
-    expect_null(read_activity(j, state$period))
-    session$setInputs(scaffold = 1)
+    settle(session, state)
+    expect_match(output$notice$html, "could not be read.*offline")
+    expect_no_match(output$look$html, "interview_start")
+    session$setInputs(start_writing = 1)
     expect_match(state$text, "## summary", fixed = TRUE)
     session$setInputs(save = 1)
     expect_true(read_page(j, state$period)$exists)
   })
 })
 
-test_that("a month is gathered, started, and left for the day it came from", {
+test_that("only the page one stays on is read from GitHub", {
+  j <- local_journal()
+  the_day <- format(journal_today(j))
+  before <- format(journal_today(j) - 1)
+  shiny::testServer(app_server(j, NULL, fake_github()), {
+    session$setInputs(go = before)
+    settle(session, state)
+    expect_false(is.null(read_activity(j, before)))
+    expect_null(read_activity(j, the_day))
+    # A day that has not come is refused, and the page stays.
+    session$setInputs(go = format(journal_today(j) + 1))
+    expect_equal(state$period, before)
+  })
+})
+
+test_that("a month goes through the same steps, and back to its day", {
   j <- local_journal()
   the_day <- format(journal_today(j))
   month <- month_of(the_day)
   write_page(j, the_day, entry(the_day))
-  shiny::testServer(app_server(j, NULL, fake_github()), {
+  shiny::testServer(app_server(j, author(), fake_github()), {
     session$setInputs(go = month)
-    expect_match(output$activity$html, "Worked on the engine.", fixed = TRUE)
+    settle(session, state)
+    expect_equal(state$step, "look")
+    expect_match(output$look$html, "Worked on the engine.", fixed = TRUE)
+    expect_match(output$look$html, "data:image/png", fixed = TRUE)
     expect_match(output$page_header$html, the_day, fixed = TRUE)
-    session$setInputs(refresh = 1)
-    expect_match(output$activity$html, "GitHub checked from", fixed = TRUE)
-    session$setInputs(scaffold = 1)
+    session$setInputs(open_interview = 1)
+    settle(session, state)
+    session$setInputs(answer = "One idea.", interview_end = 1)
+    settle(session, state)
+    expect_match(state$text, "Better.\n\n## Activity", fixed = TRUE)
     expect_match(state$text, "Worked on the engine.", fixed = TRUE)
     expect_false(read_page(j, month)$exists)
-    text <- state$text
-    session$setInputs(scaffold = 2)
-    expect_equal(state$text, text)
   })
 })
 
-test_that("Colette is credited in the commit of a page that used a draft, and only there", {
-  credit <- "Colette <colette@example.org>"
-  j <- local_journal(list(editorial = list(co_author = credit)), git = TRUE)
+test_that("a journal that became public is told at once, even when nothing is to be collected", {
+  j <- local_journal(git = TRUE)
   local_remote(j)
-  the_day <- format(journal_today(j))
-  write_page(j, the_day, entry(the_day))
-  keep_activity(j, new_activity(), the_day, the_day)
-  message <- function() paste(git_lines(j$root, "log", "-1", "--format=%B"), collapse = "\n")
-  publish_journal(j)
-  expect_no_match(message(), "Co-authored-by")
-  ai <- custom_ai(function(...) list(text = "Better.", note = "x"))
-  use_draft <- function(state, session) {
-    for (i in 1:20) if (is.null(state$draft)) { later::run_now(0.1); session$flushReact() }
-    session$setInputs(draft_use = stats::runif(1))
-  }
-  # Used, then discarded.
-  shiny::testServer(app_server(j, ai, fake_github()), {
-    session$setInputs(ask_summary = 1)
-    use_draft(state, session)
-    expect_match(state$text, "Better.", fixed = TRUE)
-    session$setInputs(revert_now = 1)
-    session$setInputs(typed = list(load = state$load, text = paste0(state$text, "\nMine.")))
-    session$setInputs(save = 1)
-    expect_false(was_drafted(j, the_day))
+  today <- format(journal_today(j))
+  refresh_activity(j, today, fake_github(private = "ada/log"))
+  shiny::testServer(app_server(j, NULL, fake_github()), {
+    settle(session, state)
+    expect_match(output$exposed$html, "whole history")
+    expect_match(output$journal_name$html, "Public")
+    session$setInputs(accept_public = 1)
+    settle(session, state)
+    expect_false(is_exposed(j))
   })
-  # Used, and left unsaved until the application is opened again.
-  shiny::testServer(app_server(j, ai, fake_github()), {
-    session$setInputs(ask_summary = 1)
-    use_draft(state, session)
-  })
-  shiny::testServer(app_server(j, ai, fake_github()), {
-    session$setInputs(save = 1)
-    expect_true(was_drafted(j, the_day))
-  })
-  publish_journal(j)
-  expect_match(message(), paste0("Co-authored-by: ", credit), fixed = TRUE)
-  page <- read_page(j, the_day)
-  write_page(j, the_day, paste0(page$text, "\nMore."), page$hash)
-  publish_journal(j)
-  expect_no_match(message(), "Co-authored-by")
 })
 
-test_that("a journal that follows no repository misses no activity", {
-  j <- create_journal(file.path(local_journal()$root, "notes"), "ada", character(), timezone = "UTC", git = FALSE)
-  today <- format(journal_today(j))
-  expect_null(activity_gap(j, today))
-  expect_null(activity_gap(j, substr(today, 1, 7)))
-  page <- write_page(j, today, entry(today))
-  expect_equal(redraw_graphs(j, page$path), list(files = character(), problems = character()))
-  expect_no_match(as.character(htmltools::renderTags(app_ui(j))$html), 'id="refresh"')
-  expect_match(as.character(activity_view(j, NULL)), "follows no repository")
-  # Asked by name, it still says why.
-  expect_error(collect_activity(j, today, api = fake_github()), "lists no repository")
+test_that("a journal that becomes public while it is open stops the interview, and says so", {
+  j <- local_journal(git = TRUE)
+  local_remote(j)
+  private <- fake_github(private = "ada/log")
+  public <- fake_github()
+  open <- FALSE
+  api <- function(...) if (open) public(...) else private(...)
+  shiny::testServer(app_server(j, author(), api), {
+    settle(session, state)
+    open <<- TRUE
+    session$setInputs(open_interview = 1)
+    settle(session, state)
+    expect_equal(questions_asked(state$interview), 0L)
+    expect_match(output$exposed$html, "whole history")
+    session$setInputs(accept_public = 1)
+    settle(session, state)
+    session$setInputs(interview_continue = 1)
+    settle(session, state)
+    expect_equal(questions_asked(state$interview), 1L)
+  })
 })

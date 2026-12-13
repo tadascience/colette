@@ -39,7 +39,6 @@ test_that("Claude Code answers on the plan, without tools nor keys", {
   expect_equal(read_text(file.path(bin, "prompt")), hello_request()$prompt)
   expect_no_match(read_text(file.path(bin, "env")), "secret")
   expect_length(readLines(file.path(bin, "files")), 0)
-  expect_match(usage_text(j), "1 request, 17 tokens, on your plan", fixed = TRUE)
 })
 
 test_that("Codex is not given the person's own instructions", {
@@ -47,7 +46,7 @@ test_that("Codex is not given the person's own instructions", {
   theirs <- withr::local_tempdir()
   withr::local_envvar(CODEX_HOME = theirs)
   j <- local_journal()
-  ai <- tool_ai("codex", j)
+  ai <- tool_ai("codex")
   expect_error(run_request(ai, hello_request()), "codex login")
   writeLines("{}", file.path(theirs, "auth.json"))
   writeLines("Private.", file.path(theirs, "AGENTS.md"))
@@ -57,21 +56,19 @@ test_that("Codex is not given the person's own instructions", {
   expect_equal(args[which(args == "--disable") + 1L], c("shell_tool", "apps"))
   expect_equal(args[which(args == "--sandbox") + 1L], "read-only")
   expect_match(read_text(file.path(bin, "prompt")), hello_request()$prompt, fixed = TRUE)
-  expect_match(usage_text(j), "107 tokens, on your plan")
   expect_error(codex_args("d", "s", "apps"), "running commands")
 })
 
 test_that("a program that fails says why, and one that hangs is stopped", {
   j <- local_journal()
   local_tool("claude", c('echo "a warning"', 'echo \'{"is_error":true,"result":"No such {model}"}\'; exit 1'))
-  expect_error(run_request(tool_ai("claude-code", j), hello_request()), "No such {model}", fixed = TRUE)
-  expect_null(usage_text(j))
+  expect_error(run_request(tool_ai("claude-code"), hello_request()), "No such {model}", fixed = TRUE)
   said <- NULL
-  promises::catch(run_request_async(tool_ai("claude-code", j), hello_request()), function(e) said <<- conditionMessage(e))
+  promises::catch(run_request_async(tool_ai("claude-code"), hello_request()), function(e) said <<- conditionMessage(e))
   for (i in 1:50) if (is.null(said)) later::run_now(0.1)
   expect_match(said, "did not answer")
   local_tool("claude", "exec sleep 30")
-  expect_error(run_request(tool_ai("claude-code", j, limit = 0.5), hello_request()), "within")
+  expect_error(run_request(tool_ai("claude-code", limit = 0.5), hello_request()), "within")
 })
 
 test_that("a login with a key is not a plan", {
@@ -79,17 +76,4 @@ test_that("a login with a key is not a plan", {
   expect_equal(tool_status("codex"), list(signed_in = TRUE, plan = FALSE))
   local_tool("codex", 'echo "Not logged in"; exit 1')
   expect_equal(tool_status("codex"), list(signed_in = FALSE, plan = FALSE))
-})
-
-test_that("each service says what it needs and links to its prices", {
-  withr::local_envvar(OPENAI_API_KEY = "x")
-  signed <- list(signed_in = TRUE, plan = TRUE)
-  expect_match(as.character(service_view("codex", NULL)), "Install Codex")
-  expect_match(as.character(service_view("codex", NULL, status = list(signed_in = FALSE, plan = FALSE))), "codex login")
-  expect_match(as.character(service_view("codex", NULL, status = signed)), "uses the plan")
-  expect_match(as.character(service_view("claude-code", NULL, status = list(signed_in = TRUE, plan = FALSE))), "without a plan")
-  for (name in names(ai_services)) {
-    view <- as.character(service_view(name, NULL, "m", if (is_tool(name)) signed))
-    expect_match(view, ai_services[[name]]$prices[[1]], fixed = TRUE)
-  }
 })

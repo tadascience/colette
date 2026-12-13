@@ -4,13 +4,15 @@
 \alias{add_website}
 \title{Make a website of a public journal}
 \usage{
-add_website(journal, url = NULL)
+add_website(journal, url = NULL, api = gh::gh)
 }
 \arguments{
 \item{journal}{A \code{\link[=journal]{journal()}}, or its path.}
 
 \item{url}{Where the website will be. By default, where GitHub puts it: \verb{https://<owner>.github.io/<repository>}.
 Give it when the owner's GitHub Pages have a domain of their own.}
+
+\item{api}{A function called like \code{\link[gh:gh]{gh::gh()}}.}
 }
 \value{
 The paths of the files that were written or changed, relative to the journal, invisibly. \code{\link[=publish_journal]{publish_journal()}}
@@ -18,7 +20,7 @@ accepts them as \code{files}.
 }
 \description{
 Adds to a journal what it needs to be a website on GitHub Pages: a first page with the latest entry, the
-graph of the month and the overviews, a calendar and a sidebar to go from day to day, a search, and an RSS feed. The entries stay as they are.
+graph of the month and the monthly reviews, a calendar and a sidebar to go from day to day, a search, and an RSS feed. The entries stay as they are.
 }
 \details{
 GitHub makes the website with Quarto each time the journal is published. It needs neither R nor colette. The files are
@@ -31,8 +33,8 @@ with Quarto 1.11 or later.
 An entry in Quarto's format (\code{.qmd}) that has code to run needs what runs it: add R to
 \code{.github/workflows/website.yml}, or \code{engine: markdown} to the front matter of the entry to show the code only.
 
-Only a journal with \code{visibility: public} in its \code{colette.yml} can have a website: GitHub Pages can be read by
-anybody, even those of a private repository.
+Only a journal whose repository is public can have a website: GitHub Pages can be read by anybody, even those of a private
+repository. GitHub is asked.
 }
 \examples{
 \dontrun{

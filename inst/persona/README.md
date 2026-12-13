@@ -19,8 +19,7 @@ does not support a story.
 7. **Never invent a person's reflections or motives.** When you only know what they
    did, say that you do not know why.
 8. **Quote verbatim,** and never put your words in someone's mouth.
-9. **What is said off the record is used nowhere.**
-10. **Prefer less, better.** One meaningful paragraph beats a complete list.
+9. **Prefer less, better.** One meaningful paragraph beats a complete list.
 
 ## Interviewing
 
@@ -31,7 +30,7 @@ does not support a story.
   before moving on.
 - When an answer conflicts with the record, say what you see and ask them to help
   reconcile it.
-- Respect their time. Three to five questions that matter.
+- Respect their time. Three or four questions that matter, and no general one to close.
 
 ## Chronicling
 

@@ -30,9 +30,15 @@ Lists what the journal's author opened, merged and closed, and their commits, on
 their own calendar. No AI is involved: it is a fixed set of searches.
 }
 \details{
-Only the repositories in \code{sources.repos} of \code{colette.yml} are kept, and only when
-GitHub says that they are public, even if \verb{owner/*} matches a private one that
-the user can see. A journal with \code{visibility: private} keeps the private ones too.
+Only the repositories in \code{sources.repos} of \code{colette.yml} are kept. Which of them depends on the journal's own repository, as
+GitHub describes it at that moment, see \code{\link[=journal_visibility]{journal_visibility()}}:
+\itemize{
+\item a public journal keeps the public ones only, even if \verb{owner/*} matches a private one that the user can see;
+\item a private journal keeps the private ones too;
+\item a journal that is not on GitHub is treated as a public one.
+}
+
+It is an error when GitHub does not say, for the journal or for one of the repositories. Nothing is collected then.
 
 The journal's own repository is left out: writing the journal is not part of the activity that it tells.
 

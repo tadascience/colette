@@ -21,16 +21,15 @@
 #'
 #' Anything else is passed to [ellmer::chat()] as it is, and ellmer finds the
 #' credentials, usually in an environment variable. Most providers bill each
-#' request to the account that the key belongs to; a local model is free. What
-#' each reply used is kept in the private data, in `ai-usage.csv`, and the
-#' application shows the total of the month.
+#' request to the account that the key belongs to; a local model is free. A day
+#' takes four or five requests.
 #'
 #' `custom_ai()` makes a provider from a function, to use something else than ellmer or to test.
 #'
 #' @param journal A [journal()], or its path.
 #' @param ask A function of `system`, `prompt` and `fields` that returns a named list. `fields` is a named
 #'   character vector: `"string"` or `"boolean"` for each element wanted.
-#' @param name What to call the provider in interview records.
+#' @param name What to call the provider.
 #' @return An object of class `colette_ai`, or `NULL` when no model is configured. Everything but
 #'   interviews and drafts works without one.
 #' @export
@@ -38,35 +37,25 @@ ai_provider <- function(journal) {
   journal <- journal(journal)
   model <- journal$private$ai$model
   if (is.null(model)) return(NULL)
-  model_ai(model, journal)
+  model_ai(model)
 }
 
 # Who answers, from the name of a model.
-model_ai <- function(model, journal) {
-  if (is_tool(sub("/.*$", "", model))) return(tool_ai(model, journal))
+model_ai <- function(model) {
+  if (is_tool(sub("/.*$", "", model))) return(tool_ai(model))
   rlang::check_installed("ellmer", "to use this model.")
-  ellmer_ai(model, journal)
+  ellmer_ai(model)
 }
 
-ellmer_ai <- function(model, journal) {
+ellmer_ai <- function(model) {
   chat <- function(system) ellmer::chat(model, system_prompt = system, echo = "none")
-  count <- function(asked) {
-    count_usage(log_chat(journal, sub("/.*$", "", model), asked))
-  }
   structure(list(
     name = model,
     ask = function(system, prompt, fields) {
-      asked <- chat(system)
-      reply <- asked$chat_structured(prompt, type = ellmer_type(fields))
-      count(asked)
-      reply
+      chat(system)$chat_structured(prompt, type = ellmer_type(fields))
     },
     ask_async = function(system, prompt, fields) {
-      asked <- chat(system)
-      promises::then(asked$chat_structured_async(prompt, type = ellmer_type(fields)), function(reply) {
-        count(asked)
-        reply
-      })
+      chat(system)$chat_structured_async(prompt, type = ellmer_type(fields))
     }
   ), class = "colette_ai")
 }

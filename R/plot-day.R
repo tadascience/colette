@@ -1,22 +1,17 @@
 # How work went within a day: which repositories, when. It is drawn from the collected activity, not from the entry.
 #
-# It shows somebody's hours. So it stays in the application, and reaches the journal only when the author adds it to a
-# page: a page shows it when it has a line for its image, and `keep_day_graph()` makes the file follow the line.
+# It shows somebody's hours, so it stays in the application: nothing writes it to the journal.
 
 #' Draw how a day went
 #'
-#' `plot_day()` draws a row per repository, in the order they were started, and a dot for each half hour with activity, from midnight to midnight: pull
+#' Draws a row per repository, in the order they were started, and a dot for each half hour with activity, from midnight to midnight: pull
 #' requests, issues and commits. Ribbons join dots at most an hour apart. It shows when things reached GitHub, which is
 #' not how long anybody worked.
 #'
-#' `write_day_graph()` saves it next to the day's entry, as `YYYY-MM-DD-activity.png`. It makes the hours of the day's activity
-#' public when the journal is. [publish_journal()] leaves the file out unless the entry shows it.
-#'
 #' @param journal A [journal()], or its path.
 #' @param date The day. Its activity must have been collected, see [refresh_activity()].
-#' @return `plot_day()` returns a ggplot. `write_day_graph()` returns the path written, relative to the journal,
-#'   invisibly. Both raise an error of class `colette_no_activity` when there is nothing to draw.
-#' @seealso [plot_activity()] for a month or longer.
+#' @return A ggplot. It is an error of class `colette_no_activity` when there is nothing to draw.
+#' @seealso [plot_activity()] for a month.
 #' @export
 plot_day <- function(journal, date) {
   journal <- journal(journal)
@@ -88,57 +83,36 @@ draw_timeline <- function(journal, day) {
     ggplot2::labs(caption = "When pull requests, issues and commits reached GitHub. Repositories in the order they were started.")
 }
 
-#' @rdname plot_day
-#' @export
-write_day_graph <- function(journal, date) {
-  journal <- journal(journal)
-  path <- day_graph_file(date)
-  file <- file.path(journal$root, path)
-  temporary <- draw_day(journal, date)
-  on.exit(unlink(temporary))
-  dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
-  if (!file.copy(temporary, file, overwrite = TRUE)) cli::cli_abort("Could not write {.file {file}}.")
-  invisible(path)
-}
-
 # A temporary image of the day.
-draw_day <- function(journal, date, others = list()) {
-  day <- day_timeline(journal, date, others)
-  plot <- if (is.null(day)) plot_day(journal, date) else draw_timeline(journal, day)
+#
+# `compact` is for next to a question: wide and low, without its legend, so that it stays readable when it is small.
+draw_day <- function(journal, date, compact = FALSE) {
+  day <- day_timeline(journal, date)
+  plot <- draw_timeline(journal, day)
   file <- tempfile(fileext = ".png")
   height <- 1.5 + length(day$repos) * 0.32
-  ggplot2::ggsave(file, plot, width = 12.7, height = height, dpi = 170, bg = "white")
+  if (compact) {
+    plot <- plot + ggplot2::labs(caption = NULL) + ggplot2::theme(legend.position = "none", plot.margin = ggplot2::margin(2, 24, 2, 8))
+    height <- 0.4 + length(day$repos) * 0.23
+  }
+  ggplot2::ggsave(file, plot, width = if (compact) 14 else 12.7, height = height, dpi = 170, bg = "white")
   file
 }
 
 # The dots of a day, per repository and half hour, and the runs they make. NULL when nothing is known or happened.
-#
-# `others` are more journals of the same person: the one that holds the interview of several shows the whole day. That is
-# for the screen only. What is written in a journal is drawn from that journal alone.
-day_timeline <- function(journal, date, others = list()) {
-  journals <- c(list(journal), unname(others))
-  activity <- do.call(rbind, lapply(journals, function(j) {
-    activity <- read_activity(j, date)
-    # What somebody else closed says nothing about the author's day.
-    activity <- activity[activity$type != "issue_closed_by_other", ]
-    if (is.null(activity) || !nrow(activity)) return(NULL)
-    activity$repo <- canonical_repo(j, activity$repo)
-    activity$workstream <- as.character(workstream_of(j, activity$repo))
-    activity
-  }))
-  if (is.null(activity)) return(NULL)
-  # Two journals may follow the same repository, and one of them give it a colour.
-  activity <- activity[order(activity$workstream == "Other"), ]
-  if (length(others)) activity <- activity[!duplicated(activity[c("repo", "type", "number", "time", "title", "url")]), ]
-  colours <- unlist(lapply(journals, workstream_colours))
-  colours <- colours[!duplicated(names(colours))]
-  colours <- c(colours[names(colours) != "Other"], colours["Other"])
+day_timeline <- function(journal, date) {
+  activity <- read_activity(journal, date)
+  # What somebody else closed says nothing about the author's day.
+  activity <- activity[activity$type != "issue_closed_by_other", ]
+  if (is.null(activity) || !nrow(activity)) return(NULL)
+  activity$repo <- canonical_repo(journal, activity$repo)
+  colours <- workstream_colours(journal)
   time <- as.integer(substr(activity$time, 1, 2)) + as.integer(substr(activity$time, 4, 5)) / 60
   repo <- activity$repo
   repos <- names(sort(tapply(time, repo, min)))
   dots <- stats::aggregate(events ~ slot + repo, data.frame(slot = floor(time * 2) / 2, repo = repo, events = 1L), sum)
   dots$row <- length(repos) + 1L - match(dots$repo, repos)
-  dots$workstream <- factor(activity$workstream[match(dots$repo, repo)], levels = names(colours))
+  dots$workstream <- workstream_of(journal, dots$repo)
   dots <- dots[order(-dots$row, dots$slot), ]
   n <- nrow(dots)
   starts <- c(TRUE, dots$row[-1] != dots$row[-n] | diff(dots$slot) > 1)
@@ -161,53 +135,4 @@ day_totals <- function(day) {
   )
   where <- length(day$repos)
   paste0(and_list(did), ", in ", where, if (where == 1) " repository." else " repositories.")
-}
-
-# The same, for Colette to read before an interview.
-timeline_markdown <- function(journal, date) {
-  day <- day_timeline(journal, date)
-  if (is.null(day)) return("(not known)")
-  clock <- function(hour) sprintf("%02d:%02d", as.integer(hour), as.integer((hour %% 1) * 60))
-  runs <- day$runs
-  spans <- sprintf("%s to %s (%d)", clock(runs$start), clock(runs$end + 0.5), runs$events)
-  paste(vapply(day$repos, function(repo) {
-    paste0("- ", repo, ": ", paste(spans[runs$repo == repo], collapse = ", "))
-  }, ""), collapse = "\n")
-}
-
-# ---- the graph in a page ----
-
-day_graph_file <- function(date) file.path(format(as.Date(date), "%Y/%m"), paste0(format(as.Date(date)), "-activity.png"))
-
-shows_day_graph <- function(text, date) grepl(paste0("](", basename(day_graph_file(date)), ")"), text, fixed = TRUE)
-
-# After the summary, or at the end: the author can move it.
-add_day_graph <- function(text, date) {
-  if (shows_day_graph(text, date)) return(text)
-  image <- sprintf("![Activity during %s, by repository and hour](%s)", period_title(date), basename(day_graph_file(date)))
-  line <- status_line(text)
-  lines <- strsplit(sub("\\s+$", "", drop_status_line(text)), "\n")[[1]]
-  fence <- cumsum(grepl("^\\s*(```|~~~)", lines)) %% 2 == 1
-  sections <- which(!fence & grepl("^## ", lines))
-  at <- if (length(sections) > 1) sections[2] - 1L else length(lines)
-  before <- sub("\\s+$", "", paste(lines[seq_len(at)], collapse = "\n"))
-  after <- paste(lines[seq_along(lines) > at], collapse = "\n")
-  paste0(paste(c(before, image, if (nzchar(after)) after, line), collapse = "\n\n"), "\n")
-}
-
-remove_day_graph <- function(text, date) {
-  lines <- strsplit(text, "\n")[[1]]
-  image <- startsWith(trimws(lines), "![") & shows_day_graph(lines, date)
-  gsub("\n{3,}", "\n\n", paste0(paste(lines[!image], collapse = "\n"), "\n"))
-}
-
-# Makes the image follow the saved page: drawn when the page shows it, deleted when it does not.
-keep_day_graph <- function(journal, date) {
-  file <- file.path(journal$root, day_graph_file(date))
-  if (!shows_day_graph(read_page(journal, date)$text, date)) {
-    unlink(file)
-  } else if (!is.null(day_timeline(journal, date))) {
-    write_day_graph(journal, date)
-  }
-  # Otherwise the activity was collected on another computer: the image stays as it is.
 }

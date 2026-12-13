@@ -43,8 +43,8 @@ test_that("writing the journal is not activity", {
   expect_equal(j$repo, "Lab/journal")
   expect_equal(collect_activity(j, "2026-12-10", api = github)$repo, "lab/belts")
   expect_equal(read_activity(j, "2026-12-10")$repo, "lab/belts")
-  expect_equal(gather_period(j, "2026-12")$repos$repo, "lab/belts")
-  expect_equal(entry_repos(j, list_entries(j))$repos$repo, "lab/belts")
+  expect_equal(gather_month(j, "2026-12")$repos$repo, "lab/belts")
+  expect_equal(entry_repos(j, list_entries(j))$repo, "lab/belts")
 })
 
 test_that("an issue closed by somebody else is not the author's", {
@@ -67,7 +67,7 @@ test_that("days are the author's, summer time included", {
 })
 
 test_that("search results are paged, and too many is an error", {
-  paged <- function(endpoint, q, per_page, page) {
+  paged <- function(endpoint, q, per_page, page, ...) {
     list(total_count = 150L, incomplete_results = FALSE, items = as.list(if (page == 1) 1:100 else 101:150))
   }
   expect_length(search_github("issues", "x", paged), 150)

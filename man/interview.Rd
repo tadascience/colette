@@ -4,72 +4,53 @@
 \alias{interview}
 \alias{start_interview}
 \alias{read_interview}
-\alias{list_interviews}
 \alias{ask_question}
 \alias{give_answer}
+\alias{change_answer}
 \alias{end_interview}
-\title{Interview the author about a day}
+\title{Interview the author about a day or a month}
 \usage{
-start_interview(
-  journal,
-  date = NULL,
-  kind = "daily",
-  interviewee = NULL,
-  focus = NULL
-)
+start_interview(journal, period = NULL, again = FALSE)
 
-read_interview(journal, id)
+read_interview(journal, period)
 
-list_interviews(journal, date = NULL)
+ask_question(journal, interview, ai = ai_provider(journal), api = gh::gh)
 
-ask_question(journal, interview, ai = ai_provider(journal))
+give_answer(journal, interview, text = "")
 
-give_answer(journal, interview, text, mark = NULL)
+change_answer(journal, interview, turn, text)
 
 end_interview(journal, interview)
 }
 \arguments{
 \item{journal}{A \code{\link[=journal]{journal()}}, or its path.}
 
-\item{date}{The day.}
+\item{period}{A day or a month.}
 
-\item{kind}{One of \code{"daily"}, \code{"retrospective"}, \code{"architectural"}, \code{"contributor"}, \code{"article"} or
-\code{"exploratory"}.}
+\item{again}{Start over when there is an interview already. The one before is kept next to it, and is not used any more.}
 
-\item{interviewee}{Who answers. By default, the journal's author.}
-
-\item{focus}{What to explore, if anything in particular.}
-
-\item{id, interview}{An interview, or its \code{id}.}
+\item{interview}{What one of these functions returned.}
 
 \item{ai}{What \code{\link[=ai_provider]{ai_provider()}} returns.}
 
-\item{text}{An answer, in the interviewee's words.}
+\item{api}{A function called like \code{\link[gh:gh]{gh::gh()}}. GitHub is asked whether the journal is public before a model is given anything.}
 
-\item{mark}{Its mark. By default, \code{interview.default_mark} in the private configuration.}
+\item{text}{The answer. An empty one skips the question, and in \code{change_answer()} removes what was said.}
+
+\item{turn}{Which of the \code{turns} to change.}
 }
 \value{
-An interview: a list with \code{id}, \code{date}, \code{kind}, \code{interviewee}, \code{turns} and \code{finished}.
-\code{list_interviews()} returns a data frame.
+An interview: a list with \code{period}, \code{turns} and \code{finished}. \code{read_interview()} returns \code{NULL} when there is none.
 }
 \description{
-An interview is a conversation kept in a file, saved after every turn: it can be
-stopped, resumed another day and continued by another model. Each question is asked by a
-new request that is given the whole conversation, so nothing depends on a provider's memory.
+Colette reads the activity and the journal, and asks three or four questions about what they do not say: why, what was decided, what was
+hard, what was learned. Each question is asked by a new request that is given the whole conversation, so it can be stopped, resumed
+another day and continued by another model.
 }
 \details{
-Each answer has a mark:
-\itemize{
-\item \code{"public"}: may be quoted in any journal;
-\item \code{"team"}: may be quoted in a private journal;
-\item \code{"me"}: stays where the interview is held, in its record, which is private;
-\item \code{"off-record"}: used to continue the conversation, and left out of the record. Questions asked after one
-are left out of the record and of the public passages too, since they may repeat what it said. It is erased
-from the saved conversation when the record is written.
-}
+An interview is a file on this computer, outside the journal: it is never committed, pushed or published. It has one use, the draft
+that follows, see \code{\link[=draft_page]{draft_page()}}. Everything that is answered may be told in that draft, which the author reads and edits before
+anything is saved. An answer can be changed or removed at any time with \code{change_answer()}, and a question can be skipped.
 
-Each answer also keeps the day it was given, which may be long after the day it is about.
-
-Answers are sent to the AI provider whatever their mark: the mark is about what is
-written down afterwards.
+The questions and the answers are sent to the AI provider.
 }

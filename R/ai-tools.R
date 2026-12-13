@@ -119,19 +119,14 @@ read_claude <- function(out) {
   lines <- grep("^\\{", strsplit(out, "\n")[[1]], value = TRUE)
   said <- tryCatch(jsonlite::fromJSON(lines[length(lines)]), error = function(e) NULL)
   if (is.null(said) || isTRUE(said$is_error)) return(list(error = said$result))
-  used <- said$usage
-  list(
-    reply = said$structured_output, model = paste(names(said$modelUsage), collapse = " "),
-    input = sum(used$input_tokens, used$cache_creation_input_tokens, used$cache_read_input_tokens),
-    output = sum(used$output_tokens), cost = said$total_cost_usd %||% NA_real_
-  )
+  list(reply = said$structured_output)
 }
 
 read_codex <- function(out) {
   events <- lapply(strsplit(out, "\n")[[1]], function(line) {
     tryCatch(jsonlite::fromJSON(line, simplifyVector = FALSE), error = function(e) NULL)
   })
-  found <- list(input = 0, output = 0, cost = NA_real_, model = "default")
+  found <- list()
   for (event in events) {
     type <- if (is.list(event)) event$type %||% "" else ""
     if (type == "item.completed" && identical(event$item$type, "agent_message")) last <- event$item$text
@@ -139,8 +134,6 @@ read_codex <- function(out) {
     if (type == "turn.failed") found$error <- event$error$message %||% found$error
     if (type == "turn.completed") {
       found$error <- NULL  # it recovered
-      found$input <- event$usage$input_tokens %||% 0
-      found$output <- event$usage$output_tokens %||% 0
       # The last message is the answer; those before say what it is doing.
       found$reply <- tryCatch(jsonlite::fromJSON(last), error = function(e) NULL)
     }
@@ -176,7 +169,7 @@ start_tool <- function(service, model, system, prompt, fields) {
   list(process = process, dir = dir, service = service)
 }
 
-finish_tool <- function(run, journal) {
+finish_tool <- function(run) {
   on.exit(unlink(run$dir, recursive = TRUE))
   said <- function(name) {
     path <- file.path(run$dir, name)
@@ -189,14 +182,10 @@ finish_tool <- function(run, journal) {
     why <- if (length(why) && nzchar(why)) substr(why, 1, 500) else "It did not say why."
     cli::cli_abort(c("{name} did not answer.", x = "{why}"))
   }
-  count_usage({
-    plan <- isTRUE(tool_status(run$service)$plan)
-    log_usage(journal, run$service, found$model, found$input, found$output, if (plan) 0 else found$cost)
-  })
   as.list(found$reply)
 }
 
-tool_ai <- function(name, journal, limit = 300) {
+tool_ai <- function(name, limit = 300) {
   service <- sub("/.*$", "", name)
   model <- if (grepl("/", name, fixed = TRUE)) sub("^[^/]*/", "", name)
   stop_late <- function(run) {
@@ -210,14 +199,14 @@ tool_ai <- function(name, journal, limit = 300) {
       run <- start_tool(service, model, system, prompt, fields)
       run$process$wait(limit * 1000)
       if (run$process$is_alive()) stop(stop_late(run))
-      finish_tool(run, journal)
+      finish_tool(run)
     },
     ask_async = function(system, prompt, fields) promises::promise(function(resolve, reject) {
       run <- start_tool(service, model, system, prompt, fields)
       until <- Sys.time() + limit
       look <- function() {
         if (!run$process$is_alive()) {
-          tryCatch(resolve(finish_tool(run, journal)), error = reject)
+          tryCatch(resolve(finish_tool(run)), error = reject)
         } else if (Sys.time() > until) {
           reject(stop_late(run))
         } else {

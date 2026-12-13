@@ -3,17 +3,14 @@ source_dir <- Sys.getenv("TEST_SOURCE")
 if (nzchar(source_dir)) pkgload::load_all(source_dir, quiet = TRUE, helpers = FALSE) else library(colette)
 `%||%` <- rlang::`%||%`
 source("../helper.R", local = TRUE)
+# Its remote is a directory, which plays ada/log on GitHub.
+utils::assignInNamespace("journal_repos", function(...) "ada/log", "colette")
 
-replies <- list(
-  list(message = "Why gears?", finished = FALSE), list(message = "Thanks.", finished = TRUE),
-  list(summary = "You tightened the gears."),
-  list(interpretation = "Gears matter.", later = "- Gears"), list(text = "Tightened them.", note = "Shorter.")
-)
 n <- 0L
-ai <- custom_ai(function(...) {
+ai <- custom_ai(function(system, prompt, fields) {
+  if ("text" %in% names(fields)) return(writes("Tightened the gears, which were loose."))
   n <<- n + 1L
-  replies[[n]]
+  asks(paste0("Question ", n, "?"), if ("needed" %in% names(fields)) FALSE)
 })
 github <- fake_github(prs = list(gh_item("ada/engine", 1, "Gears", paste0(Sys.getenv("TEST_DAY"), "T09:00:00Z"))))
-# Several journals are separated by line breaks.
-colette:::colette_app(strsplit(Sys.getenv("TEST_JOURNAL"), "\n")[[1]], ai, github)
+colette:::colette_app(Sys.getenv("TEST_JOURNAL"), ai, github)

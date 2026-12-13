@@ -1,6 +1,6 @@
 # Agent instructions for colette
 
-`colette` is an R package: a Shiny application to keep a development journal, the
+`colette` is an R package: a Shiny application to keep one development journal, the
 functions behind it, and an AI editor, Colette, who interviews and drafts. The persona
 comes from a directory named in the configuration, or from the generic one in
 `inst/persona/`. `design/architecture.md` explains the structure.
@@ -28,37 +28,32 @@ remote and a fake GitHub, and `custom_ai()` makes a fake model. The test in a br
 - Comments say why, not only what. Non-ASCII characters in R code are written as `\u` escapes.
 - Everything here is public.
 
+## Scope
+
+One journal, in one GitHub repository. Two kinds of pages: the day and the month. A feature must be worth what it costs to explain and to keep: prefer removing.
+Not wanted: several journals, yearly or quarterly reviews, a hosted version, team features, a general framework.
+
 ## Invariants
 
-- Activity comes only from the repositories in `sources.repos`. There is no default of "everything". Only a journal with
-  `visibility: private` reads private ones: any other keeps those that GitHub says are public, and an unknown visibility is an error.
-- A journal that declares its `visibility` is pushed only when GitHub confirms it.
-- Only a journal declared public gets a website, and its workflow does nothing in a private repository: GitHub Pages can be read by anybody.
-- Nothing about a public journal uses anything from a private one, even when both are open: each server function is given one
-  journal, and a private journal's interview records have their own directory in the memory. The one way out is a passage of an
-  interview that the person chose for that journal.
-- Only a private journal holds the interview of several. Colette suggests what goes where, and the person decides. A passage is
-  verbatim, and never goes further than its mark: public answers to any journal, team ones to private journals only,
-  those for the person themselves nowhere else, and off-record ones nowhere at all.
+- Activity comes only from the repositories in `sources.repos`. There is no default of "everything".
+- GitHub says whether the journal is public, never a setting. Only a private journal reads private repositories, and they are left out when the activity is
+  collected, before anything is made from it. A journal that is not on GitHub is treated as public. When GitHub does not answer, nothing is collected.
+- A journal is pushed only when GitHub says what it is, asked at each push. It is asked before each model request too. One that was private and is now public is not pushed, nor
+  given to a model, until its author accepts it, and the activity collected before is deleted.
+- A journal is fetched from and pushed to one repository. Anything else is refused.
+- Only a public journal gets a website, and its workflow does nothing in a private repository: GitHub Pages can be read by anybody.
 - Work is never lost. A page that changed on disk is not overwritten, typed text is kept as it is typed, and a
   publication that fails leaves a file or a local commit. Nothing is ever pushed by force.
-- A draft is never written to the journal by itself, and cannot be used when it changes the author's own words
+- A draft is never written to the journal by itself, never replaces a text without being asked, and cannot be used when it changes the author's own words
   or contains a quotation that nobody said.
-- Nothing said off the record is written down, in a record, a passage or a draft. Besides the agreed summary, below, drafts are given only the interview
-  passages whose mark allows it (public, or team in a private journal) or, when an interview serves several journals, those that the person chose for this one.
-- Private settings, transcripts and records stay outside the journal. The memory is pushed only to a repository that
-  GitHub confirms is private.
+- An interview stays in a file on this computer, outside the journal. It is sent to the model that the person chose, and nowhere else.
+- What was said later is never told as known at the time.
 - What matches `privacy.forbidden` is not pushed: pages, earlier local commits and messages are checked.
-- The hours of somebody's day are theirs to show. The graph of a day reaches the journal only when the author adds it to a
-  page, and a draft is given no hours.
+- The hours of somebody's day are theirs. The graph of a day stays in the application, and a model is given no hours.
 - A page says that a person edited it only when that person said so.
 - Colette writes as "I" only in a journal with `editorial.voice: first`, and the status line still says who drafted the page. A paragraph
   is taken for Colette's only when it is, word for word, one that they drafted. Anything else in the first person is the author's.
-- A model is called only when the user asks for it. The summary at the end of an interview, and the sorting that follows it, are part of the interview.
-- The summary of an interview goes in its private record and, once agreed to, in the drafts of the day in the journal where the interview was
-  held, whatever the marks of the answers it was made from. No other journal gets it. The person is told so before they agree. It is never quoted as their words, and is dropped when an answer that was on
-  the record when it was made is taken off.
-- The graph of a day in several journals is shown in the private journal that holds their interview, and never written to a file of any.
+- A model is called only when the user asks for it. The draft that follows an interview is part of it.
 - The application listens on this computer only.
 
-Changes to these invariants need a maintainer's review.
+Changes to the scope and to these invariants need a maintainer's review.

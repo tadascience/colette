@@ -3,12 +3,16 @@
 # `api` is `gh::gh()`, or a function with the same arguments in tests. Credentials are
 # the user's own, as gh finds them.
 
+# Journals and their activity are on github.com, also for somebody whose GITHUB_API_URL names another server: there, the same owner/name may be
+# another repository.
+on_github <- function(api, ...) api(..., .api_url = "https://api.github.com")
+
 # Search results come 100 at a time, and never more than 1000.
 search_github <- function(what, query, api) {
   found <- list()
   page <- 1L
   repeat {
-    reply <- api(paste0("GET /search/", what), q = query, per_page = 100L, page = page)
+    reply <- on_github(api, paste0("GET /search/", what), q = query, per_page = 100L, page = page)
     if (isTRUE(reply$incomplete_results)) {
       cli::cli_abort("GitHub returned incomplete results for {.val {query}}. Try again in a minute.")
     }
@@ -47,14 +51,17 @@ search_range <- function(from, to, timezone) {
 
 # Who last closed an issue. NA when GitHub does not say.
 closed_by <- function(repo, number, api) {
-  events <- api(paste0("GET /repos/", repo, "/issues/", number, "/events"), per_page = 100L, .limit = Inf)
+  events <- on_github(api, paste0("GET /repos/", repo, "/issues/", number, "/events"), per_page = 100L, .limit = Inf)
   closed <- Filter(function(e) identical(e$event, "closed"), events)
   if (!length(closed)) NA_character_ else closed[[length(closed)]]$actor$login %||% NA_character_
 }
 
 # TRUE or FALSE as GitHub says, and an error when it does not: callers fail closed.
 is_private_repo <- function(repo, api = gh::gh) {
-  private <- api(paste0("GET /repos/", repo))$private
+  # gh keeps answers for a minute. This one must be what GitHub says now.
+  old <- options(gh_cache = FALSE)
+  on.exit(options(old))
+  private <- on_github(api, paste0("GET /repos/", repo))$private
   if (!rlang::is_bool(private)) {
     cli::cli_abort("GitHub does not say whether {.val {repo}} is private.")
   }

@@ -6,7 +6,7 @@
 \alias{colette-package}
 \title{colette: Keep a Development Journal, with Help from an AI Editor}
 \description{
-A 'shiny' application, and the functions behind it, to maintain a development journal kept as Markdown files in a Git repository. Collects a person's public 'GitHub' activity, draws graphs of it, edits and previews daily entries, and publishes them with Git. An AI editor can interview the author about a day and suggest a summary; everything else works without one.
+A 'shiny' application, and the functions behind it, to maintain a development journal kept as Markdown files in a Git repository. Collects a person's 'GitHub' activity, draws graphs of it, edits and previews daily entries and monthly reviews, and publishes them with Git. An AI editor can interview the author and suggest a draft; everything else works without one.
 }
 \seealso{
 Useful links:

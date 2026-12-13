@@ -1,11 +1,11 @@
 // The answer is where one types: it has the keyboard as soon as it is there, and Ctrl+Enter (or Cmd+Enter) sends it.
 document.addEventListener("DOMContentLoaded", () => {
   $(document).on("shiny:value", (event) => {
-    if (event.target.id !== "interview") return;
+    if (event.target.id !== "talk") return;
     setTimeout(() => {
-      const box = document.querySelector("#interview textarea[data-send]");
-      // Not when it is in another tab, under a dialog, or when one is typing elsewhere.
-      if (!box || box.offsetParent === null || document.querySelector(".modal.show, dialog[open]")) return;
+      const box = document.querySelector("#talk textarea[data-send]");
+      // Not when it is in another step, under a dialog, or when one is typing elsewhere.
+      if (!box || box.offsetParent === null || document.querySelector(".modal.show")) return;
       const active = document.activeElement;
       if (active && active !== box && active.matches("input, textarea, select")) return;
       box.focus({ preventScroll: true });

@@ -3,7 +3,7 @@
 These are the editorial rules. Colette, the AI editor, is given this file with
 every draft. Change it to make the journal yours.
 
-{{about}}
+If this repository is public, nothing private goes in it: no private repository, and no name of one.
 
 - Open an entry with the point of the day, in a few sentences. Then a section
   per repository, named after it, and what is still open at the end.

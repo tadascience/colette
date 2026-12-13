@@ -1,92 +1,57 @@
-# `journals` are all those that are open, `journal` the one on this page.
-app_ui <- function(journal, journals = list(journal)) {
+# What is shown. There are two kinds of page, a day and a month, and both go through the same steps:
+#
+# - look: what happened;
+# - talk: the interview, one question at a time;
+# - write: the page, with a preview.
+
+app_ui <- function(journal) {
   shiny::addResourcePath("colette", system.file("www", package = "colette"))
   bslib::page_sidebar(
-    title = brand_bar(journal, journals),
+    title = brand_bar(journal),
     window_title = paste(journal$config$title, "\u00b7 colette"),
     lang = "en",
     theme = bslib::bs_theme(version = 5, primary = "#a64e76"),
     fillable = TRUE,
-    htmltools::tags$head(htmltools::tags$link(rel = "stylesheet", href = "colette/colette.css"),
-      htmltools::tags$script(src = "colette/journals.js"),
-      htmltools::tags$link(rel = "icon", type = "image/svg+xml", href = "colette/colette.svg")),
-    sidebar = bslib::sidebar(
-      width = 290,
-      shiny::uiOutput("calendar"),
-      shiny::actionButton("publish", "Publish\u2026", class = "btn-primary"),
-      shiny::uiOutput("pending"),
-      shiny::uiOutput("ai_status")
+    htmltools::tags$head(
+      htmltools::tags$link(rel = "stylesheet", href = "colette/colette.css"),
+      htmltools::tags$link(rel = "icon", type = "image/svg+xml", href = "colette/colette.svg"),
+      htmltools::tags$script(src = "colette/interview.js")
     ),
+    sidebar = bslib::sidebar(width = 290, shiny::uiOutput("calendar"), shiny::uiOutput("pending"), shiny::uiOutput("ai_status")),
+    shiny::uiOutput("exposed"),
     shiny::uiOutput("page_header"),
-    tour_dialog(),
-    bslib::navset_card_underline(
-      id = "tab", full_screen = TRUE,
-      # First: choosing a day leads there.
-      bslib::nav_panel("Day", value = "interview", scrolling(day_ui())),
-      bslib::nav_panel("Write", value = "write", write_ui()),
-      bslib::nav_panel("Activity", value = "activity", scrolling(activity_ui(journal))),
-      bslib::nav_panel("Graphs", value = "graphs", scrolling(graphs_ui()))
+    bslib::navset_hidden(
+      id = "step",
+      bslib::nav_panel_hidden("look", scrolling(shiny::uiOutput("notice"), shiny::uiOutput("look"))),
+      bslib::nav_panel_hidden("talk", scrolling(shiny::uiOutput("talk_graph"), shiny::uiOutput("talk"))),
+      bslib::nav_panel_hidden("write", write_ui())
     )
   )
-}
-
-visibility_badge <- function(journal) {
-  kind <- journal$config$visibility
-  if (!is.null(kind)) htmltools::span(class = paste0("colette-visibility ", kind), if (kind == "private") "Private" else "Public")
-}
-
-# The journal's name, or a link to each when several are open.
-journal_names <- function(journal, journals) {
-  if (length(journals) == 1L) {
-    return(htmltools::span(class = "journal", journal$config$title, visibility_badge(journal)))
-  }
-  htmltools::tags$nav(class = "journal", `aria-label` = "Journals", lapply(journals, function(j) {
-    here <- j$root == journal$root
-    htmltools::a(
-      class = if (here) "here", `data-journal` = NA, `aria-current` = if (here) "page",
-      href = journal_address(j),
-      j$config$title, visibility_badge(j)
-    )
-  }))
 }
 
 # The application's name, and the journal's: the pages that are published carry neither.
-brand_bar <- function(journal, journals) {
+brand_bar <- function(journal) {
   htmltools::div(
-    class = paste("colette-brand", if (is_private(journal)) "private"),
+    class = "colette-brand",
     htmltools::img(src = "colette/colette.svg", alt = "", width = 40, height = 40),
-    htmltools::span(
-      htmltools::span(class = "name", "colette", .noWS = "after"), ", by ",
-      htmltools::a(href = "https://tada.science", target = "_blank", rel = "noopener", "tada.science")
-    ),
-    journal_names(journal, journals),
-    tour_button(),
-    love_button()
+    htmltools::span(class = "name", "colette"),
+    htmltools::span(class = "journal", shiny::uiOutput("journal_name", inline = TRUE))
   )
 }
 
-# For who likes colette. These are links, opened by a click: the application itself asks GitHub nothing, and tells it nothing.
-love_button <- function() {
-  link <- function(href, title, text) htmltools::tags$li(htmltools::a(
-    class = "dropdown-item", href = href, target = "_blank", rel = "noopener",
-    htmltools::strong(title), htmltools::div(class = "colette-legend", text)
-  ))
-  htmltools::div(
-    class = "dropdown colette-love",
-    htmltools::tags$button(
-      type = "button", class = "btn btn-sm btn-outline-secondary", `data-bs-toggle` = "dropdown", `aria-expanded` = "false",
-      `aria-label` = "Show colette some love", title = "Show colette some love", "\u2665"
-    ),
-    htmltools::tags$ul(
-      class = "dropdown-menu dropdown-menu-end",
-      link("https://github.com/tadascience/colette", "Star colette on GitHub", "It helps others find it."),
-      link("https://github.com/sponsors/tadascience", "Sponsor its development", "Through GitHub Sponsors.")
-    )
+# Whether it is public or private is always in sight: it decides what is read, and who will read the page.
+journal_name <- function(journal) {
+  kind <- known_visibility(journal)
+  home <- journal_home(journal)
+  htmltools::tagList(
+    htmltools::strong(journal$config$title),
+    if (!is.null(kind)) htmltools::span(class = "colette-visibility", if (kind == "private") "Private" else "Public"),
+    if (!is.null(home)) link_out(home, if (home$on == "website") "Website" else "GitHub", class = "ms-2")
   )
 }
 
-# A tab as long as what it holds, which scrolls. Otherwise its parts are squeezed to fit the window.
-scrolling <- function(...) bslib::card_body(fillable = FALSE, ...)
+# As long as what it holds, and it scrolls. Otherwise its parts are squeezed to fit the window.
+scrolling <- function(...) bslib::card_body(fillable = FALSE, htmltools::div(class = "colette-step", ...))
 
 write_ui <- function() {
   bslib::card_body(
@@ -100,28 +65,6 @@ write_ui <- function() {
   )
 }
 
-activity_ui <- function(journal) {
-  htmltools::tagList(
-    htmltools::div(
-      class = "d-flex gap-2 align-items-center",
-      if (follows_repos(journal)) shiny::actionButton("refresh", "Collect from GitHub", class = "btn-sm"),
-      shiny::actionButton("scaffold", "Start the page from this", class = "btn-sm")
-    ),
-    shiny::uiOutput("activity")
-  )
-}
-
-graphs_ui <- function() {
-  htmltools::tagList(
-    htmltools::div(
-      class = "colette-graph-bar",
-      shiny::uiOutput("graph_periods"),
-      shiny::uiOutput("graph_action")
-    ),
-    shiny::uiOutput("graphs")
-  )
-}
-
 # A button that sends a value, for lists whose length changes.
 value_button <- function(input, value, label, ...) {
   htmltools::tags$button(
@@ -131,11 +74,10 @@ value_button <- function(input, value, label, ...) {
   )
 }
 
-calendar_ui <- function(journal, month, selected, entries, unsaved, today) {
+calendar_ui <- function(month, selected, entries, unsaved, today) {
   p <- parse_period(month)
   days <- seq(p$first, p$last, by = "day")
   blank <- (as.POSIXlt(p$first)$wday + 6L) %% 7L
-  step <- function(by) format(seq(p$first, by = by, length.out = 2)[2], "%Y-%m")
   cells <- lapply(format(days), function(day) {
     is_entry <- day %in% entries
     value_button(
@@ -151,12 +93,12 @@ calendar_ui <- function(journal, month, selected, entries, unsaved, today) {
   htmltools::tagList(
     htmltools::div(
       class = "colette-month mb-2",
-      value_button("month", step("-1 month"), "\u2039", class = "btn btn-sm btn-light", `aria-label` = "Previous month"),
+      value_button("month", step_period(month, -1), "\u2039", class = "btn btn-sm btn-light", `aria-label` = "Previous month"),
       value_button(
         "go", month, period_title(month), class = "btn btn-sm btn-link title", title = "Open the month",
         `aria-current` = if (month == selected) "date"
       ),
-      value_button("month", step("1 month"), "\u203a", class = "btn btn-sm btn-light", `aria-label` = "Next month")
+      value_button("month", step_period(month, 1), "\u203a", class = "btn btn-sm btn-light", `aria-label` = "Next month")
     ),
     htmltools::div(
       class = "colette-calendar",
@@ -168,148 +110,99 @@ calendar_ui <- function(journal, month, selected, entries, unsaved, today) {
   )
 }
 
-# Day, month or year, and the one before or after. `day` is where to go back to.
+# Day or month, and the one before or after. `day` is where to go back to.
 period_nav <- function(period, day, today) {
   kind <- parse_period(period)$kind
   later <- step_period(period, 1)
-  kinds <- c("day", "month", "year")
   htmltools::div(
     class = "d-flex gap-2", role = "navigation", `aria-label` = "Period",
-    htmltools::div(class = "btn-group", lapply(kinds, function(k) {
+    htmltools::div(class = "btn-group", lapply(c(Day = "day", Month = "month"), function(k) {
       value_button(
-        "go", if (k == kind) period else period_at(day, k), paste0(toupper(substr(k, 1, 1)), substring(k, 2)),
+        "go", if (k == kind) period else period_at(day, k), if (k == "day") "Day" else "Month",
         class = paste("btn btn-sm", if (k == kind) "btn-secondary" else "btn-outline-secondary"),
         `aria-current` = if (k == kind) "true"
       )
     })),
     htmltools::div(
       class = "btn-group",
-      # Not "go": one leafs through the pages without leaving the tab.
-      value_button("leaf", step_period(period, -1), "\u2039", class = "btn btn-sm btn-outline-secondary", `aria-label` = paste("Previous", kind)),
+      value_button("go", step_period(period, -1), "\u2039", class = "btn btn-sm btn-outline-secondary", `aria-label` = paste("Previous", kind)),
       value_button(
-        "leaf", later, "\u203a", class = "btn btn-sm btn-outline-secondary", `aria-label` = paste("Next", kind),
+        "go", later, "\u203a", class = "btn btn-sm btn-outline-secondary", `aria-label` = paste("Next", kind),
         disabled = if (parse_period(later)$first > as.Date(today)) NA
       )
     )
   )
 }
 
-gathered_view <- function(journal, gathered, today) {
-  p <- parse_period(gathered$period)
-  end <- min(p$last, as.Date(today))
-  pages <- gathered$pages
-  repos <- gathered$repos
-  passages <- gathered$passages
-  unit <- if (p$kind == "month") "day" else "month"
-  if (!nrow(pages) && is.null(gathered$checked) && !nrow(passages)) {
-    return(htmltools::p(class = "text-secondary mt-3", "Nothing has been written or collected for ", period_title(p$id), " yet."))
-  }
-  number <- function(n, tag = htmltools::tags$td) tag(class = "text-end", if (identical(n, 0L)) "\u00b7" else n)
-  heading <- function(...) htmltools::h2(class = "h6 mt-4", ...)
-  table <- function(head, rows) htmltools::div(class = "table-responsive", htmltools::tags$table(
-    class = "table table-sm",
-    htmltools::tags$thead(htmltools::tags$tr(lapply(head, function(h) {
-      htmltools::tags$th(class = if (h %in% c("Entries", "Days", "Events", "Commits")) "text-end", h)
-    }))),
-    htmltools::tags$tbody(rows)
-  ))
-  counts <- gathered$counts
-  totals <- c("PRs opened", "PRs merged", "issues opened", "issues closed")
-  missing <- sum(!pages$exists)
-  status <- c(draft = "Draft", edited = "Edited", revised = "Edited, since revised")
-  htmltools::tagList(
-    if (is.null(gathered$checked)) {
-      htmltools::p(class = "text-secondary mt-3", "GitHub has not been checked for this period yet.")
-    } else htmltools::tagList(
-      htmltools::p(class = "mt-3 mb-1", htmltools::strong(paste(counts[counted_types], totals, collapse = " \u00b7 "))),
-      htmltools::p(
-        class = "text-secondary small mb-0",
-        sprintf("GitHub checked from %s to %s.", period_title(gathered$checked[1]), period_title(gathered$checked[2])),
-        if (gathered$checked[2] < end) " Collect to get the rest."
-      )
-    ),
-    heading(if (unit == "day") "Days" else "Months"),
-    if (missing) htmltools::p(
-      class = "text-secondary small",
-      sprintf("%d %s with activity %s no %s.", missing, if (missing == 1) unit else paste0(unit, "s"),
-        if (missing == 1) "has" else "have", if (unit == "day") "entry" else "overview")
-    ),
-    table(
-      c(if (unit == "day") "Day" else "Month", "Page", "In one line", if (unit == "month") "Entries", "Events", "Commits"),
-      lapply(seq_len(nrow(pages)), function(i) {
-        page <- pages[i, ]
-        htmltools::tags$tr(
-          htmltools::tags$td(value_button("go", page$period, period_title(page$period), class = "btn btn-link btn-sm p-0 text-nowrap")),
-          htmltools::tags$td(class = "text-nowrap", if (!page$exists) {
-            htmltools::span(class = "text-warning-emphasis", "None yet")
-          } else if (is.na(page$status)) "Written" else status[[page$status]]),
-          htmltools::tags$td(page$summary),
-          if (unit == "month") number(page$entries), number(page$events), number(page$commits)
-        )
-      })
-    ),
-    if (nrow(repos)) htmltools::tagList(
-      heading("Repositories"),
-      table(c("Repository", "Days", "Events", "Commits"), lapply(seq_len(nrow(repos)), function(i) {
-        htmltools::tags$tr(
-          htmltools::tags$td(repos$repo[i]), number(repos$days[i]), number(repos$events[i]), number(repos$commits[i])
-        )
-      }))
-    ),
-    heading("What ", journal$config$author$short_name, " said, and may be quoted"),
-    if (!nrow(passages)) {
-      htmltools::p(class = "text-secondary", "No interview answer of this period is marked public.")
-    } else lapply(seq_len(nrow(passages)), function(i) {
-      htmltools::div(
-        class = "colette-turn",
-        htmltools::div(class = "who", period_title(passages$date[i]),
-          if (!is.na(passages$said[i]) && passages$said[i] != passages$date[i]) paste0(", said on ", period_title(passages$said[i]))
-        ),
-        htmltools::p(class = "said", passages$answer[i])
-      )
-    })
+step_nav <- function(step) {
+  steps <- c(look = "Overview", talk = "Interview", write = "Write")
+  htmltools::div(
+    class = "btn-group", role = "navigation", `aria-label` = "Steps",
+    lapply(names(steps), function(s) value_button(
+      "open_step", s, steps[[s]], class = paste("btn btn-sm", if (s == step) "btn-secondary" else "btn-outline-secondary"),
+      `aria-current` = if (s == step) "step"
+    ))
   )
 }
 
-activity_view <- function(journal, activity) {
-  if (is.null(activity) && !follows_repos(journal)) {
-    return(htmltools::p(
-      class = "text-secondary mt-3", "This journal follows no repository: it is written from interviews and notes. To follow some, list them under ",
-      htmltools::code("sources: repos:"), " in its ", htmltools::code("colette.yml"), "."
-    ))
+# ---- look ----
+
+data_image <- function(file, alt) {
+  on.exit(unlink(file))
+  htmltools::div(class = "colette-graph", htmltools::img(
+    alt = alt, src = paste0("data:image/png;base64,", gsub("\n", "", jsonlite::base64_enc(readBin(file, "raw", file.size(file)))))
+  ))
+}
+
+# A graph for the screen only. NULL when there is nothing to draw.
+graph_view <- function(journal, period, compact = FALSE) {
+  if (parse_period(period)$kind == "month") {
+    file <- tryCatch(draw_month(journal, period), colette_no_activity = function(e) NULL)
+    if (!is.null(file)) data_image(file, graph_alt(period))
+  } else if (!is.null(day_timeline(journal, period))) {
+    data_image(draw_day(journal, period, compact), paste("Activity during", period_title(period), "by repository and hour"))
   }
-  if (is.null(activity)) {
-    return(htmltools::p(class = "text-secondary mt-3", "The activity of this day has not been collected here yet. You can write without it."))
-  }
-  if (!nrow(activity)) {
-    return(htmltools::p(class = "mt-3", "No ", if (!is_private(journal)) "public ", "activity in the journal's repositories that day."))
-  }
-  labels <- c(
-    pr_opened = "PRs opened", pr_merged = "PRs merged", pr_closed = "PRs closed unmerged", issue_opened = "Issues opened",
-    issue_closed = "Issues closed", issue_closed_by_other = "Closed by others", commit = "Commits"
+}
+
+# Under the overview: what to do next.
+next_actions <- function(stage, has_ai, busy, written) {
+  write <- function(class) shiny::actionButton(
+    "start_writing", if (written) "Open the page" else if (has_ai && stage == "none") "Write without an interview" else "Write the page", class = class, disabled = busy
   )
-  cells <- function(values, tag = htmltools::tags$td) lapply(values, function(v) tag(class = "text-end", if (identical(v, 0L)) "\u00b7" else v))
-  counts <- count_by_repo(activity)
+  talk <- if (has_ai && stage != "done") {
+    shiny::actionButton("open_interview", if (stage == "none") "Start the interview" else "Continue the interview", class = "btn-primary btn-lg", disabled = busy)
+  }
+  htmltools::div(
+    class = "colette-next",
+    talk, write(if (is.null(talk)) "btn-primary btn-lg" else "btn-link"),
+    if (stage == "none" && has_ai) htmltools::span(class = "text-secondary small", "Three or four questions, then a draft to edit."),
+    if (!has_ai) htmltools::span(class = "text-secondary small", "With AI, Colette can interview you and draft from it. ", shiny::actionLink("setup_ai_here", "Set up AI"))
+  )
+}
+
+day_view <- function(journal, date, graph, actions) {
+  activity <- read_activity(journal, date)
+  day <- day_timeline(journal, date)
+  htmltools::tagList(
+    graph,
+    if (!is.null(day)) htmltools::p(class = "totals text-secondary text-center", day_totals(day))
+    else if (!is.null(activity)) htmltools::p(class = "text-secondary", "Nothing on GitHub that day. There may still be something to tell."),
+    actions,
+    if (!is.null(activity) && nrow(activity)) activity_list(activity)
+  )
+}
+
+activity_list <- function(activity) {
   did <- c(
     pr_opened = "Opened PR", pr_merged = "Merged PR", pr_closed = "Closed PR", issue_opened = "Opened issue",
     issue_closed = "Closed issue", issue_closed_by_other = "Closed by someone else", commit = "Commit"
   )
-  htmltools::tagList(
-    htmltools::div(class = "table-responsive", htmltools::tags$table(
-      class = "table table-sm mt-3",
-      htmltools::tags$thead(htmltools::tags$tr(htmltools::tags$th("Repository"), cells(unname(labels), htmltools::tags$th))),
-      htmltools::tags$tbody(lapply(seq_len(nrow(counts)), function(i) {
-        htmltools::tags$tr(htmltools::tags$td(counts$repo[i]), cells(unname(as.list(counts[i, event_types]))))
-      })),
-      htmltools::tags$tfoot(htmltools::tags$tr(
-        class = "fw-bold", htmltools::tags$td("Total"), cells(unname(as.list(count_totals(activity))))
-      ))
-    )),
+  htmltools::tags$details(
+    class = "mt-3", htmltools::tags$summary("The list"),
     lapply(split(activity, activity$repo), function(rows) {
       rows <- rows[order(rows$time), ]
-      htmltools::tags$details(
-        class = "mb-2",
-        htmltools::tags$summary(htmltools::strong(rows$repo[1]), sprintf(" (%d)", nrow(rows))),
+      htmltools::div(
+        class = "mt-2", htmltools::strong(rows$repo[1]),
         htmltools::tags$ul(class = "list-unstyled ms-3", lapply(seq_len(nrow(rows)), function(i) {
           htmltools::tags$li(
             htmltools::span(class = "text-secondary", rows$time[i], did[[rows$type[i]]]), " ",
@@ -320,6 +213,130 @@ activity_view <- function(journal, activity) {
     })
   )
 }
+
+month_view <- function(journal, month, graph, actions) {
+  gathered <- gather_month(journal, month)
+  counts <- gathered$counts
+  days <- gathered$days
+  status <- c(draft = "Draft", edited = "Edited", revised = "Edited, since revised")
+  htmltools::tagList(
+    graph,
+    if (!is.null(gathered$checked)) htmltools::p(
+      class = "totals text-secondary text-center",
+      paste(counts[counted_types], c("PRs opened", "PRs merged", "issues opened", "issues closed"), collapse = " \u00b7 ")
+    ),
+    if (any(days$exists)) actions
+    else htmltools::p(class = "text-secondary", "No day of this month has an entry yet: a review is written from them."),
+    if (nrow(days)) htmltools::div(class = "table-responsive mt-3", htmltools::tags$table(
+      class = "table table-sm",
+      htmltools::tags$tbody(lapply(seq_len(nrow(days)), function(i) {
+        day <- days[i, ]
+        htmltools::tags$tr(
+          htmltools::tags$td(value_button("go", day$date, period_title(day$date), class = "btn btn-link btn-sm p-0 text-nowrap")),
+          htmltools::tags$td(class = "text-nowrap", if (!day$exists) {
+            htmltools::span(class = "text-warning-emphasis", "No entry")
+          } else if (is.na(day$status)) "Written" else status[[day$status]]),
+          htmltools::tags$td(day$summary)
+        )
+      }))
+    ))
+  )
+}
+
+notice_view <- function(text, label) {
+  htmltools::div(
+    class = "d-flex gap-2 align-items-center flex-wrap mb-3",
+    htmltools::span(class = "text-warning-emphasis small", style = "white-space: pre-wrap", text),
+    shiny::actionButton("look_again", label, class = "btn-sm btn-outline-primary")
+  )
+}
+
+exposed_view <- function(journal) {
+  htmltools::div(
+    class = "alert alert-danger mb-0", role = "alert",
+    htmltools::p(htmltools::strong("This journal is public now. "), exposure_warning(journal)),
+    htmltools::p("Until you decide, nothing more is published, and Colette reads nothing of it."),
+    shiny::actionButton("accept_public", "I checked: publish it as a public journal", class = "btn-sm btn-outline-danger")
+  )
+}
+
+# ---- talk ----
+
+from_colette <- function(...) {
+  htmltools::div(
+    class = "colette-asks",
+    htmltools::img(src = "colette/colette.svg", alt = "Colette", width = 56, height = 56),
+    htmltools::div(class = "flex-grow-1", ...)
+  )
+}
+
+# "none", "open" or "done". One that ended without an answer is as good as none.
+interview_stage <- function(interview) {
+  if (is.null(interview)) "none" else if (!interview$finished) "open" else if (length(answers_of(interview))) "done" else "none"
+}
+
+# `typed` is an answer that was started and not sent.
+talk_view <- function(interview, has_ai, busy, typed = "") {
+  if (nzchar(busy)) return(from_colette(htmltools::p(class = "question text-secondary", role = "status", busy)))
+  if (!has_ai) return(from_colette(
+    htmltools::p(class = "question", "I can interview you about your work, and draft from what you say. It needs AI."),
+    shiny::actionButton("setup_ai_here", "Set up AI", class = "btn-primary")
+  ))
+  answers <- if (length(answers_of(interview))) shiny::actionButton("show_answers", "Your answers", class = "btn-link btn-sm")
+  row <- function(...) htmltools::div(class = "d-flex gap-2 align-items-center flex-wrap", ...)
+  stage <- interview_stage(interview)
+  if (stage == "none") return(from_colette(
+    htmltools::p(class = "question", "Three or four questions, about what GitHub does not say. Then I write a draft, and you edit it."),
+    row(shiny::actionButton("interview_start", "Start the interview", class = "btn-primary btn-lg")),
+    htmltools::p(class = "text-secondary small mt-3", "Everything you answer may be told in the draft. The interview itself stays on this computer, and is never published.")
+  ))
+  if (stage == "done") return(from_colette(
+    htmltools::p(class = "question", "You answered my questions."),
+    row(
+      shiny::actionButton("draft_again", "Draft from your answers", class = "btn-primary"),
+      answers, shiny::actionButton("interview_again", "Start over", class = "btn-link btn-sm")
+    )
+  ))
+  if (!waiting_for_answer(interview)) return(from_colette(
+    # The last request failed, or the interview was left there.
+    htmltools::p(class = "question", "What you said is kept. Shall we go on?"),
+    row(
+      shiny::actionButton("interview_continue", "Continue", class = "btn-primary"),
+      shiny::actionButton("interview_end", "Draft now"), answers
+    )
+  ))
+  from_colette(
+    htmltools::div(class = "colette-legend", sprintf("Question %d of %s", questions_asked(interview), if (questions_asked(interview) > min_questions) max_questions else min_questions)),
+    htmltools::p(class = "question", interview$turns[[length(interview$turns)]]$text),
+    htmltools::tagAppendAttributes(
+      shiny::textAreaInput("answer", NULL, typed, rows = 5, width = "100%"),
+      .cssSelector = "textarea", `aria-label` = "Your answer", `data-send` = "interview_answer"
+    ),
+    row(
+      shiny::actionButton("interview_answer", "Answer", class = "btn-primary", title = "Ctrl+Enter, or Cmd+Enter"),
+      shiny::actionButton("interview_skip", "Skip this one"),
+      shiny::actionButton("interview_end", "Draft now", class = "btn-link btn-sm", title = "What you typed is kept"), answers
+    )
+  )
+}
+
+# The whole conversation. An answer is changed where it is.
+answers_dialog <- function(interview) {
+  shiny::modalDialog(
+    title = "Your answers", size = "l", easyClose = TRUE, footer = shiny::modalButton("Close"),
+    htmltools::p(class = "text-secondary small", "Change them here, or empty one to take it back. The next draft follows what is left."),
+    lapply(seq_along(interview$turns), function(i) {
+      turn <- interview$turns[[i]]
+      if (turn$speaker == "colette") return(htmltools::p(class = "mb-1", htmltools::strong(turn$text)))
+      htmltools::tags$textarea(
+        class = "form-control mb-3", `aria-label` = "Answer", rows = 3, placeholder = "Skipped",
+        onchange = sprintf("Shiny.setInputValue('change_answer', {turn: %d, text: this.value}, {priority: 'event'})", i), turn$text
+      )
+    })
+  )
+}
+
+# ---- write ----
 
 draft_view <- function(draft, current) {
   problems <- draft$problems
@@ -364,91 +381,31 @@ diff_lines <- function(old, new) {
   sub("^@@.*", "\u22ef", lines)
 }
 
-# What can be done with a graph, on one line. Why is in the tooltips.
-graph_buttons <- function(period, gap, drawn, shown) {
-  day <- parse_period(period)$kind == "day"
-  collect <- if (!is.null(gap)) value_button(
-    "update_activity", period, if (day) "Collect from GitHub" else "Collect and draw again",
-    class = "btn btn-sm btn-primary", title = gap
-  )
-  main <- if (!day) {
-    shiny::actionButton("redraw", "Draw again", class = "btn-sm")
-  } else if (shown) {
-    shiny::actionButton("graph_remove", "Remove from the page", class = "btn-sm")
-  } else if (drawn) {
-    # The tooltip is on what surrounds the button: browsers show none on a disabled one.
-    htmltools::span(
-      title = gap %||% "The graph shows the hours of the day. It stays in the application unless you add it to the page.",
-      shiny::actionButton("graph_add", "Add to the page", class = "btn-sm", disabled = !is.null(gap))
-    )
-  }
-  htmltools::div(class = "d-flex gap-2", main, collect)
-}
+# ---- publish ----
 
-# The graph of a day, drawn for the screen only. With `others`, it is the day in all these journals.
-day_graph_view <- function(journal, date, others = list()) {
-  if (is.null(day_timeline(journal, date, others))) return(NULL)
-  file <- draw_day(journal, date, others)
-  on.exit(unlink(file))
-  htmltools::div(class = "colette-graph", htmltools::img(
-    alt = paste("Activity during", period_title(date), "by repository and hour"),
-    src = paste0("data:image/png;base64,", gsub("\n", "", jsonlite::base64_enc(readBin(file, "raw", file.size(file)))))
-  ))
-}
-
-graphs_view <- function(journal, period) {
-  file <- file.path(journal$root, graph_file(period))
-  if (!file.exists(file)) {
-    return(htmltools::p(class = "text-secondary mt-3", "No graph for ", period_title(period), " yet."))
-  }
-  htmltools::div(class = "colette-graph mt-3", htmltools::img(
-    alt = graph_alt(period),
-    src = paste0("data:image/png;base64,", gsub("\n", "", jsonlite::base64_enc(readBin(file, "raw", file.size(file)))))
-  ))
-}
-
-publish_dialog <- function(journal, plan, editable) {
+# `unmarked`: the pages that do not say that the author edited them as they are now.
+publish_dialog <- function(journal, plan, unmarked) {
   files <- plan$files[plan$files$publish, ]
   others <- plan$files[!plan$files$publish, ]
   commits <- stats::na.omit(plan$commits)
-  nothing <- !nrow(files) && !length(commits)
-  state <- function(status) {
-    ifelse(grepl("[?A]", status), "new", ifelse(grepl("D", status), "deleted", "changed"))
-  }
+  pages <- unlist(lapply(files$path, path_period))
+  list_of <- function(items) htmltools::tags$ul(lapply(items, htmltools::tags$li))
   shiny::modalDialog(
-    title = paste("Publish", journal$config$title), size = "l", easyClose = TRUE,
-    if (!is.null(journal$repo)) htmltools::p("To ", htmltools::code(journal$repo), " ", visibility_badge(journal)),
-    if (nothing && anyNA(plan$commits)) htmltools::p(
-      "No file has changed since the last commit. This journal has not been pushed to its remote branch yet."
-    ) else if (nothing) htmltools::p("Everything here is published already. Publishing now only fetches changes made elsewhere."),
-    if (nrow(files)) htmltools::tagList(
-      shiny::checkboxGroupInput(
-        "publish_files", "Files to publish", width = "100%", selected = files$path,
-        choiceValues = files$path, choiceNames = paste0(files$path, " (", state(files$status), ")")
-      ),
-      if (length(editable)) shiny::checkboxGroupInput(
-        "publish_edited", paste0("Pages edited by ", journal$config$author$short_name, " (their status line will say so)"),
-        choices = editable, width = "100%"
-      ),
-      shiny::checkboxInput("publish_graphs", "Draw the graphs of these periods again", TRUE, width = "100%"),
-      shiny::textInput("publish_message", "Message", default_message(files$path), width = "100%")
-    ),
-    if (length(commits)) htmltools::div(
-      htmltools::p("Commits made earlier and not published yet. They go too:"),
-      htmltools::tags$ul(lapply(commits, htmltools::tags$li))
+    title = paste("Publish", journal$config$title), easyClose = TRUE,
+    if (!is.null(journal$repo)) htmltools::p("To ", htmltools::code(journal$repo), ":"),
+    if (length(pages)) list_of(vapply(pages, period_title, "")),
+    if (nrow(files) > length(pages)) htmltools::p(if (length(pages)) "And the" else "The", " activity counts and graphs."),
+    if (length(commits)) htmltools::div(htmltools::p("Commits made earlier and not published yet go too:"), list_of(commits)),
+    if (!nrow(files) && !length(commits)) htmltools::p("Nothing has changed here. Publishing only fetches changes made elsewhere."),
+    if (length(unmarked)) shiny::checkboxGroupInput(
+      "publish_edited", paste0("Edited by ", journal$config$author$short_name, ", and the page will say so:"),
+      choices = stats::setNames(unmarked, vapply(unmarked, period_title, "")), width = "100%"
     ),
     if (nrow(plan$problems)) htmltools::div(
       class = paste("alert", if (any(plan$problems$blocking)) "alert-danger" else "alert-warning"),
-      htmltools::tags$ul(class = "mb-0", lapply(seq_len(nrow(plan$problems)), function(i) {
-        htmltools::tags$li(htmltools::code(plan$problems$path[i]), " ", plan$problems$problem[i])
-      }))
+      list_of(paste(plan$problems$path, plan$problems$problem))
     ),
-    if (nrow(others)) htmltools::p(
-      class = "text-secondary small", "Other changed files, left alone: ", paste(others$path, collapse = ", ")
-    ),
-    footer = htmltools::tagList(
-      shiny::modalButton("Cancel"),
-      shiny::actionButton("publish_now", "Publish", class = "btn-primary")
-    )
+    if (nrow(others)) htmltools::p(class = "text-secondary small", "Other changed files, left alone: ", paste(others$path, collapse = ", ")),
+    footer = htmltools::tagList(shiny::modalButton("Cancel"), shiny::actionButton("publish_now", "Publish", class = "btn-primary"))
   )
 }
