@@ -4,7 +4,8 @@
 #' it is checked, returned, and never written to the journal. Use [write_page()] to keep it.
 #'
 #' It is written from what may be published: the collected activity, the notes already in the page, the journal, and the interview answers
-#' marked public. The overview of a month is written from its entries; that of a year from the overviews of its
+#' marked public. A day's entry also starts from the summary of its interview that the author agreed to, when the interview was held in this journal, see
+#' [summarise_interview()]. The overview of a month is written from its entries; that of a year from the overviews of its
 #' months, and from the entries of a month that has none. See [gather_period()]. The interview records are not given to the model.
 #'
 #' @param journal A [journal()], or its path.
@@ -62,6 +63,10 @@ draft_request <- function(journal, period, what, current) {
       sprintf("- Say who did what, by name: \"%s merged...\", \"%s decided...\". Leave no action without its author, and do not give one to %s that the material does not.", author, author, author),
       sprintf("- You may quote the interview passages, verbatim, as quotations, saying whose words they are. Never write as %s, and never write \"I\".", author)
     ),
+    if (daily && length(agreed_summaries(journal, p$first))) c(
+      sprintf("- %s agreed to the summary of the interview: it says what mattered. Build the account on it, and leave out nothing that it tells.", author),
+      sprintf("- The summary is in your words, addressed to %s as \"you\". Retell it in the voice of this journal. Never quote it as what %s said: only the passages can be quoted.", author, author)
+    ),
     "- Name other people by their GitHub login, exactly as given.",
     "- Do not write the status line: the application does.",
     "- Keep the images of the current text.",
@@ -96,12 +101,14 @@ draft_material <- function(journal, p, current) {
   entries <- list_entries(journal)
   activity <- read_activity(journal, p$first)
   passages <- passages_between(journal, p$first, p$last)
-  if (is.null(activity) && !nrow(passages) && !has_notes(current_text)) {
+  summaries <- agreed_summaries(journal, p$first)
+  if (is.null(activity) && !nrow(passages) && !length(summaries) && !has_notes(current_text)) {
     cli::cli_abort("There is nothing to write from. Write a few notes in the page, collect the activity of {p$id}, or be interviewed about it.")
   }
   before <- utils::tail(entries$path[entries$date < p$first], 1)
   paste(c(
     material("Activity of the day", if (is.null(activity)) "(not collected: it is not known what happened on GitHub. Do not say that nothing did, and give no numbers.)" else activity_markdown(journal, activity, p$first)),
+    if (length(summaries)) material("Summary of the interview, agreed to by the author", paste(summaries, collapse = "\n\n")),
     material("Interview passages that may be quoted", passages_markdown(passages, p$last)),
     if (length(before)) material("The previous entry, for its form only", read_text(file.path(journal$root, before))),
     current
@@ -123,7 +130,7 @@ receive_draft <- function(journal, period, what, current, reply) {
   old <- status_line(current)
   text <- if (!is.null(old)) replace_status_line(text, old) else drop_status_line(text)
   if (journal$config$editorial$status_line) {
-    quoted <- nrow(passages_between(journal, p$first, p$last)) > 0
+    quoted <- nrow(passages_between(journal, p$first, p$last)) > 0 || (p$kind == "day" && length(agreed_summaries(journal, p$first)) > 0)
     sources <- c(
       switch(p$kind,
         day = if (!is.null(read_activity(journal, p$first))) activity_source(journal),

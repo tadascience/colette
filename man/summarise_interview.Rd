@@ -27,8 +27,9 @@ interviewee reads it and agrees, or corrects it: \code{agree_summary()} keeps th
 writes it in the record, and says whether it was agreed to, corrected, or never read.
 }
 \details{
-The summary is made from everything that is on the record, whatever the mark. So it is as private as the record, and no
-draft is given it: what a journal may quote is still the passages that the marks allow.
+The summary is made from everything that is on the record, whatever the mark. Once it is agreed to and the record is written,
+\code{\link[=draft_page]{draft_page()}} starts from it, in the journal where the interview was held and in no other. So read it as something that this
+journal may tell, even of an answer that it may not quote.
 
 It is made without what was said off the record. When an answer is taken off the record afterwards, the summary may hold it,
 and is not used any more: ask for another.

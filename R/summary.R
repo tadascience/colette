@@ -4,8 +4,9 @@
 #' interviewee reads it and agrees, or corrects it: `agree_summary()` keeps their version. [record_interview()]
 #' writes it in the record, and says whether it was agreed to, corrected, or never read.
 #'
-#' The summary is made from everything that is on the record, whatever the mark. So it is as private as the record, and no
-#' draft is given it: what a journal may quote is still the passages that the marks allow.
+#' The summary is made from everything that is on the record, whatever the mark. Once it is agreed to and the record is written,
+#' [draft_page()] starts from it, in the journal where the interview was held and in no other. So read it as something that this
+#' journal may tell, even of an answer that it may not quote.
 #'
 #' It is made without what was said off the record. When an answer is taken off the record afterwards, the summary may hold it,
 #' and is not used any more: ask for another.
@@ -92,4 +93,15 @@ summary_section <- function(interview) {
     else if (summary$corrected) sprintf("*Written by Colette to %s, who corrected it.*", who)
     else sprintf("*Written by Colette to %s, who agreed to it.*", who)
   c("## Summary", about, summary$text)
+}
+
+# The summaries that were agreed to about a day, for its draft. Only those of the interviews held in this journal: another one that
+# the interview serves gets the passages chosen for it, and nothing else.
+agreed_summaries <- function(journal, date) {
+  found <- list_interviews(journal, date)
+  summaries <- lapply(found$id[found$recorded], function(id) {
+    summary <- current_summary(read_interview(journal, id))
+    if (isTRUE(summary$agreed)) summary$text
+  })
+  as.character(unlist(summaries))
 }

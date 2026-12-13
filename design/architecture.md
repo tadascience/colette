@@ -84,7 +84,8 @@ counts.
 The *Day* tab shows one stage at a time, read from the interview (`interview_stage()`): the graph and a button, then one question,
 then the summary to agree to, then where the passages go. The rest of the conversation and the graph open in a dialog.
 
-The summary covers what was said for oneself as well as in public, so it stays in the private record **(choice)**. It remembers
+The summary covers what was said for oneself as well as in public, so no other journal gets it. The draft of the journal where the interview was held starts
+from it, once it is agreed to (Romain, 2026-12-13). Whether a public journal needs a summary of its own is left for later. It remembers
 which answers were off the record when it was made, and is dropped when another one joins them.
 
 ### Editing and publishing

@@ -159,7 +159,7 @@ after_view <- function(interview, has_ai, busy, typed = NULL, dispatch = NULL) {
         shiny::textAreaInput("summary", NULL, typed %||% summary$text, rows = 8, width = "100%"),
         .cssSelector = "textarea", `aria-label` = "Summary of the interview", `data-send` = "summary_agree"
       ),
-      htmltools::p(class = "text-secondary small", marks_count(interview), " The summary goes in your private record."),
+      htmltools::p(class = "text-secondary small", marks_count(interview), " The summary goes in your private record, and the draft of this journal starts from it."),
       htmltools::div(
         class = "d-flex gap-2 align-items-center flex-wrap",
         shiny::actionButton("summary_agree", "I agree", class = "btn-primary", title = "Ctrl+Enter, or Cmd+Enter"),

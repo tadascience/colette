@@ -44,7 +44,7 @@ remote and a fake GitHub, and `custom_ai()` makes a fake model. The test in a br
   publication that fails leaves a file or a local commit. Nothing is ever pushed by force.
 - A draft is never written to the journal by itself, and cannot be used when it changes the author's own words
   or contains a quotation that nobody said.
-- Nothing said off the record is written down, in a record, a passage or a draft. Drafts are given only the interview
+- Nothing said off the record is written down, in a record, a passage or a draft. Besides the agreed summary, below, drafts are given only the interview
   passages whose mark allows it (public, or team in a private journal) or, when an interview serves several journals, those that the person chose for this one.
 - Private settings, transcripts and records stay outside the journal. The memory is pushed only to a repository that
   GitHub confirms is private.
@@ -55,7 +55,8 @@ remote and a fake GitHub, and `custom_ai()` makes a fake model. The test in a br
 - Colette writes as "I" only in a journal with `editorial.voice: first`, and the status line still says who drafted the page. A paragraph
   is taken for Colette's only when it is, word for word, one that they drafted. Anything else in the first person is the author's.
 - A model is called only when the user asks for it. The summary at the end of an interview, and the sorting that follows it, are part of the interview.
-- The summary of an interview goes in its private record and nowhere else: no draft is given it. It is dropped when an answer that was on
+- The summary of an interview goes in its private record and, once agreed to, in the drafts of the day in the journal where the interview was
+  held, whatever the marks of the answers it was made from. No other journal gets it. The person is told so before they agree. It is never quoted as their words, and is dropped when an answer that was on
   the record when it was made is taken off.
 - The graph of a day in several journals is shown in the private journal that holds their interview, and never written to a file of any.
 - The application listens on this computer only.
