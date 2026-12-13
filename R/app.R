@@ -58,6 +58,7 @@ app_server <- function(journal, ai, api) {
       load = 0L,       # goes up each time the editor is given a new text
       files = 0L,      # goes up each time files change
       draft = NULL, drafting = FALSE,
+      drafted = FALSE, # whether a draft was used in the text, since it was last saved
       interview = NULL, thinking = FALSE
     )
     changed <- function() state$files <- shiny::isolate(state$files) + 1L
@@ -67,6 +68,7 @@ app_server <- function(journal, ai, api) {
     # Each load makes a new text box, numbered, so that the text of one page is never taken for another's.
     show_page <- function(period, text = NULL) {
       page <- read_page(journal, period)
+      drafted <- FALSE
       if (is.null(text)) {
         unsaved <- read_unsaved(journal, period)
         if (!is.null(unsaved) && identical(unsaved$text, page$text)) {
@@ -78,7 +80,9 @@ app_server <- function(journal, ai, api) {
           page["hash"] <- list(unsaved$hash)
         }
         text <- unsaved$text %||% page$text
+        drafted <- isTRUE(unsaved$drafted)
       }
+      state$drafted <- drafted
       state$period <- page$period
       state$page <- page
       state$text <- text
@@ -95,7 +99,7 @@ app_server <- function(journal, ai, api) {
     remember <- function(period) {
       before <- file.exists(unsaved_path(journal, period))
       if (identical(state$text, state$page$text)) forget_unsaved(journal, period)
-      else keep_unsaved(journal, period, state$text, state$page$hash)
+      else keep_unsaved(journal, period, state$text, state$page$hash, state$drafted)
       if (before != file.exists(unsaved_path(journal, period))) unsaved_changed()
     }
     unsaved_count <- shiny::reactiveVal(0L)
@@ -173,6 +177,8 @@ app_server <- function(journal, ai, api) {
     save <- function() {
       tryCatch({
         page <- write_page(journal, state$period, state$text, state$page$hash)
+        if (state$drafted) keep_drafted(journal, page$period)
+        state$drafted <- FALSE
         state$page <- page
         # Only a final line break can differ: the text box does not need a new text for that.
         state$text <- page$text
@@ -228,10 +234,12 @@ app_server <- function(journal, ai, api) {
       discard()
     })
     # A new text in the editor, not saved.
-    put_text <- function(text) {
+    put_text <- function(text, drafted = state$drafted) {
       page <- state$page
+      force(drafted)
       show_page(state$period, text)
       state$page <- page
+      state$drafted <- drafted
       remember(state$period)
     }
 
@@ -322,7 +330,7 @@ app_server <- function(journal, ai, api) {
       if (!identical(draft$from, state$text)) {
         cli::cli_abort("You changed the text since asking for this draft. Ask again, so that your changes are kept.")
       }
-      put_text(draft$text)
+      put_text(draft$text, drafted = TRUE)
     }))
 
     # ---- interviews ----

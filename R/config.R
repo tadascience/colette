@@ -17,6 +17,7 @@ shared_defaults <- function() {
     entries = list(format = "md", summary_heading = "summary", open_heading = "Still open"),
     editorial = list(
       agent = "Colette (AI)",
+      co_author = NULL,
       conventions = c("AGENTS.md", "README.md"),
       status_line = TRUE
     ),
@@ -110,6 +111,9 @@ read_shared_config <- function(path) {
   }
   config$sources$repos <- repos
   config$sources$renamed <- unlist(config$sources$renamed)
+  if (!is.null(config$editorial$co_author) && !isTRUE(grepl("^[^<>\n]+ <[^<>@\\s]+@[^<>\\s]+>$", config$editorial$co_author, perl = TRUE))) {
+    cli::cli_abort("{.file {path}}: {.field editorial.co_author} must look like {.val Name <email>}.")
+  }
   config$editorial$conventions <- as.character(unlist(config$editorial$conventions))
   config$graphs$bands <- as.character(unlist(config$graphs$bands))
   if (length(config$graphs$bands) != 4L) {

@@ -151,3 +151,45 @@ test_that("a month is gathered, started, and left for the day it came from", {
     expect_equal(state$text, text)
   })
 })
+
+test_that("Colette is credited in the commit of a page that used a draft, and only there", {
+  credit <- "Colette <colette@example.org>"
+  j <- local_journal(list(editorial = list(co_author = credit)), git = TRUE)
+  local_remote(j)
+  the_day <- format(journal_today(j))
+  write_page(j, the_day, entry(the_day))
+  keep_activity(j, new_activity(), the_day, the_day)
+  message <- function() paste(git_lines(j$root, "log", "-1", "--format=%B"), collapse = "\n")
+  publish_journal(j)
+  expect_no_match(message(), "Co-authored-by")
+  ai <- custom_ai(function(...) list(text = "Better.", note = "x"))
+  use_draft <- function(state, session) {
+    for (i in 1:20) if (is.null(state$draft)) { later::run_now(0.1); session$flushReact() }
+    session$setInputs(draft_use = stats::runif(1))
+  }
+  # Used, then discarded.
+  shiny::testServer(app_server(j, ai, fake_github()), {
+    session$setInputs(ask_summary = 1)
+    use_draft(state, session)
+    expect_match(state$text, "Better.", fixed = TRUE)
+    session$setInputs(revert_now = 1)
+    session$setInputs(typed = list(load = state$load, text = paste0(state$text, "\nMine.")))
+    session$setInputs(save = 1)
+    expect_false(was_drafted(j, the_day))
+  })
+  # Used, and left unsaved until the application is opened again.
+  shiny::testServer(app_server(j, ai, fake_github()), {
+    session$setInputs(ask_summary = 1)
+    use_draft(state, session)
+  })
+  shiny::testServer(app_server(j, ai, fake_github()), {
+    session$setInputs(save = 1)
+    expect_true(was_drafted(j, the_day))
+  })
+  publish_journal(j)
+  expect_match(message(), paste0("Co-authored-by: ", credit), fixed = TRUE)
+  page <- read_page(j, the_day)
+  write_page(j, the_day, paste0(page$text, "\nMore."), page$hash)
+  publish_journal(j)
+  expect_no_match(message(), "Co-authored-by")
+})
