@@ -6,7 +6,7 @@
 #'
 #' @section Layout:
 #' - `YYYY/MM/YYYY-MM-DD.md`: a day's entry.
-#' - `YYYY/MM/index.md`, `YYYY/Qn/index.md`, `YYYY/index.md`: overviews.
+#' - `YYYY/MM/index.md`, `YYYY/index.md`: overviews.
 #' - `github-events.csv`, `activity.png`: the activity
 #'   of a period and its graph, which can be regenerated.
 #'
@@ -91,7 +91,7 @@ list_entries <- function(journal) {
 #' Read and write the pages of a journal
 #'
 #' A page is named by its period: a day (`"2026-12-11"`), or the overview of a month
-#' (`"2026-12"`), a quarter (`"2026-Q4"`) or a year (`"2026"`).
+#' (`"2026-12"`) or a year (`"2026"`).
 #'
 #' `write_page()` never overwrites work it has not seen. Pass the `hash` that `read_page()`
 #' returned: if the file has changed since, or exists when it did not, nothing is

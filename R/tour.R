@@ -10,7 +10,7 @@ tour_steps <- function() list(
   ),
   list(
     title = "Choose a day", at = "#calendar",
-    text = "Each day has a page. The shaded ones are written. Months, quarters and years have a page too, with the buttons at the top."
+    text = "Each day has a page. The shaded ones are written. Months and years have a page too, with the buttons at the top."
   ),
   list(
     title = "See what you did", at = "#refresh", tab = "activity",

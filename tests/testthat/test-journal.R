@@ -18,16 +18,14 @@ test_that("a page is written, read back, and not overwritten when it changed", {
 test_that("periods name pages", {
   j <- local_journal(config = list(entries = list(format = "qmd")))
   expect_equal(page_path(j, "2026-12"), "2026/12/index.qmd")
-  expect_equal(page_path(j, "2026-Q4"), "2026/Q4/index.qmd")
   expect_equal(page_path(j, "2026"), "2026/index.qmd")
   # An existing file wins over the configured format.
   dir.create(file.path(j$root, "2026/12"), recursive = TRUE)
   file.create(file.path(j$root, "2026/12/2026-12-01.md"))
   expect_equal(page_path(j, "2026-12-01"), "2026/12/2026-12-01.md")
   expect_equal(period_title("2026-02-03"), "3 February 2026")
-  expect_equal(quarter_of("2026-10-01"), "2026-Q4")
-  for (bad in list("2026-02-30", "2026-13", "2026-Q5", "x", NA, "../2026")) expect_error(parse_period(bad), "not a period")
-  for (path in c("2026/12/2026-12-01.md", "2026/12/index.md", "2026/Q4/index.md", "2026/index.md")) {
+  for (bad in list("2026-02-30", "2026-13", "2026-Q4", "x", NA, "../2026")) expect_error(parse_period(bad), "not a period")
+  for (path in c("2026/12/2026-12-01.md", "2026/12/index.md", "2026/index.md")) {
     expect_equal(page_path(local_journal(), path_period(path)), path)
   }
 })

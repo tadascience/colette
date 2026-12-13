@@ -54,7 +54,7 @@ test_that("the website shows the entries, the latest first, with their dates", {
   # A journal without any entry is a website too.
   expect_true(file.exists(file.path(render_journal(j), "index.html")))
 
-  write_page(j, "2026-12-09", entry("2026-12-09"))
+  for (other in c("2026-10-01", "2026-10-02", "2026-12-09")) write_page(j, other, entry(other))
   write_page(j, day, entry(summary = "Two things:\n- gears\n- steam"))
   write_page(j, "2026-12", "# December 2026\n\nA month of gears, through December\n12. It went well.")
   writeLines("secret", file.path(j$root, "notes.md"))
@@ -67,6 +67,12 @@ test_that("the website shows the entries, the latest first, with their dates", {
   expect_match(page, '<a href="../../2026/12/index.html">December 2026</a>', fixed = TRUE)
   first <- read_text(file.path(site, "index.html"))
   expect_match(first, 'journal-latest.*10 December 2026.*<li>gears</li>.*href="[^"]*2026-12-10.html#engine".*journal-card.*December 2026.*journal-calendar')
+  # Its arrows lead to the nearest months with pages, and to nothing beyond.
+  expect_match(page, 'href="../../2026/10/2026-10-02.html" aria-label="Previous month: October 2026"', fixed = TRUE)
+  expect_no_match(page, "Next month")
+  earlier <- read_text(file.path(site, "2026/10/2026-10-01.html"))
+  expect_match(earlier, 'href="../../2026/12/index.html" aria-label="Next month: December 2026"', fixed = TRUE)
+  expect_no_match(first, "Previous month")
   # A date at the start of a line is not a list.
   expect_match(first, "through December\\s+12. It went well")
   expect_false(any(grepl("notes|README|AGENTS|colette.yml", list.files(site, recursive = TRUE))))

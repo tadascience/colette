@@ -9,7 +9,23 @@ function calendar.name(month)
   return names[tonumber(number)] .. " " .. year
 end
 
--- `pages` has the paths of the website's pages; `up` leads from the page to the top of the website; `here` is the page's path.
+-- The page of the nearest month before (`step` -1) or after (1) that has any: its overview, or else its latest entry.
+local function nearest(month, pages, step)
+  local found, target
+  for path in pairs(pages) do
+    local year, number, name = path:match("^(%d+)/(%d%d)/(.+)%.q?md$")
+    local other = year and year .. "-" .. number
+    if other and (step < 0 and other < month or step > 0 and other > month) then
+      local closer = not found or (step < 0 and other > found or step > 0 and other < found)
+      -- "index" sorts after the days.
+      if closer or other == found and name > target.name then found, target = other, { path = path, name = name } end
+    end
+  end
+  return found, target and target.path
+end
+
+-- `pages` has the paths of the website's pages; `up` leads from the page to the top of the website; `here` is the page's
+-- path. Beside a page, the calendar leads to the months before and after. The first page shows them all.
 function calendar.html(month, pages, up, here)
   local year, number = month:match("^(%d+)-(%d+)$")
   local folder = year .. "/" .. number .. "/"
@@ -26,7 +42,16 @@ function calendar.html(month, pages, up, here)
 
   local overview = find("index")
   local title = calendar.name(month)
-  local out = { '<table class="journal-calendar"><caption>' .. (overview and link(overview, title) or title) .. "</caption><thead><tr>" }
+  local caption = overview and link(overview, title) or title
+  if here then
+    local function arrow(step, sign, which)
+      local other, path = nearest(month, pages, step)
+      return other and link(path, sign, which .. " month: " .. calendar.name(other)) or '<span aria-hidden="true">' .. sign .. "</span>"
+    end
+    caption = '<span class="journal-month"><span>' .. caption .. '</span><span class="journal-arrows">' ..
+      arrow(-1, "‹", "Previous") .. arrow(1, "›", "Next") .. "</span></span>"
+  end
+  local out = { '<table class="journal-calendar"><caption>' .. caption .. "</caption><thead><tr>" }
   for _, day in ipairs({ "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" }) do
     out[#out + 1] = string.format('<th scope="col" abbr="%s">%s</th>', day, day:sub(1, 1))
   end

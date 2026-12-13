@@ -29,7 +29,7 @@ end
 if not os.getenv("QUARTO_PROJECT_RENDER_ALL") and read("_website/pages.txt") then return end
 
 local pages = {}
-local function add_page(path) if path:match("^%d%d%d%d/.*%.q?md$") then pages[path] = true end end
+local function add_page(path) if path:match("^%d%d%d%d/index%.q?md$") or path:match("^%d%d%d%d/%d%d/[^/]+%.q?md$") then pages[path] = true end end
 if os.getenv("QUARTO_PROJECT_RENDER_ALL") then
   for path in (os.getenv("QUARTO_PROJECT_INPUT_FILES") or ""):gmatch("[^\r\n]+") do add_page(path:gsub("\\", "/")) end
 else
@@ -37,7 +37,7 @@ else
     if year:match("^%d%d%d%d$") then
       for _, name in ipairs(pandoc.system.list_directory(year)) do
         add_page(year .. "/" .. name)
-        if name:match("^%d%d$") or name:match("^Q%d$") then
+        if name:match("^%d%d$") then
           for _, file in ipairs(pandoc.system.list_directory(year .. "/" .. name)) do add_page(year .. "/" .. name .. "/" .. file) end
         end
       end
@@ -68,7 +68,7 @@ local function contents(path)
   return doc.meta.title and pandoc.utils.stringify(doc.meta.title), doc.blocks
 end
 
--- Years, with their quarters and months, with their days: the latest first.
+-- Years, with their months, with their days: the latest first.
 local years, folders = {}, {}
 for path in pairs(pages) do
   local year, period = path:match("^(%d+)/(%w+)/[^/]+$")

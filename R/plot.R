@@ -1,7 +1,6 @@
 # The graph of a period: which repositories were worked on, and when.
 #
-# A month is drawn by day. A quarter and a year are drawn in Monday-start weeks, from the
-# yearly files.
+# A month is drawn by day. A year is drawn in Monday-start weeks, from the yearly files.
 
 #' Draw the activity graph of a period
 #'
@@ -16,7 +15,7 @@
 #' `write_activity_graphs()` saves it as `activity.png` in the directory of the period.
 #'
 #' @param journal A [journal()], or its path.
-#' @param period A month (`"2026-12"`), a quarter (`"2026-Q4"`) or a year (`"2026"`).
+#' @param period A month (`"2026-12"`) or a year (`"2026"`).
 #' @return `plot_activity()` returns a list: `streak`, a [grid::grob()], and its `height` in inches.
 #'   `write_activity_graphs()` returns the path written, relative to the journal, invisibly. Without an entry to draw or without counts, both raise an error of
 #'   class `colette_no_activity`.
@@ -49,17 +48,16 @@ write_activity_graphs <- function(journal, period) {
   invisible(path)
 }
 
-# Draws again the graphs that depend on changed files: the month's, and the quarter's and the year's when they
-# have some already. Returns the files written, and why others could not be.
+# Draws again the graphs that depend on changed files: the month's, and the year's when it has one
+# already. Returns the files written, and why others could not be.
 redraw_graphs <- function(journal, paths) {
   periods <- character()
   for (path in paths) {
     folder <- regmatches(path, regexec("^([0-9]{4})/([0-9]{2})/", path))[[1]]
     if (!length(folder)) next
     month <- paste0(folder[2], "-", folder[3])
-    wider <- c(quarter_of(paste0(month, "-01")), folder[2])
-    drawn <- vapply(wider, function(p) file.exists(file.path(journal$root, graph_file(p))), logical(1))
-    periods <- union(periods, c(month, wider[drawn]))
+    year <- folder[2]
+    periods <- union(periods, c(month, if (file.exists(file.path(journal$root, graph_file(year)))) year))
   }
   files <- problems <- character()
   for (day in unlist(lapply(paths, path_period))) {
@@ -116,17 +114,14 @@ entry_repos <- function(journal, entries) {
 
 graph_data <- function(journal, period) {
   p <- parse_period(period)
-  if (p$kind == "day") cli::cli_abort("Graphs are for a month, a quarter or a year, not a day.")
+  if (p$kind == "day") cli::cli_abort("Graphs are for a month or a year, not a day.")
   weekly <- p$kind != "month"
   dates <- seq(p$first, p$last, by = "day")
   calendar <- data.frame(day = seq_along(dates), weekday = as.POSIXlt(dates)$wday)
-  # Day numbers count from the first day of the period; the yearly files count from January 1.
-  offset <- if (weekly) as.integer(p$first - as.Date(paste0(p$year, "-01-01"))) else 0L
 
   files <- activity_files(p$first)
   path <- if (weekly) files$year else files$month
   counts <- check_counts(read_counts(journal, path), path)
-  counts$day <- counts$day - offset
   counts <- counts[counts$day >= 1 & counts$day <= nrow(calendar), ]
   if (!nrow(counts)) no_activity("{.file {path}} has no day in {period}.")
   counts$events <- rowSums(counts[counted_types])
@@ -153,7 +148,7 @@ graph_data <- function(journal, period) {
     counts <- stats::aggregate(events ~ day, data = transform(counts, day = week[counts$day]), sum)
     activity$day <- week[activity$day]
     activity <- unique(activity)
-    activity$volume <- weekly_volume(journal, files$repos, found$canonical, activity, offset, week)
+    activity$volume <- weekly_volume(journal, files$repos, found$canonical, activity, week)
     calendar <- data.frame(day = seq_len(max(week)))
     cutoff <- max(counts$day) + 0.5
   }
@@ -189,12 +184,11 @@ check_counts <- function(counts, path) {
 }
 
 # The size of a weekly dot: its events, plus one when there were commits.
-weekly_volume <- function(journal, path, canonical, activity, offset, week) {
+weekly_volume <- function(journal, path, canonical, activity, week) {
   volume <- integer(nrow(activity))
   events <- read_counts(journal, path)
   if (is.null(events)) return(volume)
   events$repo <- canonical(events$repo)
-  events$day <- events$day - offset
   events <- events[events$day >= 1 & events$day <= length(week), ]
   if (!nrow(events)) return(volume)
   events$day <- week[events$day]

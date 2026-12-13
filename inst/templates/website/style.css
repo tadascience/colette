@@ -25,6 +25,11 @@
 .journal-calendar { width: 100%; max-width: 15rem; margin: 0; font-size: .8rem; text-align: center; font-variant-numeric: tabular-nums; }
 .journal-calendar caption { caption-side: top; padding: 0 0 .25rem; font-weight: 600; color: inherit; text-align: left; }
 .journal-calendar caption a { color: inherit; }
+.journal-month { display: flex; justify-content: space-between; align-items: center; }
+.journal-arrows { display: flex; gap: .25rem; }
+.journal-arrows > * { width: 1.6rem; border-radius: .25rem; font-size: 1.1rem; line-height: 1.5rem; text-align: center; text-decoration: none; }
+.journal-arrows a:hover { background: var(--bs-primary-bg-subtle); }
+.journal-arrows span { color: var(--bs-tertiary-color); opacity: .5; }
 .journal-calendar th { font-weight: 400; color: var(--bs-secondary-color); }
 .journal-calendar :is(thead, tbody, tr, td, th) { border: 0; }
 .journal-calendar :is(td, th) { width: 14.28%; padding: 1px; line-height: 1.5; }
@@ -35,3 +40,7 @@
 }
 .journal-calendar td a:hover, .journal-calendar td a[aria-current] { background: var(--bs-primary); color: #fff; }
 #quarto-margin-sidebar #journal-calendar { margin-bottom: 1.5rem; }
+
+/* The sidebar has the latest first, and the links below a page follow it. Earlier is on the left here too, as in the calendar. */
+.page-navigation, .page-navigation .pagination-link { flex-direction: row-reverse; }
+.page-navigation .bi { transform: scaleX(-1); }

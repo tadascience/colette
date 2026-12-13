@@ -210,7 +210,7 @@ test_that("ellmer is given what it needs", {
   expect_named(type@properties, c("message", "finished"))
 })
 
-test_that("a quarter is drafted from its months, what was said in public, and the last entry", {
+test_that("a year is drafted from its months, what was said in public, and the last entry", {
   j <- with_activity(local_journal())
   write_page(j, "2026-11-03", entry("2026-11-03", "November detail."))
   write_page(j, "2026-11", "# November 2026\n\nThe month of belts.")
@@ -221,7 +221,7 @@ test_that("a quarter is drafted from its months, what was said in public, and th
   iv <- give_answer(j, ask_question(j, iv, ai), "Bob is leaving.", "internal")
   record_interview(j, ask_question(j, iv, ai), ai)
 
-  prompt <- draft_request(j, "2026-Q4", "page", "")$prompt
+  prompt <- draft_request(j, "2026", "page", "")$prompt
   expect_match(prompt, "The month of belts", fixed = TRUE)
   expect_no_match(prompt, "November detail")
   expect_match(prompt, "December detail", fixed = TRUE)
@@ -229,12 +229,12 @@ test_that("a quarter is drafted from its months, what was said in public, and th
   expect_no_match(prompt, "Bob")
   expect_match(prompt, "1 opened, 0 merged", fixed = TRUE)
 
-  text <- "# 2026 Q4\n\n> They were loose.\n\n- [November](../11/index.md) — Belts."
-  draft <- receive_draft(j, "2026-Q4", "page", "", list(text = text, note = "x"))
+  text <- "# 2026\n\n> They were loose.\n\n- [November](11/index.md) — Belts."
+  draft <- receive_draft(j, "2026", "page", "", list(text = text, note = "x"))
   expect_true(draft$usable)
   expect_match(draft$text, "and interviews", fixed = TRUE)
-  expect_false(receive_draft(j, "2026-Q4", "page", "", list(text = "# 2026 Q4\n\n> Made up.", note = "x"))$usable)
-  expect_match(receive_draft(j, "2026-Q4", "page", "", list(text = "# 2026 Q4", note = "x"))$problems$problem, "November 2026")
+  expect_false(receive_draft(j, "2026", "page", "", list(text = "# 2026\n\n> Made up.", note = "x"))$usable)
+  expect_match(receive_draft(j, "2026", "page", "", list(text = "# 2026", note = "x"))$problems$problem, "November 2026")
 })
 
 test_that("a journal in the first person is drafted as I, and the author's paragraphs are still theirs", {

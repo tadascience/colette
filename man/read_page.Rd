@@ -26,7 +26,7 @@ not exist.}
 }
 \description{
 A page is named by its period: a day (\code{"2026-12-11"}), or the overview of a month
-(\code{"2026-12"}), a quarter (\code{"2026-Q4"}) or a year (\code{"2026"}).
+(\code{"2026-12"}) or a year (\code{"2026"}).
 }
 \details{
 \code{write_page()} never overwrites work it has not seen. Pass the \code{hash} that \code{read_page()}

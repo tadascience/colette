@@ -47,7 +47,7 @@ publish_plan <- function(journal) {
 path_period <- function(path) {
   day <- regmatches(path, regexec("^[0-9]{4}/[0-9]{2}/([0-9]{4}-[0-9]{2}-[0-9]{2})[.]q?md$", path))[[1]]
   if (length(day)) return(day[2])
-  index <- regmatches(path, regexec("^([0-9]{4})(/([0-9]{2}|Q[1-4]))?/index[.]q?md$", path))[[1]]
+  index <- regmatches(path, regexec("^([0-9]{4})(/([0-9]{2}))?/index[.]q?md$", path))[[1]]
   if (length(index)) return(if (nzchar(index[4])) paste0(index[2], "-", index[4]) else index[2])
   NULL
 }
