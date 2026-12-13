@@ -12,15 +12,17 @@ permissions:
 jobs:
   R-CMD-check:
     runs-on: ${{ matrix.config.os }}
+    # A run takes less than 7 minutes. One that hangs would otherwise go on for 6 hours.
+    timeout-minutes: 15
     name: ${{ matrix.config.os }} (${{ matrix.config.r }})
     strategy:
       fail-fast: false
       matrix:
-        config:
-          - {os: ubuntu-latest, r: release}
-          - {os: ubuntu-latest, r: oldrel-1}
-          - {os: macos-latest, r: release}
-          - {os: windows-latest, r: release}
+        # A pull request is checked where problems differ most. Everything is checked on main, and when started by hand.
+        config: >-
+          ${{ fromJSON(github.event_name == 'pull_request'
+          && '[{"os": "ubuntu-latest", "r": "release"}, {"os": "windows-latest", "r": "release"}]'
+          || '[{"os": "ubuntu-latest", "r": "release"}, {"os": "ubuntu-latest", "r": "oldrel-1"}, {"os": "macos-latest", "r": "release"}, {"os": "windows-latest", "r": "release"}]') }}
     env:
       # English messages, so logs and test expectations can be quoted as is.
       LANGUAGE: en
