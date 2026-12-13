@@ -42,13 +42,8 @@ journal_names <- function(journal, journals) {
   htmltools::tags$nav(class = "journal", `aria-label` = "Journals", lapply(journals, function(j) {
     here <- j$root == journal$root
     htmltools::a(
-<<<<<<< HEAD
-      class = if (here) "here", `aria-current` = if (here) "page",
-      href = journal_address(j),
-=======
       class = if (here) "here", `data-journal` = NA, `aria-current` = if (here) "page",
-      href = paste0("?journal=", utils::URLencode(journal_id(j$root), reserved = TRUE)),
->>>>>>> r/two-journals
+      href = journal_address(j),
       j$config$title, visibility_badge(j)
     )
   }))
