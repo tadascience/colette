@@ -65,7 +65,7 @@ test_that("one interview serves four journals, each with its own passages", {
   files <- list.files(dirname(four$blog$data), recursive = TRUE, full.names = TRUE)
   expect_length(grep("[.]md$", files), 1L)
   for (file in files) expect_no_match(read_text(file), "Bob")
-  elsewhere <- files[!startsWith(files, four$mine$data)]
+  elsewhere <- files[!grepl(basename(four$mine$data), files, fixed = TRUE)]
   expect_length(elsewhere, 3L)
   for (file in elsewhere) expect_no_match(read_text(file), "June")
   expect_no_match(draft_request(four$org, day, "page", "")$prompt, "June|late|ready")
