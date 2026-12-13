@@ -1,59 +1,47 @@
 # Agent instructions for colette
 
-`colette` is a command line for an AI technical editor and chronicler.
-Who Colette is comes from a persona repository named in `colette.toml`;
-this repository holds only the tool.
+`colette` is an R package: a Shiny application to keep a development journal, the
+functions behind it, and an AI editor, Colette, who interviews and drafts. The persona
+comes from a directory named in the configuration, or from the generic one in
+`inst/persona/`. `design/architecture.md` explains the structure.
 
 ## Build and test
 
 ```sh
-pixi run test
+LANGUAGE=en Rscript -e 'devtools::document(); devtools::test()'
+LANGUAGE=en Rscript -e 'devtools::check()'
 ```
 
-Run with English messages (`LANGUAGE=en`). Tests must not use the
-network, the user's `gh` login, or the user's configuration: they use a
-fake `gh` and the configuration in `tests/conftest.py`.
+Tests must not use the network, the user's GitHub login, the user's configuration or a
+real model: `tests/testthat/helper.R` has a temporary journal, a local Git
+remote and a fake GitHub, and `custom_ai()` makes a fake model. The test in a browser needs Chrome, and
+`NOT_CRAN=true` outside devtools.
 
 ## Conventions
 
-- Plain Python, standard library only. Readable over clever: the code
-  is meant to be read by people learning Python.
-- One module, one job (`src/colette/__init__.py` lists them). Docstrings
-  say why, not only what.
-- Nothing specific to one organisation in the code: names, accounts,
-  repositories and paths come from `colette.toml`.
+- Deterministic work is done in code, not by a model: collecting, counting, drawing, checking, Git.
+- The application only calls the package's functions. What it does can be done from a script.
+- An AI task is a function that builds a request and one that applies the reply. Only `R/ai.R` calls a model.
+- Nothing specific to one organisation in the code: names, repositories, colours and paths come from the
+  configuration.
+- Comments say why, not only what. Non-ASCII characters in R code are written as `\u` escapes.
 - Everything here is public.
-- `shell.py` is a copy of the same module in `tadascience/rene`. The two
-  tools share no code yet; extract it only when both have settled.
 
 ## Invariants
 
-- Evidence comes only from the repositories listed in `[sources] repos`.
-  The logged-in `gh` account may see private repositories, so there is
-  no default of "everything", and private repositories are dropped even
-  when a wildcard matches them.
-- René's log (`rene log --json`, opt-in with `[sources] rene_log`) is read in
-  `rene.py` only for the reviews René *published*, and only through
-  structured fields (repository, number, method, who chose it, agents and
-  models, URLs): never free text, never unpublished reviews or unposted
-  suggestions, and never on a repository outside the sources or not public.
-  Nothing else of René's is called. The private day note (`colette note`,
-  `days/DATE-rene.md`) is the only place the rest of the log is read: written by
-  code, into the memory only, never into evidence, a prompt or a journal.
-- Mechanical work (searching, counting, rendering evidence) is done in
-  code, not by a model. A model interprets the result.
-- The tool reads GitHub and writes to it only through publication, below,
-  and the memory push. Publication is a human's decision.
-- Colette's own GitHub token is read only in `publish.py`, at publication,
-  and reaches `gh` and `git` through their environment. It never reaches a
-  model session, a file or a command line. `GhAs` runs `gh` for a short
-  list of commands, and refuses the rest. The only place Colette pushes
-  to, with that token, is their own fork of the journal. Publication stops unless the token's
-  scopes are exactly `public_repo` and the account cannot push upstream.
-- The editorial memory (interviews, themes) is private and lives outside
-  this repository. Nothing from it is committed here. With `[memory] push`,
-  a record is pushed to the memory repository's own `origin`, with the
-  human's git credentials and never Colette's token, and only when GitHub
-  confirms that repository is private; anything else is refused.
+- Activity comes only from the repositories in `sources.repos`, and only from those that GitHub says are
+  public. There is no default of "everything", and an unknown visibility is an error.
+- Work is never lost. A page that changed on disk is not overwritten, typed text is kept as it is typed, and a
+  publication that fails leaves a file or a local commit. Nothing is ever pushed by force.
+- A draft is never written to the journal by itself, and cannot be used when it changes the author's own words
+  or contains a quotation that nobody said.
+- Nothing said off the record is written down, in a record, a passage or a draft. Drafts are given only the interview
+  passages marked public.
+- Private settings, transcripts and records stay outside the journal. The memory is pushed only to a repository that
+  GitHub confirms is private.
+- What matches `privacy.forbidden` is not pushed: pages, earlier local commits and messages are checked.
+- A page says that a person edited it only when that person said so.
+- A model is called only when the user asks for it.
+- The application listens on this computer only.
 
 Changes to these invariants need a maintainer's review.

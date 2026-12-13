@@ -1,0 +1,65 @@
+# The editorial memory: interview records. It is private, in a directory of its own named by
+# `memory.path` in the private configuration, or in the private data directory.
+#
+# - `interviews/DATE-KIND.md`: the record.
+# - `interviews/DATE-KIND.public.json`: the answers marked public, each with its question. The only part
+#   that may reach the journal. Edit it to withdraw a passage.
+
+memory_path <- function(journal) journal$private$memory$path %||% file.path(journal$data, "memory")
+
+previous_records <- function(journal, before, n = 3L) {
+  files <- list.files(file.path(memory_path(journal), "interviews"), "^[0-9]{4}-[0-9]{2}-[0-9]{2}-.*[.]md$", full.names = TRUE)
+  files <- sort(files[substr(basename(files), 1, 10) < format(as.Date(before))])
+  files <- utils::tail(files, n)
+  stats::setNames(vapply(files, read_text, ""), basename(files))
+}
+
+#' The public passages of a day's interviews
+#'
+#' @param journal A [journal()], or its path.
+#' @param date The day.
+#' @return A data frame with a row per answer marked public: `question` and `answer`.
+#' @export
+public_passages <- function(journal, date) {
+  journal <- journal(journal)
+  files <- list.files(
+    file.path(memory_path(journal), "interviews"),
+    paste0("^", format(as.Date(date)), "-.*[.]public[.]json$"), full.names = TRUE
+  )
+  passages <- lapply(sort(files), function(file) {
+    found <- jsonlite::fromJSON(read_text(file))
+    if (length(found)) as.data.frame(found)[c("question", "answer")]
+  })
+  do.call(rbind, c(list(data.frame(question = character(), answer = character())), passages))
+}
+
+# The public passages of several days, with their date.
+passages_between <- function(journal, from, to) {
+  files <- list.files(file.path(memory_path(journal), "interviews"), "^[0-9]{4}-[0-9]{2}-[0-9]{2}-.*[.]public[.]json$")
+  days <- sort(unique(substr(files, 1, 10)))
+  days <- days[days >= format(from) & days <= format(to)]
+  found <- lapply(days, function(day) {
+    passages <- public_passages(journal, day)
+    cbind(date = rep(day, nrow(passages)), passages)
+  })
+  do.call(rbind, c(list(data.frame(date = character(), question = character(), answer = character())), found))
+}
+
+# Commits the files, when `memory.commit` says so, and pushes them, when `memory.push` does and GitHub
+# confirms that the repository is private. Returns what happened, as text.
+keep_memory <- function(journal, files, message, api = gh::gh) {
+  root <- memory_path(journal)
+  settings <- journal$private$memory
+  if (!isTRUE(settings$commit)) return("Saved. Not committed.")
+  if (!is_git_repo(root)) return("Saved. Not committed: the memory is not a Git repository.")
+  git(root, "add", "--", files)
+  git(root, "commit", "--quiet", "-m", message, "--", files)
+  if (!isTRUE(settings$push)) return("Saved and committed.")
+  repo <- github_remote(root)
+  private <- !is.null(repo) && tryCatch(is_private_repo(repo, api), error = function(e) FALSE)
+  if (!private) {
+    return("Saved and committed. Not pushed: GitHub does not confirm that the memory\u2019s repository is private.")
+  }
+  pushed <- git(root, "push", "--quiet", "origin", "HEAD", error = FALSE)
+  if (pushed$ok) "Saved, committed and pushed." else "Saved and committed. The push failed."
+}

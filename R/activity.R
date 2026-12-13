@@ -1,0 +1,284 @@
+event_types <- c(
+  "pr_opened", "pr_merged", "pr_closed", "issue_opened", "issue_closed",
+  "issue_closed_by_other", "commit"
+)
+# What the activity files and graphs count.
+counted_types <- c("pr_opened", "pr_merged", "issue_opened", "issue_closed")
+
+new_activity <- function(day = character(), time = character(), repo = character(), type = character(),
+                         number = integer(), title = character(), url = character(), actor = character()) {
+  data.frame(
+    day = day, time = time, repo = repo, type = type, number = as.integer(number),
+    title = title, url = url, actor = actor
+  )
+}
+
+covers_repo <- function(sources, repo) {
+  tolower(repo) %in% tolower(sources) | paste0(tolower(dirname(repo)), "/*") %in% tolower(sources)
+}
+
+#' Collect an author's public GitHub activity
+#'
+#' Lists what the journal's author opened, merged and closed, and their commits, on
+#' their own calendar. No AI is involved: it is a fixed set of searches.
+#'
+#' Only the repositories in `sources.repos` of `colette.yml` are kept, and only when
+#' GitHub says that they are public, even if `owner/*` matches a private one that
+#' the user can see.
+#'
+#' An issue closed by someone else is listed as `issue_closed_by_other`, and is
+#' not counted as the author's. Merge commits are left out.
+#'
+#' @param journal A [journal()], or its path.
+#' @param from,to The first and last day, as dates or `"YYYY-MM-DD"`.
+#' @param api A function called like [gh::gh()].
+#' @return A data frame with one row per event: `day`, `time` (`"HH:MM"`), `repo`,
+#'   `type`, `number` (`NA` for a commit), `title`, `url` and `actor`.
+#' @export
+collect_activity <- function(journal, from = NULL, to = from, api = gh::gh) {
+  journal <- journal(journal)
+  config <- journal$config
+  from <- as.Date(from %||% journal_today(journal))
+  to <- as.Date(to %||% from)
+  if (from > to) cli::cli_abort("{.arg from} must not be after {.arg to}.")
+  if (!length(config$sources$repos)) {
+    cli::cli_abort(c(
+      "{.file colette.yml} lists no repository in {.field sources.repos}.",
+      i = "Only the repositories listed there are read."
+    ))
+  }
+  author <- config$author$github
+  window <- search_range(from, to, config$timezone)
+  visibility <- new.env()
+  kept <- function(repo) {
+    if (!covers_repo(config$sources$repos, repo)) return(FALSE)
+    if (is.null(visibility[[repo]])) visibility[[repo]] <- !is_private_repo(repo, api)
+    visibility[[repo]]
+  }
+  local <- function(time, format) format(time, format, tz = config$timezone)
+
+  items <- function(query, type, when) {
+    found <- search_github("issues", paste0("author:", author, " ", query, ":", window), api)
+    rows <- lapply(found, function(item) {
+      repo <- sub("^https://api[.]github[.]com/repos/", "", item$repository_url)
+      if (!kept(repo)) return(NULL)
+      time <- parse_github_time(when(item))
+      new_activity(
+        local(time, "%Y-%m-%d"), local(time, "%H:%M"), repo, type, item$number,
+        item$title, item$html_url, author
+      )
+    })
+    do.call(rbind, c(list(new_activity()), rows))
+  }
+  closed <- items("is:issue is:closed closed", "issue_closed", function(x) x$closed_at)
+  if (nrow(closed)) {
+    closed$actor <- mapply(closed_by, closed$repo, closed$number, MoreArgs = list(api = api), USE.NAMES = FALSE)
+    closed$type <- ifelse(tolower(closed$actor) %in% tolower(author), "issue_closed", "issue_closed_by_other")
+  }
+  commits <- lapply(
+    search_github("commits", paste0("author:", author, " author-date:", window), api),
+    function(commit) {
+      repo <- commit$repository$full_name
+      if (length(commit$parents) > 1L || !kept(repo)) return(NULL)
+      time <- parse_commit_time(commit$commit$author$date)
+      new_activity(
+        local(time, "%Y-%m-%d"), local(time, "%H:%M"), repo, "commit", NA_integer_,
+        strsplit(paste0(commit$commit$message, "\n"), "\n")[[1]][1], commit$html_url, author
+      )
+    }
+  )
+  activity <- do.call(rbind, c(
+    list(
+      items("is:pr created", "pr_opened", function(x) x$created_at),
+      items("is:pr is:merged merged", "pr_merged", function(x) x$pull_request$merged_at),
+      items("is:pr is:closed is:unmerged closed", "pr_closed", function(x) x$closed_at),
+      items("is:issue created", "issue_opened", function(x) x$created_at),
+      closed
+    ),
+    commits
+  ))
+  activity <- activity[order(activity$day, activity$repo, match(activity$type, event_types), activity$time), ]
+  rownames(activity) <- NULL
+  activity
+}
+
+# How many events of each type, per day and repository.
+count_by_repo <- function(activity) {
+  keys <- unique(activity[c("day", "repo")])
+  keys <- keys[order(keys$day, keys$repo), ]
+  for (type in event_types) {
+    keys[[type]] <- vapply(seq_len(nrow(keys)), function(i) {
+      sum(activity$day == keys$day[i] & activity$repo == keys$repo[i] & activity$type == type)
+    }, integer(1))
+  }
+  rownames(keys) <- NULL
+  keys
+}
+
+count_totals <- function(activity) {
+  stats::setNames(vapply(event_types, function(type) sum(activity$type == type), integer(1)), event_types)
+}
+
+# The collected activity of a day is kept outside the journal: the journal holds the
+# counts, and the list can be collected again.
+activity_file <- function(journal, date) data_file(journal, "activity", paste0(format(as.Date(date)), ".json"))
+
+read_activity <- function(journal, date) {
+  path <- activity_file(journal, date)
+  if (!file.exists(path)) return(NULL)
+  rows <- jsonlite::fromJSON(read_text(path))
+  if (!length(rows)) return(new_activity())
+  do.call(new_activity, as.list(rows[names(new_activity())]))
+}
+
+keep_activity <- function(journal, activity, from, to) {
+  for (day in format(seq(as.Date(from), as.Date(to), by = "day"))) {
+    write_text(
+      activity_file(journal, day),
+      jsonlite::toJSON(activity[activity$day == day, ], na = "null", pretty = TRUE)
+    )
+  }
+}
+
+#' Update a journal's activity files
+#'
+#' Collects the activity of a day and writes its counts to the journal:
+#'
+#' - `YYYY/MM/github-events.csv` and `YYYY/github-events.csv`: one row per day, numbered from the
+#'   start of the month or of the year, with `pr_opened`, `pr_merged`, `issue_opened` and
+#'   `issue_closed`;
+#' - `YYYY/github-events-by-repo.csv`: `day`, `repo`, `events` (the sum of those four) and
+#'   `commits`.
+#'
+#' A row says that the day was checked, so a day is never filled in with zeros without
+#' looking: when the files stop before `date`, the days in between are collected too, and the last day they
+#' have, which may not have been over when it was collected. Days
+#' before the first row of a file are not covered, and stay so.
+#'
+#' @inheritParams collect_activity
+#' @param date The day.
+#' @return The activity of `date`, as [collect_activity()] returns it, invisibly. The paths
+#'   written are in its `files` attribute.
+#' @export
+refresh_activity <- function(journal, date = NULL, api = gh::gh) {
+  journal <- journal(journal)
+  date <- as.Date(date %||% journal_today(journal))
+  if (date > journal_today(journal)) {
+    cli::cli_abort("{date} is in the future.")
+  }
+  files <- activity_files(date)
+  month_start <- as.Date(format(date, "%Y-%m-01"))
+  year_start <- as.Date(format(date, "%Y-01-01"))
+  yearly <- read_counts(journal, files$year)
+  monthly <- read_counts(journal, files$month)
+  from <- min(
+    if (is.null(monthly) && !is.null(yearly) && nrow(yearly)) {
+      # The month was passed over: start its file where the year's allows.
+      min(date, max(month_start, year_start + min(yearly$day) - 1))
+    } else {
+      first_missing(monthly, month_start, date)
+    },
+    first_missing(yearly, year_start, date)
+  )
+  activity <- collect_activity(journal, from, date, api)
+  # Everything is collected before anything is written.
+  days <- seq(from, date, by = "day")
+  counts <- data.frame(date = days)
+  for (type in counted_types) {
+    counts[[type]] <- vapply(format(days), function(d) sum(activity$day == d & activity$type == type), integer(1))
+  }
+  in_month <- counts[counts$date >= month_start, ]
+  write_counts(journal, files$month, merge_days(read_counts(journal, files$month), in_month, month_start))
+  write_counts(journal, files$year, merge_days(read_counts(journal, files$year), counts, year_start))
+
+  by_repo <- count_by_repo(activity)
+  by_repo <- data.frame(
+    day = as.integer(as.Date(by_repo$day) - year_start) + 1L,
+    repo = by_repo$repo,
+    events = as.integer(rowSums(by_repo[counted_types])),
+    commits = by_repo$commit
+  )
+  by_repo <- by_repo[by_repo$events > 0 | by_repo$commits > 0, ]
+  old <- read_counts(journal, files$repos)
+  if (!is.null(old)) {
+    by_repo <- rbind(old[!old$day %in% (as.integer(days - year_start) + 1L), names(by_repo)], by_repo)
+  }
+  write_counts(journal, files$repos, by_repo[order(by_repo$day, by_repo$repo), ])
+  keep_activity(journal, activity, from, date)
+  today <- activity[activity$day == format(date), ]
+  rownames(today) <- NULL
+  invisible(structure(today, files = unlist(files, use.names = FALSE)))
+}
+
+activity_files <- function(date) {
+  year <- format(as.Date(date), "%Y")
+  list(
+    month = file.path(year, format(as.Date(date), "%m"), "github-events.csv"),
+    year = file.path(year, "github-events.csv"),
+    repos = file.path(year, "github-events-by-repo.csv")
+  )
+}
+
+read_counts <- function(journal, path) {
+  file <- file.path(journal$root, path)
+  if (file.exists(file)) utils::read.csv(file)
+}
+
+write_counts <- function(journal, path, counts) {
+  lines <- utils::capture.output(utils::write.csv(counts, row.names = FALSE, quote = FALSE))
+  write_text(file.path(journal$root, path), paste0(paste(lines, collapse = "\n"), "\n"))
+}
+
+# The first day to collect so that a file has no hole up to `date`.
+first_missing <- function(counts, start, date) {
+  if (is.null(counts) || !nrow(counts)) return(date)
+  covered <- start + counts$day - 1
+  if (date < min(covered)) {
+    cli::cli_abort("The activity files start on {min(covered)}, after {date}.")
+  }
+  # The last row may have been written before its day was over: collect that day again.
+  min(max(covered), date)
+}
+
+merge_days <- function(old, new, start) {
+  new <- data.frame(day = as.integer(new$date - start) + 1L, new[counted_types])
+  merged <- rbind(if (!is.null(old)) old[!old$day %in% new$day, names(new)], new)
+  merged[order(merged$day), ]
+}
+
+# The activity as Markdown: what a model is given, and what the author can read.
+activity_markdown <- function(journal, activity, date) {
+  labels <- c(
+    pr_opened = "Pull requests opened", pr_merged = "Pull requests merged",
+    pr_closed = "Pull requests closed without merging", issue_opened = "Issues opened",
+    issue_closed = "Issues closed by the author",
+    issue_closed_by_other = "Issues closed by someone else (not counted)",
+    commit = "Commits (without merge commits)"
+  )
+  counts <- count_by_repo(activity)
+  table <- c(
+    "| Repository | PRs opened | merged | closed unmerged | issues opened | closed by the author | commits |",
+    "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+    sprintf(
+      "| %s | %d | %d | %d | %d | %d | %d |", counts$repo, counts$pr_opened, counts$pr_merged,
+      counts$pr_closed, counts$issue_opened, counts$issue_closed, counts$commit
+    )
+  )
+  lists <- unlist(lapply(names(labels), function(type) {
+    rows <- activity[activity$type == type, ]
+    items <- if (!nrow(rows)) {
+      "(none)"
+    } else if (type == "commit") {
+      sprintf("- %s %s [%s](%s)", rows$time, rows$repo, rows$title, rows$url)
+    } else {
+      by <- if (type == "issue_closed_by_other") sprintf(" (closed by @%s)", rows$actor) else ""
+      sprintf("- [%s#%d](%s) %s%s", rows$repo, rows$number, rows$url, rows$title, by)
+    }
+    c(paste("##", labels[[type]]), "", items, "")
+  }))
+  paste(c(
+    paste("# Activity of", format(as.Date(date))), "",
+    sprintf("@%s on GitHub, on the calendar of %s.", journal$config$author$github, journal$config$timezone), "",
+    "## By repository", "", table, "", lists
+  ), collapse = "\n")
+}
