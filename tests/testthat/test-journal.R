@@ -59,6 +59,10 @@ test_that("configuration mistakes are errors", {
   expect_error(local_journal(private = list(privacy = list(forbidden = "("))), "regular expression")
 })
 
+test_that("a co-author needs a name and an address", {
+  expect_error(local_journal(list(editorial = list(co_author = "Colette"))), "co_author")
+})
+
 test_that("a private setting in the public file is an error", {
   expect_error(local_journal(config = list(memory = list(path = "~/secret"))), "private setting")
 })

@@ -166,9 +166,9 @@ write_text <- function(file, text) {
 #' @noRd
 unsaved_path <- function(journal, period) data_file(journal, "unsaved", paste0(parse_period(period)$id, ".json"))
 
-keep_unsaved <- function(journal, period, text, hash) {
+keep_unsaved <- function(journal, period, text, hash, drafted = FALSE) {
   write_text(unsaved_path(journal, period), jsonlite::toJSON(
-    list(text = text, hash = hash, time = format(Sys.time(), "%Y-%m-%d %H:%M")),
+    list(text = text, hash = hash, drafted = drafted, time = format(Sys.time(), "%Y-%m-%d %H:%M")),
     auto_unbox = TRUE, null = "null"
   ))
 }
@@ -179,3 +179,10 @@ read_unsaved <- function(journal, period) {
 }
 
 forget_unsaved <- function(journal, period) unlink(unsaved_path(journal, period))
+
+# Pages saved with a draft of Colette's in them, until they are committed: that commit credits Colette. An empty file per
+# page, because the page may be published another day.
+drafted_path <- function(journal, period) data_file(journal, "drafted", parse_period(period)$id)
+keep_drafted <- function(journal, period) write_text(drafted_path(journal, period), "")
+forget_drafted <- function(journal, periods) for (period in periods) unlink(drafted_path(journal, period))
+was_drafted <- function(journal, periods) vapply(periods, function(p) file.exists(drafted_path(journal, p)), logical(1))

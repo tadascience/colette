@@ -100,6 +100,8 @@ graphs:
       repos: [ada/engine]
 editorial:
   conventions: [AGENTS.md]     # given to Colette with every draft
+  # credited in the commit of a page when you used a draft. Nobody is, without it
+  co_author: Colette <colette@example.org>
 publish:
   branch: main
   render: false                # true: render with Quarto first, and stop if it fails

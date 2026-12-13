@@ -20,7 +20,8 @@ graphs: see \code{\link[=publish_plan]{publish_plan()}}.}
 
 \item{message}{The commit message.}
 
-\item{agent}{An agent to credit as co-author, as \code{"Name <email>"}.}
+\item{agent}{An agent to credit as co-author, as \code{"Name <email>"}. By default, \code{editorial.co_author} in \code{colette.yml},
+when a draft was used in the application for one of the pages.}
 
 \item{progress}{A function called with a short text before each step.}
 }

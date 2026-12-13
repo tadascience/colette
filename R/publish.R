@@ -66,7 +66,8 @@ path_period <- function(path) {
 #' @param files Paths relative to the journal. By default, the changed pages, activity files and
 #'   graphs: see [publish_plan()].
 #' @param message The commit message.
-#' @param agent An agent to credit as co-author, as `"Name <email>"`.
+#' @param agent An agent to credit as co-author, as `"Name <email>"`. By default, `editorial.co_author` in `colette.yml`,
+#'   when a draft was used in the application for one of the pages.
 #' @param progress A function called with a short text before each step.
 #' @return A list, invisibly:
 #'   - `status`: `"published"`; `"committed"`, safe in a local commit and not pushed; `"blocked"`, stopped
@@ -112,6 +113,8 @@ publish_journal <- function(journal, files = NULL, message = NULL, agent = NULL,
     }
     progress("Committing")
     message <- message %||% default_message(files)
+    periods <- unlist(lapply(files, path_period))
+    if (is.null(agent) && any(was_drafted(journal, periods))) agent <- journal$config$editorial$co_author
     if (!is.null(agent)) message <- paste0(message, "\n\nCo-authored-by: ", agent)
     failed <- tryCatch({
       git(root, "add", "--", files)
@@ -119,6 +122,7 @@ publish_journal <- function(journal, files = NULL, message = NULL, agent = NULL,
       NULL
     }, colette_git_error = function(e) rlang::cnd_message(e))
     if (!is.null(failed)) return(outcome("blocked", failed))
+    forget_drafted(journal, periods)
   }
 
   if (!config$remote %in% git_lines(root, "remote")) {
