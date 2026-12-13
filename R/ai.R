@@ -1,4 +1,4 @@
-# The only file that calls a model.
+# The only file that calls a model, with ai-tools.R for the programs that do it for a plan.
 #
 # A task is a request, a list with `system`, `prompt` and `fields` (the names of the texts and flags wanted
 # back), and a function that applies the reply. Building and applying are ordinary functions, tested
@@ -14,7 +14,12 @@
 #'   model: anthropic            # or "ollama/<model>", "openai/<model>"...
 #' ```
 #'
-#' `ai.model` is passed to [ellmer::chat()] as it is, and ellmer finds the
+#' `claude-code` and `codex`, or `claude-code/<model>` and `codex/<model>`, run
+#' the program of that name, which you install and sign in to yourself: it can
+#' use a plan that you already have. It answers without tools, so it reads none
+#' of your files.
+#'
+#' Anything else is passed to [ellmer::chat()] as it is, and ellmer finds the
 #' credentials, usually in an environment variable. Most providers bill each
 #' request to the account that the key belongs to; a local model is free. What
 #' each reply used is kept in the private data, in `ai-usage.csv`, and the
@@ -33,17 +38,20 @@ ai_provider <- function(journal) {
   journal <- journal(journal)
   model <- journal$private$ai$model
   if (is.null(model)) return(NULL)
-  rlang::check_installed("ellmer", "to use AI features.")
+  model_ai(model, journal)
+}
+
+# Who answers, from the name of a model.
+model_ai <- function(model, journal) {
+  if (is_tool(sub("/.*$", "", model))) return(tool_ai(model, journal))
+  rlang::check_installed("ellmer", "to use this model.")
   ellmer_ai(model, journal)
 }
 
 ellmer_ai <- function(model, journal) {
   chat <- function(system) ellmer::chat(model, system_prompt = system, echo = "none")
-  # A reply that was paid for is not lost because it could not be counted.
   count <- function(asked) {
-    tryCatch(log_usage(journal, sub("/.*$", "", model), asked), error = function(e) {
-      cli::cli_warn("Could not count what the model used: {error_text(e)}")
-    })
+    count_usage(log_chat(journal, sub("/.*$", "", model), asked))
   }
   structure(list(
     name = model,

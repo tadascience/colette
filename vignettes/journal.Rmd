@@ -113,7 +113,7 @@ The rest is private, in a file outside the journal. `private_config_path("~/jour
 
 ```yaml
 ai:
-  model: anthropic             # anything ellmer::chat() accepts
+  model: anthropic             # or claude-code, codex, or what ellmer::chat() accepts
 memory:
   path: ~/private/editorial    # where interview records go
   commit: true
@@ -128,13 +128,21 @@ privacy:
 
 ## Colette, the AI editor
 
-Colette needs the ellmer package and a model:
+Choose *Set up AI* in the application. There are three ways:
 
-```{r}
+- **A plan that you already have**, with [Claude Code](https://code.claude.com/docs/en/setup) or
+  [Codex](https://learn.chatgpt.com/docs/codex/cli). Install the program and sign in to it. Colette runs it without tools: it
+  cannot read your files, and it is not given your own instructions.
+- **A key** for Anthropic, OpenAI, Google or Mistral. The service charges each request to the account of the key, apart from any plan.
+- **A model on your computer**, with [Ollama](https://ollama.com/download).
+
+Keys and local models need the ellmer package:
+
+```r
 pak::pak("ellmer")
 ```
 
-Then choose *Set up AI* in the application: it says which services it finds a key for, and what the others need. Keys stay in
+The application says which services it finds a key for, and what the others need. Keys stay in
 environment variables, such as `ANTHROPIC_API_KEY` in `~/.Renviron`. You can also set `ai.model` yourself, as above. Most providers bill each request. A local model, such as
 `ollama/<model>`, does not, and keeps what you say on your computer. colette sends a request only when you click a button that
 asks for one.

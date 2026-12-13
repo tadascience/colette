@@ -54,7 +54,7 @@ tell <- function(text, type = "message", session = shiny::getDefaultReactiveDoma
 }
 
 # `connect` makes a provider from the name of a model.
-app_server <- function(journal, ai, api, connect = function(model) ellmer_ai(model, journal)) {
+app_server <- function(journal, ai, api, connect = function(model) model_ai(model, journal)) {
   force(journal)
   force(api)
   force(connect)
@@ -493,10 +493,7 @@ app_server <- function(journal, ai, api, connect = function(model) ellmer_ai(mod
     })
     open_setup <- function() {
       failure(NULL)
-      shiny::showModal(if (requireNamespace("ellmer", quietly = TRUE)) setup_ai_dialog(ai()$name) else shiny::modalDialog(
-        title = "Set up AI", "Colette reaches AI services with the ellmer package. Install it in R, then come back here:",
-        htmltools::tags$pre("pak::pak(\"ellmer\")")
-      ))
+      shiny::showModal(setup_ai_dialog(ai()$name))
     }
     shiny::observeEvent(input$setup_ai, open_setup())
     shiny::observeEvent(input$setup_ai_here, open_setup())
@@ -509,14 +506,21 @@ app_server <- function(journal, ai, api, connect = function(model) ellmer_ai(mod
       looked()
       if (identical(input$ai_service, "ollama")) local_models()
     })
+    program <- shiny::reactive({
+      looked()
+      if (is_tool(input$ai_service)) tool_status(input$ai_service)
+    })
     output$ai_details <- shiny::renderUI({
       looked()
-      service_view(shiny::req(input$ai_service), shiny::isolate(ai()$name), ollama())
+      service_view(shiny::req(input$ai_service), shiny::isolate(ai()$name), ollama(), program())
     })
     output$ai_connect_button <- shiny::renderUI({
       looked()
       service <- shiny::req(input$ai_service)
-      ready <- if (service == "ollama") length(ollama()) > 0L else has_key(ai_services[[service]])
+      ready <- if (is_tool(service)) isTRUE(program()$signed_in)
+        else if (!has_ellmer()) FALSE
+        else if (service == "ollama") length(ollama()) > 0L
+        else has_key(ai_services[[service]])
       shiny::actionButton("ai_connect", if (trying()) "Connecting\u2026" else "Connect", class = "btn-primary", disabled = !ready || trying())
     })
     output$ai_result <- shiny::renderUI({
