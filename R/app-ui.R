@@ -22,7 +22,7 @@ app_ui <- function(journal, journals = list(journal)) {
       id = "tab", full_screen = TRUE,
       bslib::nav_panel("Write", value = "write", write_ui()),
       bslib::nav_panel("Activity", value = "activity", scrolling(activity_ui())),
-      bslib::nav_panel("Interview", value = "interview", scrolling(shiny::uiOutput("interview_graph"), shiny::uiOutput("interview"))),
+      bslib::nav_panel("Interview", value = "interview", scrolling(shiny::uiOutput("interview_gaps"), shiny::uiOutput("interview_graph"), shiny::uiOutput("interview"))),
       bslib::nav_panel("Graphs", value = "graphs", scrolling(graphs_ui()))
     )
   )
@@ -42,7 +42,7 @@ journal_names <- function(journal, journals) {
     here <- j$root == journal$root
     htmltools::a(
       class = if (here) "here", `aria-current` = if (here) "page",
-      href = paste0("?journal=", utils::URLencode(journal_id(j$root), reserved = TRUE)),
+      href = journal_address(j),
       j$config$title, visibility_badge(j)
     )
   }))
@@ -291,7 +291,7 @@ activity_view <- function(journal, activity) {
   )
 }
 
-interview_view <- function(journal, interview, others, has_ai, busy) {
+interview_view <- function(journal, interview, others, has_ai, busy, dispatch = NULL) {
   heading <- if (nrow(others) > 1L) {
     htmltools::div(class = "d-flex gap-2 mb-3", lapply(others$id, function(id) {
       value_button("interview_id", id, sub("^.{11}", "", id), class = paste(
@@ -326,7 +326,8 @@ interview_view <- function(journal, interview, others, has_ai, busy) {
         "Your answers are sent to the AI provider, off the record included. The marks decide what is written down afterwards: ",
         "public answers may be quoted in the journal, internal ones stay in the private record, ",
         "and off-record ones are left out of it.",
-        if (is_private(journal)) " This journal is private: here, public means that it may be quoted in this journal, and nowhere else."
+        if (dispatches(journal)) " This one interview serves several journals: at the end, you choose what goes to each. Internal answers can go to private journals only."
+        else if (is_private(journal)) " This journal is private: here, public means that it may be quoted in this journal, and nowhere else."
       ),
       start("Start", "btn-primary")
     ))
@@ -364,11 +365,14 @@ interview_view <- function(journal, interview, others, has_ai, busy) {
     )
   } else if (interview$finished) {
     if (length(answers_of(interview))) {
-      htmltools::div(
-        class = "d-flex gap-2 align-items-center",
+      htmltools::tagList(dispatch, htmltools::div(
+        class = "d-flex gap-2 align-items-center flex-wrap",
+        if (!is.null(dispatch)) shiny::actionButton("interview_dispatch", "Let Colette sort the answers", disabled = !has_ai),
         shiny::actionButton("interview_record", "Write the record", class = "btn-primary"),
-        htmltools::span(class = "text-secondary", "Check the marks first: they are final once it is written.")
-      )
+        htmltools::span(class = "text-secondary", paste(
+          if (is.null(dispatch)) "Check the marks first: they are" else "Check the marks and what goes where: both are", "final once it is written."
+        ))
+      ))
     } else {
       start("New interview", "btn-outline-primary")
     }

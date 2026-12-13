@@ -27,4 +27,7 @@ itself.
 \details{
 The answers marked public are also written to \verb{interviews/<id>.public.json}, without their questions, which may repeat
 something private. Only those can reach the journal.
+
+When the journal dispatches its interviews to others, the passages are those kept in \code{interview$passages} instead, each
+written in the memory of its journal. See \code{\link[=suggest_dispatch]{suggest_dispatch()}}. Without it, nothing leaves this journal.
 }
