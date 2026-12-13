@@ -12,7 +12,7 @@ write_activity_graphs(journal, period)
 \arguments{
 \item{journal}{A \code{\link[=journal]{journal()}}, or its path.}
 
-\item{period}{A month (\code{"2026-12"}), a quarter (\code{"2026-Q4"}) or a year (\code{"2026"}).}
+\item{period}{A month (\code{"2026-12"}) or a year (\code{"2026"}).}
 }
 \value{
 \code{plot_activity()} returns a list: \code{streak}, a \code{\link[grid:grid.grob]{grid::grob()}}, and its \code{height} in inches.

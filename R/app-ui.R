@@ -146,11 +146,11 @@ calendar_ui <- function(journal, month, selected, entries, unsaved, today) {
   )
 }
 
-# Day, month, quarter or year, and the one before or after. `day` is where to go back to.
+# Day, month or year, and the one before or after. `day` is where to go back to.
 period_nav <- function(period, day, today) {
   kind <- parse_period(period)$kind
   later <- step_period(period, 1)
-  kinds <- c("day", "month", "quarter", "year")
+  kinds <- c("day", "month", "year")
   htmltools::div(
     class = "d-flex gap-2", role = "navigation", `aria-label` = "Period",
     htmltools::div(class = "btn-group", lapply(kinds, function(k) {

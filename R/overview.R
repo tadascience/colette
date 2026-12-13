@@ -1,7 +1,7 @@
-# What a month, a quarter or a year is written from: the pages below it, the counts in the activity files, and what
+# What a month or a year is written from: the pages below it, the counts in the activity files, and what
 # the author said and cleared. Gathering is done here, without a model.
 
-# The pages an overview is built on: days for a month, months for a quarter or a year.
+# The pages an overview is built on: days for a month, months for a year.
 periods_below <- function(p, until) {
   last <- min(p$last, until)
   if (last < p$first) return(character())
@@ -13,18 +13,17 @@ link_below <- function(journal, p, below) {
   path <- page_path(journal, below)
   switch(p$kind,
     month = basename(path),
-    quarter = file.path("..", basename(dirname(path)), basename(path)),
     year = file.path(basename(dirname(path)), basename(path))
   )
 }
 
-#' Gather what happened in a month, a quarter or a year
+#' Gather what happened in a month or a year
 #'
 #' Puts together what an overview is written from. Nothing is collected from GitHub and no AI is involved: it reads the
 #' journal's pages and activity files, and the interview answers marked public.
 #'
 #' @param journal A [journal()], or its path.
-#' @param period A month (`"2026-12"`), a quarter (`"2026-Q4"`) or a year (`"2026"`).
+#' @param period A month (`"2026-12"`) or a year (`"2026"`).
 #' @return A list:
 #'   - `pages`: a row per page below, days for a month and months otherwise. `period`, `path`, `exists`,
 #'     `status` (`"draft"`, `"edited"`, `"revised"` since it was edited, or `NA`), `summary` (one line), `entries`,
@@ -38,7 +37,7 @@ link_below <- function(journal, p, below) {
 gather_period <- function(journal, period) {
   journal <- journal(journal)
   p <- parse_period(period)
-  if (p$kind == "day") cli::cli_abort("Choose a month, a quarter or a year. For a day, use {.fn collect_activity}.")
+  if (p$kind == "day") cli::cli_abort("Choose a month or a year. For a day, use {.fn collect_activity}.")
   files <- activity_files(p$first)
   start <- as.Date(paste0(p$year, "-01-01"))
   within <- function(path) {
@@ -126,7 +125,7 @@ first_sentence <- function(text, heading = NULL, n = 100L) {
 
 #' Start an overview from what was gathered
 #'
-#' Writes a plain first version of the overview of a month, a quarter or a year, without AI: its counts, its graphs
+#' Writes a plain first version of the overview of a month or a year, without AI: its counts, its graphs
 #' when they have been drawn, and a linked line for each page below. The story is left to write.
 #'
 #' @inheritParams gather_period
@@ -172,7 +171,7 @@ graph_alt <- function(period) paste("Repositories with journal entries in", peri
 
 # ---- what a model is given ----
 
-# The pages to read in full. A quarter or a year is told from its months; a month without an overview, from its days.
+# The pages to read in full. A year is told from its months; a month without an overview, from its days.
 # The last entry is always there, for what is still open.
 overview_sources <- function(journal, p) {
   entries <- list_entries(journal)

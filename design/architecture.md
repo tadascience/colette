@@ -9,7 +9,7 @@ and are the ones to look at first.
 | Piece | State | What happens to it |
 | --- | --- | --- |
 | Python CLI (`investigate`, `interview`, `daily`, `note`, `auth`) | Works, 107 tests | Replaced. Its rules are ported, see below |
-| Journal layout: `YYYY/MM/YYYY-MM-DD.md`, `YYYY/MM/index.md`, `YYYY/Qn/`, `YYYY/` | Stable, documented in the journal's README | Adopted as the data model |
+| Journal layout: `YYYY/MM/YYYY-MM-DD.md`, `YYYY/MM/index.md`, `YYYY/` | Stable, documented in the journal's README | Adopted as the data model |
 | `tools/plot-activity.R` in the journal | Works. Author, colours, workstreams and renamed repositories are hard-coded | Extracted into package functions. Those four become configuration |
 | `github-events.csv`, `github-events-by-repo.csv` | Filled in by agents, by hand | Written by the package from collected activity |
 | Persona (principles, methods, interview format) | Plain Markdown | Read from a directory named in the configuration. The package ships a short generic one |

@@ -2,14 +2,14 @@
 % Please edit documentation in R/overview.R
 \name{gather_period}
 \alias{gather_period}
-\title{Gather what happened in a month, a quarter or a year}
+\title{Gather what happened in a month or a year}
 \usage{
 gather_period(journal, period)
 }
 \arguments{
 \item{journal}{A \code{\link[=journal]{journal()}}, or its path.}
 
-\item{period}{A month (\code{"2026-12"}), a quarter (\code{"2026-Q4"}) or a year (\code{"2026"}).}
+\item{period}{A month (\code{"2026-12"}) or a year (\code{"2026"}).}
 }
 \value{
 A list:

@@ -96,7 +96,7 @@ ai_benefits <- function() {
       class = "mb-2",
       item("Interview you", " about your day: why you did things, what was hard, what comes next."),
       item("Suggest a summary", ", or a whole entry, from your activity, your notes and what you said."),
-      item("Tell a longer story", ": the overview of a month, a quarter or a year.")
+      item("Tell a longer story", ": the overview of a month or a year.")
     ),
     htmltools::p(class = "mb-0", "You decide what goes in. They are asked only when you click, and never change your own words.")
   )

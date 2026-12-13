@@ -364,7 +364,7 @@ app_server <- function(journal, ai, api, connect = function(model) model_ai(mode
 
     output$graph_periods <- shiny::renderUI({
       p <- parse_period(state$period)
-      choices <- unique(c(if (p$kind == "day") p$id, if (p$kind != "year") c(if (p$kind != "quarter") month_of(p$first), quarter_of(p$first)), p$year))
+      choices <- unique(c(if (p$kind == "day") p$id, if (p$kind != "year") month_of(p$first), p$year))
       names(choices) <- vapply(choices, period_title, "")
       shiny::radioButtons("graph_period", NULL, choices, inline = TRUE)
     })

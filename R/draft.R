@@ -4,11 +4,11 @@
 #' it is checked, returned, and never written to the journal. Use [write_page()] to keep it.
 #'
 #' It is written from what may be published: the collected activity, the notes already in the page, the journal, and the interview answers
-#' marked public. The overview of a month is written from its entries; that of a quarter or a year from the overviews of its
+#' marked public. The overview of a month is written from its entries; that of a year from the overviews of its
 #' months, and from the entries of a month that has none. See [gather_period()]. The interview records are not given to the model.
 #'
 #' @param journal A [journal()], or its path.
-#' @param period A day, or a month, quarter or year for an overview.
+#' @param period A day, or a month or year for an overview.
 #' @param what `"summary"`, to write only the summary section of an entry and leave the rest alone, or `"page"`.
 #' @param current The page as it is now. By default, the file.
 #' @param ai What [ai_provider()] returns.
