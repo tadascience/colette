@@ -7,8 +7,8 @@
 #' @section Layout:
 #' - `YYYY/MM/YYYY-MM-DD.md`: a day's entry.
 #' - `YYYY/MM/index.md`, `YYYY/Qn/index.md`, `YYYY/index.md`: overviews.
-#' - `github-events.csv`, `activity.png`, `github-volume.png`: the activity
-#'   of a period and its graphs, which can be regenerated.
+#' - `github-events.csv`, `activity.png`: the activity
+#'   of a period and its graph, which can be regenerated.
 #'
 #' @param path The journal's directory, holding `colette.yml`.
 #' @return An object of class `colette_journal`.

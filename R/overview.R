@@ -143,8 +143,8 @@ scaffold_overview <- function(journal, period, gathered = gather_period(journal,
     count_phrase(counts[["issue_opened"]], "issue opened", "issues opened"),
     count_phrase(counts[["issue_closed"]], "issue closed", "issues closed")
   ))
-  graphs <- graph_files(p$id)
-  drawn <- all(file.exists(file.path(journal$root, graphs)))
+  graph <- graph_file(p$id)
+  drawn <- file.exists(file.path(journal$root, graph))
   pages <- gathered$pages[gathered$pages$exists, ]
   label <- if (p$kind == "month") substr(pages$period, 9, 10) else month.name[as.integer(substr(pages$period, 6, 7))]
   mark <- c(edited = " \u270e", revised = " \u270e*")[pages$status]
@@ -155,7 +155,7 @@ scaffold_overview <- function(journal, period, gathered = gather_period(journal,
     paste("#", period_title(p$id)),
     "## Activity",
     if (nzchar(line)) paste0(line, "."),
-    if (drawn) sprintf("![%s](%s)", graph_alt(p$id), basename(graphs)),
+    if (drawn) sprintf("![%s](%s)", graph_alt(p$id), basename(graph)),
     if (nrow(pages)) c(
       if (p$kind == "month") "## Daily summaries" else "## Monthly summaries",
       if (any(nzchar(mark))) sprintf(
@@ -168,10 +168,7 @@ scaffold_overview <- function(journal, period, gathered = gather_period(journal,
   text
 }
 
-graph_alt <- function(period) c(
-  paste("Repositories with journal entries in", period_title(period)),
-  paste("Number of issue and pull request events in", period_title(period))
-)
+graph_alt <- function(period) paste("Repositories with journal entries in", period_title(period))
 
 # ---- what a model is given ----
 
