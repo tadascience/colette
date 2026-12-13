@@ -33,6 +33,7 @@ remote and a fake GitHub, and `custom_ai()` makes a fake model. The test in a br
 - Activity comes only from the repositories in `sources.repos`. There is no default of "everything". Only a journal with
   `visibility: private` reads private ones: any other keeps those that GitHub says are public, and an unknown visibility is an error.
 - A journal that declares its `visibility` is pushed only when GitHub confirms it.
+- Only a journal declared public gets a website, and its workflow does nothing in a private repository: GitHub Pages can be read by anybody.
 - Nothing about a public journal uses anything from a private one, even when both are open: each server function is given one
   journal, and a private journal's interview records have their own directory in the memory. The one way out is a passage of an
   interview that the person chose for that journal.

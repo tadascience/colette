@@ -2,6 +2,7 @@
 
 S3method(print,colette_ai)
 S3method(print,colette_journal)
+export(add_website)
 export(ai_provider)
 export(ask_question)
 export(check_page)

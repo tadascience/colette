@@ -1,0 +1,40 @@
+# Makes the website again each time the journal is published, and puts it on GitHub Pages.
+# In the repository's settings, Pages must have "GitHub Actions" as its source.
+name: Website
+
+on:
+  push:
+    branches: [{{branch}}]
+  workflow_dispatch:
+
+concurrency:
+  group: website
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  website:
+    # The pages of a private repository can be public: a journal that became private has no website. A fork has none either.
+    if: ${{ !github.event.repository.private && !github.event.repository.fork && github.ref_name == {{branch_expression}} }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: quarto-dev/quarto-actions/setup@v2
+        with:
+          version: 1.11.9
+      - run: quarto render
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v5
