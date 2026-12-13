@@ -19,6 +19,7 @@ max_questions <- 4L
 #' @param period A day or a month.
 #' @param interview What one of these functions returned.
 #' @param ai What [ai_provider()] returns.
+#' @param api A function called like [gh::gh()]. A private journal asks GitHub whether it still is, before a model is given anything.
 #' @param text The answer. An empty one skips the question, and in `change_answer()` removes what was said.
 #' @param turn Which of the `turns` to change.
 #' @param again Start over when there is an interview already. The one before is kept next to it, and is not used any more.
@@ -71,10 +72,10 @@ answers <- function(journal, period) answers_of(read_interview(journal, period))
 
 #' @rdname interview
 #' @export
-ask_question <- function(journal, interview, ai = ai_provider(journal)) {
+ask_question <- function(journal, interview, ai = ai_provider(journal), api = gh::gh) {
   journal <- journal(journal)
   need_ai(ai)
-  receive_question(journal, interview, run_request(ai, question_request(journal, interview)))
+  receive_question(journal, interview, run_request(ai, question_request(journal, interview, api)))
 }
 
 #' @rdname interview
@@ -116,8 +117,8 @@ transcript <- function(journal, interview) {
   }, ""), collapse = "\n\n")
 }
 
-question_request <- function(journal, interview) {
-  check_reviewed(journal)
+question_request <- function(journal, interview, api = gh::gh) {
+  check_reviewed(journal, api)
   if (interview$finished) cli::cli_abort("The interview is finished.")
   if (waiting_for_answer(interview)) cli::cli_abort("The last question has no answer yet.")
   p <- parse_period(interview$period)

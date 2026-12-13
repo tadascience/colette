@@ -12,15 +12,16 @@
 #' @param period A day or a month.
 #' @param current The page as it is now. By default, the file. A page that does not exist is started first.
 #' @param ai What [ai_provider()] returns.
+#' @param api A function called like [gh::gh()]. A private journal asks GitHub whether it still is, before a model is given anything.
 #' @return A list: `text`, the whole page with the draft in it; `note`, what Colette says they did;
 #'   `problems`, what [check_page()] found; and `usable`, `FALSE` when a problem is blocking, for
 #'   example when the author's own words were changed.
 #' @export
-draft_page <- function(journal, period, current = NULL, ai = ai_provider(journal)) {
+draft_page <- function(journal, period, current = NULL, ai = ai_provider(journal), api = gh::gh) {
   journal <- journal(journal)
   need_ai(ai)
   base <- draft_base(journal, period, current %||% read_page(journal, period)$text)
-  receive_draft(journal, period, base, run_request(ai, draft_request(journal, period, base)))
+  receive_draft(journal, period, base, run_request(ai, draft_request(journal, period, base, api)))
 }
 
 # A first version of a page, without AI.
@@ -35,8 +36,8 @@ draft_base <- function(journal, period, current) {
   if (parse_period(period)$kind == "month") complete_days(journal, period, current) else current
 }
 
-draft_request <- function(journal, period, base) {
-  check_reviewed(journal)
+draft_request <- function(journal, period, base, api = gh::gh) {
+  check_reviewed(journal, api)
   p <- parse_period(period)
   daily <- p$kind == "day"
   author <- journal$config$author$short_name

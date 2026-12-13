@@ -138,11 +138,9 @@ publish_journal <- function(journal, files = NULL, message = NULL, agent = NULL,
     return(outcome("committed", sprintf("The journal has no remote called \u201c%s\u201d to push to.", config$remote)))
   }
   progress("Fetching")
-  fetched <- git(root, "fetch", "--quiet", config$remote, error = FALSE)
-  if (!fetched$ok) {
-    return(outcome("committed", paste("Could not reach the remote repository.", trimws(fetched$stderr))))
-  }
   upstream <- paste0(config$remote, "/", config$branch)
+  fetched <- fetch_branch(root, config$remote, config$branch)
+  if (!is.null(fetched)) return(outcome("committed", paste("Could not reach the remote repository.", fetched)))
   if (has_ref(root, upstream)) {
     distance <- ahead_behind(root, upstream)
     if (distance[["ahead"]] == 0L && distance[["behind"]] == 0L) return(outcome("unchanged"))
@@ -188,6 +186,20 @@ visibility_problem <- function(journal, api) {
 default_message <- function(files) {
   periods <- unlist(lapply(files, path_period))
   if (length(periods)) paste("Journal:", paste(periods, collapse = ", ")) else "Journal: update activity"
+}
+
+# Makes `remote/branch` what it is there now. NULL when it worked, or why not. A plain fetch keeps a branch that was deleted there, perhaps to
+# take something out of its history: the commits that a push would bring back must be checked like new ones.
+fetch_branch <- function(root, remote, branch) {
+  there <- git(root, "ls-remote", "--exit-code", remote, paste0("refs/heads/", branch), error = FALSE)
+  tracking <- paste0("refs/remotes/", remote, "/", branch)
+  if (identical(there$status, 2L)) {
+    if (has_ref(root, tracking)) git(root, "update-ref", "-d", tracking)
+    return(NULL)
+  }
+  if (!there$ok) return(trimws(there$stderr))
+  fetched <- git(root, "fetch", "--quiet", remote, sprintf("+refs/heads/%s:%s", branch, tracking), error = FALSE)
+  if (!fetched$ok) trimws(fetched$stderr)
 }
 
 # NULL when it worked, or why not. Leaves the branch as it was when it did not.

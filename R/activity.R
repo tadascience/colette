@@ -123,7 +123,15 @@ collect_activity <- function(journal, from = NULL, to = from, api = gh::gh, prog
   ))
   activity <- activity[order(activity$day, activity$repo, match(activity$type, event_types), activity$time), ]
   rownames(activity) <- NULL
-  activity
+  structure(activity, private_too = private_too)
+}
+
+# Collecting takes a while, and the journal may have been found public meanwhile, in another window. What was read as for a private one is
+# then dropped, before anything is written.
+check_still_private <- function(journal, activity) {
+  if (isTRUE(attr(activity, "private_too")) && !reads_private(journal)) {
+    cli::cli_abort("The journal is not private any more: what was being collected for it is dropped. Collect again.")
+  }
 }
 
 # How many events of each type, per day and repository.
@@ -243,6 +251,7 @@ refresh_activity <- function(journal, date = NULL, api = gh::gh, progress = func
   )
   activity <- collect_activity(journal, from, date, api, progress)
   # Everything is collected before anything is written.
+  check_still_private(journal, activity)
   days <- seq(from, date, by = "day")
   counts <- data.frame(date = days)
   for (type in counted_types) {
@@ -286,6 +295,7 @@ look_up <- function(journal, period, api = gh::gh, progress = function(done, tex
   ends <- c(last(files$year, format(date, "%Y-01-01")), last(files$month, format(date, "%Y-%m-01")))
   if (!length(ends) || all(ends <= date)) return(invisible(refresh_activity(journal, date, api, progress)))
   activity <- collect_activity(journal, date, date, api, progress)
+  check_still_private(journal, activity)
   keep_activity(journal, activity, date, date)
   invisible(activity)
 }

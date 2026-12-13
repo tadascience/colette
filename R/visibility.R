@@ -78,8 +78,9 @@ reads_private <- function(journal) {
 }
 
 # The pages and the counts of a journal that was private may name private repositories. A model gets nothing of them until the author has
-# looked, or GitHub says again that the journal is private.
-check_reviewed <- function(journal) {
+# looked, or GitHub says again that the journal is private. Asked each time: it may have changed while the application is open.
+check_reviewed <- function(journal, api) {
+  if (is_private(journal)) journal_visibility(journal, api)
   if (is_exposed(journal)) cli::cli_abort(c(
     "This journal was private, and is public now: Colette reads nothing of it until you have checked it.",
     i = "Then say so in the application, or with {.fn accept_public}."

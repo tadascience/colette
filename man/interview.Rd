@@ -14,7 +14,7 @@ start_interview(journal, period = NULL, again = FALSE)
 
 read_interview(journal, period)
 
-ask_question(journal, interview, ai = ai_provider(journal))
+ask_question(journal, interview, ai = ai_provider(journal), api = gh::gh)
 
 give_answer(journal, interview, text = "")
 
@@ -32,6 +32,8 @@ end_interview(journal, interview)
 \item{interview}{What one of these functions returned.}
 
 \item{ai}{What \code{\link[=ai_provider]{ai_provider()}} returns.}
+
+\item{api}{A function called like \code{\link[gh:gh]{gh::gh()}}. A private journal asks GitHub whether it still is, before a model is given anything.}
 
 \item{text}{The answer. An empty one skips the question, and in \code{change_answer()} removes what was said.}
 

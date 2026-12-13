@@ -297,3 +297,25 @@ test_that("a journal that became public is told at once, even when nothing is to
     expect_false(is_exposed(j))
   })
 })
+
+test_that("a journal that becomes public while it is open stops the interview, and says so", {
+  j <- local_journal(git = TRUE)
+  local_remote(j)
+  private <- fake_github(private = "ada/log")
+  public <- fake_github()
+  open <- FALSE
+  api <- function(...) if (open) public(...) else private(...)
+  shiny::testServer(app_server(j, author(), api), {
+    settle(session, state)
+    open <<- TRUE
+    session$setInputs(open_interview = 1)
+    settle(session, state)
+    expect_equal(questions_asked(state$interview), 0L)
+    expect_match(output$exposed$html, "whole history")
+    session$setInputs(accept_public = 1)
+    settle(session, state)
+    session$setInputs(interview_continue = 1)
+    settle(session, state)
+    expect_equal(questions_asked(state$interview), 1L)
+  })
+})

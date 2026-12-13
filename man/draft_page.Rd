@@ -4,7 +4,13 @@
 \alias{draft_page}
 \title{Ask for a draft}
 \usage{
-draft_page(journal, period, current = NULL, ai = ai_provider(journal))
+draft_page(
+  journal,
+  period,
+  current = NULL,
+  ai = ai_provider(journal),
+  api = gh::gh
+)
 }
 \arguments{
 \item{journal}{A \code{\link[=journal]{journal()}}, or its path.}
@@ -14,6 +20,8 @@ draft_page(journal, period, current = NULL, ai = ai_provider(journal))
 \item{current}{The page as it is now. By default, the file. A page that does not exist is started first.}
 
 \item{ai}{What \code{\link[=ai_provider]{ai_provider()}} returns.}
+
+\item{api}{A function called like \code{\link[gh:gh]{gh::gh()}}. A private journal asks GitHub whether it still is, before a model is given anything.}
 }
 \value{
 A list: \code{text}, the whole page with the draft in it; \code{note}, what Colette says they did;

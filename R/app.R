@@ -343,6 +343,11 @@ app_server <- function(journal, ai, api, connect = model_ai) {
 
     # Runs a request, then `done(reply)`. The application answers to other clicks while the model writes.
     think <- function(request, doing, done) {
+      # Made before anything says that Colette is busy. When it fails, the journal may have been found public: the page says so.
+      tryCatch(force(request), error = function(e) {
+        changed()
+        stop(e)
+      })
       state$busy <- doing
       answer <- promises::then(run_request_async(ai(), request), function(reply) {
         state$busy <- ""
@@ -377,7 +382,7 @@ app_server <- function(journal, ai, api, connect = model_ai) {
     go_on <- function(interview) {
       state$interview <- interview
       if (interview$finished) return(draft())
-      think(question_request(journal, interview), "Colette is thinking\u2026", function(reply) {
+      think(question_request(journal, interview, api), "Colette is thinking\u2026", function(reply) {
         interview <- receive_question(journal, interview, reply)
         # The page may have changed meanwhile: the interview is in its file, and is found there.
         if (state$period != interview$period) return()
@@ -425,7 +430,7 @@ app_server <- function(journal, ai, api, connect = model_ai) {
       period <- state$period
       current <- state$text
       base <- draft_base(journal, period, current)
-      think(draft_request(journal, period, base), "Colette is writing\u2026", function(reply) {
+      think(draft_request(journal, period, base, api), "Colette is writing\u2026", function(reply) {
         if (state$period != period) {
           return(tell(sprintf("The draft for %s is dropped: you moved to another page. Ask for it again there.", period_title(period)), "warning", session))
         }

@@ -178,3 +178,28 @@ test_that("what a private journal collected is not seen once its repository is g
   journal_visibility(j, github())
   expect_true(is_exposed(j))
 })
+
+test_that("a private journal asks GitHub again before a model is given anything", {
+  j <- local_journal(git = TRUE)
+  local_mocked_bindings(journal_repos = function(...) "ada/log")
+  refresh_activity(j, day, github("private"))
+  ai <- scripted_ai(asks("Why?"))
+  talk <- start_interview(j, day)
+  expect_error(ask_question(j, talk, ai, function(...) stop("offline")), class = "colette_visibility")
+  expect_error(ask_question(j, talk, ai, github()), "until you have checked")
+  expect_error(draft_page(j, day, entry(), ai, github()), "until you have checked")
+  expect_null(ai$seen$requests)
+})
+
+test_that("what is being collected for a private journal is dropped when it turns out to be public", {
+  j <- local_journal(git = TRUE)
+  local_mocked_bindings(journal_repos = function(...) "ada/log")
+  accepted <- FALSE
+  meanwhile <- function(done, text) if (!accepted) {
+    accepted <<- TRUE
+    accept_public(j, github())
+  }
+  expect_error(refresh_activity(j, day, github("private"), meanwhile), "not private any more")
+  expect_null(read_activity(j, day))
+  expect_false(dir.exists(file.path(j$root, "2026")))
+})
