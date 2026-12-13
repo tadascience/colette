@@ -69,3 +69,24 @@
 .colette-dispatch legend { float: none; width: auto; margin: 0; padding: 0 .3rem; font-size: .95rem; }
 .colette-dispatch .passage { display: flex; gap: .6rem; align-items: baseline; padding: .2rem 0; }
 .colette-dispatch .passage span { white-space: pre-wrap; }
+/* The day and its interview: one thing at a time, on one screen. */
+.colette-day { max-width: 72rem; margin: 0 auto; }
+.colette-day .colette-graph { text-align: center; }
+.colette-day .missing, .colette-day .totals { margin-bottom: 1rem; }
+/* What is above and below the graph is about 27rem: it shrinks before the button leaves the screen. */
+.colette-day .colette-graph img { max-height: max(10rem, calc(100vh - 27rem)); }
+.colette-asks { display: flex; gap: 1.1rem; max-width: 52rem; margin: 1rem auto; }
+.colette-asks > img { flex: 0 0 auto; }
+.colette-asks .question { font-size: 1.2rem; line-height: 1.45; white-space: pre-wrap; max-height: 34vh; overflow: auto; }
+.modal .colette-graph { text-align: center; }
+.modal .colette-graph img { max-height: calc(100vh - 28rem); }
+/* In a long list, the buttons stay in sight. */
+.colette-asks .decide { position: sticky; bottom: -1rem; padding: .7rem 0 1.2rem; background: var(--bs-body-bg); }
+.colette-asks .summary { white-space: pre-wrap; }
+.colette-asks textarea { resize: vertical; max-height: 45vh; }
+.colette-asks textarea[data-send="summary_agree"] { field-sizing: content; min-height: 8rem; }
+.colette-asks .asides { margin-left: auto; }
+.colette-marks .form-group { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; width: auto; margin-bottom: .8rem; }
+.colette-marks .control-label { margin: 0; font-size: .85rem; color: var(--bs-secondary-color); }
+.colette-marks .radio-inline { margin: 0 .8rem 0 0; }
+@media (max-width: 575px) { .colette-asks > img { display: none; } }

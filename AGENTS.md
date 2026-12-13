@@ -54,7 +54,10 @@ remote and a fake GitHub, and `custom_ai()` makes a fake model. The test in a br
 - A page says that a person edited it only when that person said so.
 - Colette writes as "I" only in a journal with `editorial.voice: first`, and the status line still says who drafted the page. A paragraph
   is taken for Colette's only when it is, word for word, one that they drafted. Anything else in the first person is the author's.
-- A model is called only when the user asks for it.
+- A model is called only when the user asks for it. The summary at the end of an interview, and the sorting that follows it, are part of the interview.
+- The summary of an interview goes in its private record and nowhere else: no draft is given it. It is dropped when an answer that was on
+  the record when it was made is taken off.
+- The graph of a day in several journals is shown in the private journal that holds their interview, and never written to a file of any.
 - The application listens on this computer only.
 
 Changes to these invariants need a maintainer's review.

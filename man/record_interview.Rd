@@ -20,7 +20,7 @@ A list, invisibly: \code{path} of the record, and \code{kept}, a sentence about 
 }
 \description{
 The record goes in the editorial memory, which is private: \verb{interviews/<id>.md}. It holds the conversation, word for
-word, without what was said off the record. With an AI provider, Colette adds what they make of
+word, without what was said off the record, after the summary when there is one, see \code{\link[=summarise_interview]{summarise_interview()}}. With an AI provider, Colette adds what they make of
 it: an interpretation, labelled as theirs, and themes for later. They never rewrite the conversation
 itself.
 }

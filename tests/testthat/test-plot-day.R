@@ -72,7 +72,7 @@ test_that("a graph collects what is missing before it is drawn", {
     changed()
     session$flushReact()
     expect_match(output$graph_action$html, "disabled.*Add to the page.*Collect from GitHub")
-    expect_match(output$interview_graph$html, "Collect from GitHub", fixed = TRUE)
+    expect_match(output$interview_gaps$html, "Look again", fixed = TRUE)
     session$setInputs(graph_add = 1)
     expect_false(file.exists(file.path(j$root, day_graph_file(the_day))))
   })

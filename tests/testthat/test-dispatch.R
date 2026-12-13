@@ -173,9 +173,6 @@ test_that("in the application, Colette sorts, the person changes it, and the rec
   ready <- function(session, state) for (i in 1:30) if (state$thinking) { later::run_now(0.1); session$flushReact() }
   shiny::testServer(app_server(four$mine, ai, fake_github()), {
     expect_match(output$interview$html, "Where it goes")
-    expect_match(output$interview_gaps$html, "blog, team and org")
-    session$setInputs(collect_elsewhere = 1)
-    expect_null(output$interview_gaps)
     session$setInputs(interview_dispatch = 1)
     ready(session, state)
     rows <- state$interview$passages
@@ -229,6 +226,9 @@ test_that("only journals that follow repositories are said to miss activity", {
   config$sources$repos <- list()
   yaml::write_yaml(config, file)
   shiny::testServer(app_server(four$mine, NULL, fake_github()), {
-    expect_match(output$interview_gaps$html, "in team and org.", fixed = TRUE)
+    # As when it was collected, and got old.
+    state$looking <- NULL
+    session$flushReact()
+    expect_match(output$interview_gaps$html, "in mine, team and org.", fixed = TRUE)
   })
 })

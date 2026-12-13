@@ -23,10 +23,14 @@ test_that("a day is written, left, found again, interviewed, drafted and publish
     app$wait_for_idle()
   }
   expect_false(app$get_js("document.getElementById('tour').open"))
-  expect_equal(app$get_value(input = "tab"), "write")
+  expect_equal(app$get_value(input = "tab"), "interview")
   withr::defer(app$stop())
-  go <- function(day) {
+  go <- function(day, tab = "write") {
     app$run_js(sprintf("Shiny.setInputValue('go', '%s', {priority: 'event'})", day))
+    app$wait_for_idle()
+    # A day opens on what happened in it.
+    expect_equal(app$get_value(input = "tab"), "interview")
+    app$set_inputs(tab = tab)
     app$wait_for_idle()
   }
   editor <- function() app$get_js("document.querySelector('.colette-editor textarea').value")
@@ -51,21 +55,41 @@ test_that("a day is written, left, found again, interviewed, drafted and publish
   app$wait_for_idle()
   expect_match(read_page(j, yesterday)$text, "tired")
 
-  app$set_inputs(tab = "activity")
-  app$click("refresh")
-  app$wait_for_idle()
-  expect_match(app$get_text("#activity"), "Gears")
+  # Nobody asked: choosing the day was enough.
+  go(yesterday, "activity")
+  app$wait_for_js("document.getElementById('activity').textContent.includes('Gears')")
 
   app$set_inputs(tab = "interview")
+  app$wait_for_js("document.querySelector('#interview_graph img') !== null")
+  app$set_window_size(1280, 720)
+  # Everything is on the screen, from the first question to the summary.
+  fits <- function(id) app$get_js(sprintf(
+    "(() => { const box = document.getElementById('%s').getBoundingClientRect(); return box.height > 0 && box.top >= 0 && box.bottom <= window.innerHeight; })()", id
+  ))
   app$wait_for_idle()
+  expect_true(fits("interview_start"))
   app$click("interview_start")
+  app$wait_for_js("document.getElementById('answer') !== null")
   app$wait_for_idle()
-  app$set_inputs(answer = "They were loose.", answer_mark = "public")
-  app$click("interview_answer")
+  expect_match(app$get_text("#interview"), "Why gears?", fixed = TRUE)
+  expect_null(app$get_html("#interview_graph img"))
+  expect_true(fits("interview_answer"))
+  expect_equal(app$get_js("document.activeElement.id"), "answer")
+  app$set_inputs(answer_mark = "public")
+  # Typed, and sent from the keyboard at once.
+  app$run_js(paste(
+    "var a = document.getElementById('answer'); a.focus(); document.execCommand('insertText', false, 'They were loose.');",
+    "a.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', ctrlKey: true, bubbles: true}));"
+  ))
+  app$wait_for_js("document.getElementById('summary') !== null")
   app$wait_for_idle()
-  app$click("interview_record")
-  app$wait_for_idle()
+  expect_equal(app$get_value(input = "summary"), "You tightened the gears.")
+  expect_true(fits("summary_agree"))
+  app$set_inputs(summary = "You tightened the gears, which were loose.")
+  app$click("summary_agree")
+  app$wait_for_js("document.getElementById('draft_entry') !== null")
   expect_equal(public_passages(j, yesterday)$answer, "They were loose.")
+  expect_match(app$get_text("#interview"), "which were loose", fixed = TRUE)
 
   # This draft drops a paragraph of the author's: it is shown, and cannot be used.
   app$set_inputs(tab = "write")

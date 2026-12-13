@@ -50,15 +50,17 @@ Only the repositories in `repos` are read, and only the public ones unless the j
 
 ## A day
 
-1. Choose the day in the calendar.
-2. **Activity**: *Collect from GitHub*, then *Start the page from this* for a first version with a section
+1. Choose the day in the calendar. Colette reads what is missing from GitHub, and shows how the day went, repository by repository and
+   hour by hour.
+2. *Start the interview*, if you want one. There is one question at a time, and nothing else on the screen. *See the day* and *Your
+   answers so far* open over it. At the end, Colette tells you what they understood: agree, or correct it. Then *Draft the entry*.
+   Or start the page yourself: in **Activity**, *Start the page from this* gives a first version with a section
    per repository, its links, and what is still open. A journal may also follow no repository, with `repos: []`. Without activity, the page starts with its title and empty sections:
    Colette can draft from the notes you write there.
 3. **Write**: edit it. The page is shown next to it. What you type is kept as you go, outside the journal,
    until you save.
 4. *Save* writes the file.
-   The *Graphs* tab shows how the day went, repository by repository and hour by hour, and so does the *Interview* tab. It tells your
-   hours, so it stays in the application unless you choose *Add to the page*.
+   The graph of the day tells your hours, so it stays in the application unless you choose *Add to the page* in the *Graphs* tab.
 5. *Publish* commits the files you choose and pushes them.
 
 ## A month, a year
@@ -139,8 +141,9 @@ interview:
   dispatch_to: [~/journal, ~/work/team-journal, ~/work/journal]
 ```
 
-`run_app("~/journal-private")` then opens them all. Colette asks about the day as a whole. At the end, *Let Colette sort the
-answers* suggests which passages belong in which journal, and you tick or untick them:
+`run_app("~/journal-private")` then opens them all. The day is shown as it went in all of them, and Colette asks about it as a whole. That
+view is only for the screen of the private journal. At the end, once you agreed to the summary, Colette suggests which passages belong in which
+journal, and you tick or untick them:
 
 - a passage is copied word for word, from one answer;
 - a public answer may go to any journal, one for the team to private journals only, one for you stays where the interview is, and an
@@ -235,6 +238,10 @@ asks for one.
 | off-record | no | no | yes |
 
 An interview is saved after each answer. Close the application and continue tomorrow if you like.
+
+It ends with a summary of what Colette understood, for you to agree to or to correct. It is made from everything that is on the record, so it
+goes in the private record and nowhere else: drafts are written from the passages that the marks allow, in your words. If you take an answer
+off the record after that, the summary is dropped, and you can ask for another.
 
 **Drafts.** *Suggest a summary* and *Suggest the entry* show a draft next to your text. It goes into the editor if you say so, and into
 the file when you save. Paragraphs in the first person and quotations are yours: a draft that changes one is refused.

@@ -228,10 +228,10 @@ briefing_elsewhere <- function(journal, date) {
 dispatch_view <- function(journal, interview, journals, busy) {
   allowed <- allowed_passages(interview, journals)
   htmltools::tagList(
-    htmltools::h2(class = "h6 mt-4", "Where it goes"),
+    htmltools::h2(class = "question mb-1", "Where it goes"),
     htmltools::p(
-      class = "text-secondary",
-      "Only what is ticked leaves this journal, word for word. The rest of the conversation stays here. What is for the team is not offered to a public journal, and what is for you stays in this one."
+      class = "text-secondary small",
+      "Only what is ticked leaves this journal, word for word. Each answer is offered where its mark allows."
     ),
     lapply(names(journals), function(id) {
       j <- journals[[id]]
@@ -259,10 +259,19 @@ dispatch_view <- function(journal, interview, journals, busy) {
 }
 
 # In a journal whose interviews are held in another one.
-held_elsewhere_view <- function(home) {
+held_elsewhere_view <- function(home, day = NULL) {
   htmltools::p(
     "One interview serves all your journals. It is held in ",
-    htmltools::a(href = journal_address(home), `data-journal` = NA, home$config$title),
+    htmltools::a(href = journal_address(home, day), `data-journal` = NA, home$config$title),
     ", and what you choose for this journal comes here for its drafts."
   )
+}
+
+# Once the interview is recorded: the same day in the journals it was for.
+elsewhere_view <- function(journals, day) {
+  if (!length(journals)) return(NULL)
+  links <- lapply(unname(journals), function(j) {
+    htmltools::a(class = "me-3", href = journal_address(j, day), `data-journal` = NA, j$config$title)
+  })
+  htmltools::p(class = "small", "This day in your other journals: ", links)
 }

@@ -273,6 +273,34 @@ refresh_activity <- function(journal, date = NULL, api = gh::gh, progress = func
   invisible(structure(today, files = unlist(files, use.names = FALSE)))
 }
 
+# What is done when a day is looked at, without being asked. It completes the files of the journal where they stop, as
+# refresh_activity() does. A day that they already passed is kept in the private data only: looking at the past does not
+# change what the journal says of it.
+look_up_day <- function(journal, date, api = gh::gh, progress = function(done, text) NULL) {
+  date <- as.Date(date)
+  files <- activity_files(date)
+  last <- function(path, start) {
+    counts <- read_counts(journal, path)
+    if (!is.null(counts) && nrow(counts)) as.Date(start) + max(counts$day) - 1
+  }
+  ends <- c(last(files$year, format(date, "%Y-01-01")), last(files$month, format(date, "%Y-%m-01")))
+  if (!length(ends) || all(ends <= date)) return(invisible(refresh_activity(journal, date, api, progress)))
+  activity <- collect_activity(journal, date, date, api, progress)
+  keep_activity(journal, activity, date, date)
+  invisible(activity)
+}
+
+# Several journals of one person ask GitHub the same things about a day: each question is asked once. Each journal still keeps
+# only what its own sources and visibility allow. Made for one collection, and forgotten after it.
+asking_once <- function(api) {
+  seen <- new.env()
+  function(...) {
+    key <- rlang::hash(list(...))
+    if (is.null(seen[[key]])) seen[[key]] <- list(api(...))
+    seen[[key]][[1]]
+  }
+}
+
 activity_files <- function(date) {
   year <- format(as.Date(date), "%Y")
   list(
