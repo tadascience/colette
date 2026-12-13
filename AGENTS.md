@@ -21,7 +21,8 @@ remote and a fake GitHub, and `custom_ai()` makes a fake model. The test in a br
 
 - Deterministic work is done in code, not by a model: collecting, counting, drawing, checking, Git.
 - The application only calls the package's functions. What it does can be done from a script.
-- An AI task is a function that builds a request and one that applies the reply. Only `R/ai.R` calls a model.
+- An AI task is a function that builds a request and one that applies the reply. Only `R/ai.R` calls a model, and `R/ai-tools.R` the programs that do.
+  Those programs answer without tools, files or the person's own instructions, and colette never reads or copies their login.
 - Nothing specific to one organisation in the code: names, repositories, colours and paths come from the
   configuration.
 - Comments say why, not only what. Non-ASCII characters in R code are written as `\u` escapes.

@@ -4,12 +4,12 @@
 \alias{run_app}
 \title{Work on a journal in the browser}
 \usage{
-run_app(path = ".", ai = ai_provider(path), api = gh::gh, ...)
+run_app(path = ".", ai = configured_ai(path), api = gh::gh, ...)
 }
 \arguments{
 \item{path}{A \code{\link[=journal]{journal()}}, or its path.}
 
-\item{ai}{What \code{\link[=ai_provider]{ai_provider()}} returns, or \code{NULL} to work without AI.}
+\item{ai}{What \code{\link[=ai_provider]{ai_provider()}} returns, or \code{NULL} to work without AI. A model can also be chosen in the application.}
 
 \item{api}{A function called like \code{\link[gh:gh]{gh::gh()}}.}
 

@@ -1,4 +1,4 @@
-# The only file that calls a model.
+# The only file that calls a model, with ai-tools.R for the programs that do it for a plan.
 #
 # A task is a request, a list with `system`, `prompt` and `fields` (the names of the texts and flags wanted
 # back), and a function that applies the reply. Building and applying are ordinary functions, tested
@@ -14,9 +14,16 @@
 #'   model: anthropic            # or "ollama/<model>", "openai/<model>"...
 #' ```
 #'
-#' `ai.model` is passed to [ellmer::chat()] as it is, and ellmer finds the
+#' `claude-code` and `codex`, or `claude-code/<model>` and `codex/<model>`, run
+#' the program of that name, which you install and sign in to yourself: it can
+#' use a plan that you already have. It answers without tools, so it reads none
+#' of your files.
+#'
+#' Anything else is passed to [ellmer::chat()] as it is, and ellmer finds the
 #' credentials, usually in an environment variable. Most providers bill each
-#' request; a local model does not.
+#' request to the account that the key belongs to; a local model is free. What
+#' each reply used is kept in the private data, in `ai-usage.csv`, and the
+#' application shows the total of the month.
 #'
 #' `custom_ai()` makes a provider from a function, to use something else than ellmer or to test.
 #'
@@ -31,12 +38,36 @@ ai_provider <- function(journal) {
   journal <- journal(journal)
   model <- journal$private$ai$model
   if (is.null(model)) return(NULL)
-  rlang::check_installed("ellmer", "to use AI features.")
+  model_ai(model, journal)
+}
+
+# Who answers, from the name of a model.
+model_ai <- function(model, journal) {
+  if (is_tool(sub("/.*$", "", model))) return(tool_ai(model, journal))
+  rlang::check_installed("ellmer", "to use this model.")
+  ellmer_ai(model, journal)
+}
+
+ellmer_ai <- function(model, journal) {
   chat <- function(system) ellmer::chat(model, system_prompt = system, echo = "none")
+  count <- function(asked) {
+    count_usage(log_chat(journal, sub("/.*$", "", model), asked))
+  }
   structure(list(
     name = model,
-    ask = function(system, prompt, fields) chat(system)$chat_structured(prompt, type = ellmer_type(fields)),
-    ask_async = function(system, prompt, fields) chat(system)$chat_structured_async(prompt, type = ellmer_type(fields))
+    ask = function(system, prompt, fields) {
+      asked <- chat(system)
+      reply <- asked$chat_structured(prompt, type = ellmer_type(fields))
+      count(asked)
+      reply
+    },
+    ask_async = function(system, prompt, fields) {
+      asked <- chat(system)
+      promises::then(asked$chat_structured_async(prompt, type = ellmer_type(fields)), function(reply) {
+        count(asked)
+        reply
+      })
+    }
   ), class = "colette_ai")
 }
 
@@ -87,7 +118,7 @@ need_ai <- function(ai) {
   if (is.null(ai)) {
     cli::cli_abort(c(
       "No AI model is configured for this journal.",
-      i = "Name one as {.field ai.model} in the file given by {.fn private_config_path}."
+      i = "Choose {.emph Set up AI} in the application, or name one as {.field ai.model} in the file given by {.fn private_config_path}."
     ))
   }
 }

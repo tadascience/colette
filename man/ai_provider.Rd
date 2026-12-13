@@ -30,9 +30,16 @@ configuration (see \code{\link[=private_config_path]{private_config_path()}}):
   model: anthropic            # or "ollama/<model>", "openai/<model>"...
 }\if{html}{\out{</div>}}
 
-\code{ai.model} is passed to \code{\link[ellmer:chat-any]{ellmer::chat()}} as it is, and ellmer finds the
+\code{claude-code} and \code{codex}, or \verb{claude-code/<model>} and \verb{codex/<model>}, run
+the program of that name, which you install and sign in to yourself: it can
+use a plan that you already have. It answers without tools, so it reads none
+of your files.
+
+Anything else is passed to \code{\link[ellmer:chat-any]{ellmer::chat()}} as it is, and ellmer finds the
 credentials, usually in an environment variable. Most providers bill each
-request; a local model does not.
+request to the account that the key belongs to; a local model is free. What
+each reply used is kept in the private data, in \code{ai-usage.csv}, and the
+application shows the total of the month.
 
 \code{custom_ai()} makes a provider from a function, to use something else than ellmer or to test.
 }

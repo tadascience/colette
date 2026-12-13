@@ -44,3 +44,9 @@
 .colette-graph-bar .shiny-input-container { width: auto; margin: 0; }
 .colette-graph-bar .shiny-options-group { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.25rem; }
 .colette-graph-bar .radio-inline { margin: 0; }
+.colette-invitation { max-width: 46rem; padding: .9rem; border-radius: 8px; background: var(--bs-primary-bg-subtle); }
+.colette-tooltip { --bs-tooltip-max-width: 24rem; --bs-tooltip-bg: #fff; --bs-tooltip-color: #444; }
+.colette-tooltip .tooltip-inner { text-align: left; padding: .9rem; border: 1px solid var(--bs-border-color); box-shadow: 0 .3rem 1rem rgba(0, 0, 0, .15); }
+.colette-tooltip .tooltip-arrow { display: none; }
+.colette-benefits ul { padding-left: 1.2rem; }
+.tooltip.colette-tooltip.show { opacity: 1; }
