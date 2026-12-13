@@ -37,7 +37,7 @@ run_app("~/journal")
 
 The first time, a short tour shows what is where. *Tour*, at the top, opens it again.
 
-Only the repositories in `repos` are read, and only the public ones, even when
+Only the repositories in `repos` are read, and only the public ones unless the journal is private, even when
 `lab/*` matches a private one that you can see. The journal's own repository is left out: writing it is not part of what it tells.
 
 ## A day
@@ -80,12 +80,38 @@ git push -u origin main
 Publishing never forces anything. If somebody changed the same text, your version stays in a
 local commit and colette tells you which file to look at.
 
+## A private journal too
+
+Some work cannot be told in public. It can have a journal of its own, in another repository:
+
+```{r}
+create_journal(
+  "~/journal-private",
+  github = "ada", name = "Ada Lovelace", title = "Ada's private journal",
+  repos = "ada/secret-engine",
+  visibility = "private"
+)
+run_app(c("~/journal", "~/journal-private"))
+```
+
+The title bar goes from one to the other, and says which one you are writing. A private journal looks different.
+
+- Only a private journal reads private repositories.
+- Each has its own settings, activity, interviews, unsaved text and graphs, and is published on its own. Nothing goes from the private
+  one to the public one. In a private journal, an answer marked public may be quoted in that journal, and nowhere else.
+- *Publish* first asks GitHub whether the repository is of the kind that `visibility` says. If it is not, or if GitHub does not
+  answer, nothing is pushed.
+- If both journals name the same `memory.path`, the records of the private one go in its `private-journal/` directory.
+
+Do not make a private journal public later: its history and its collected activity stay. Start another.
+
 ## Settings
 
 `colette.yml` is part of the journal, and as public as it is:
 
 ```yaml
 title: Ada's journal
+visibility: public             # or private. Checked with GitHub before each push
 author:
   github: ada
   name: Ada Lovelace

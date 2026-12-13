@@ -66,7 +66,9 @@ path_period <- function(path) {
 #'    the commit stays as it was.
 #' 5. Check everything that is about to leave, older local commits and messages included, for what must never
 #'    be published.
-#' 6. Push, never by force. If this fails, publishing again retries it.
+#' 6. When `colette.yml` has a `visibility`, ask GitHub whether the repository is public or private. Nothing is pushed when
+#'    it says otherwise, or does not say.
+#' 7. Push, never by force. If this fails, publishing again retries it.
 #'
 #' @param journal A [journal()], or its path.
 #' @param files Paths relative to the journal. By default, the changed pages, activity files and
@@ -74,6 +76,7 @@ path_period <- function(path) {
 #' @param message The commit message.
 #' @param agent An agent to credit as co-author, as `"Name <email>"`. By default, `editorial.co_author` in `colette.yml`,
 #'   when a draft was used in the application for one of the pages.
+#' @param api A function called like [gh::gh()].
 #' @param progress A function called with a short text before each step.
 #' @return A list, invisibly:
 #'   - `status`: `"published"`; `"committed"`, safe in a local commit and not pushed; `"blocked"`, stopped
@@ -81,7 +84,8 @@ path_period <- function(path) {
 #'   - `reason`: why it is not published, or `NULL`.
 #'   - `commit`: the short hash of the last local commit, or `NULL`.
 #' @export
-publish_journal <- function(journal, files = NULL, message = NULL, agent = NULL, progress = function(text) NULL) {
+publish_journal <- function(journal, files = NULL, message = NULL, agent = NULL, api = gh::gh,
+                            progress = function(text) NULL) {
   journal <- journal(journal)
   root <- journal$root
   config <- journal$config$publish
@@ -158,12 +162,32 @@ publish_journal <- function(journal, files = NULL, message = NULL, agent = NULL,
       paste(sub("^Line [0-9]+ matches", "It matches", leaving), collapse = " ")
     )))
   }
+  elsewhere <- visibility_problem(journal, api)
+  if (!is.null(elsewhere)) return(outcome("committed", paste(elsewhere, "Nothing was pushed.")))
   progress("Pushing")
   pushed <- git(root, "push", "--quiet", config$remote, paste0("HEAD:refs/heads/", config$branch), error = FALSE)
   if (!pushed$ok) {
     return(outcome("committed", paste("The push was refused. Publish again to retry.", trimws(pushed$stderr))))
   }
   outcome("published")
+}
+
+# Why the journal must not be pushed where it would go, or NULL.
+visibility_problem <- function(journal, api) {
+  wanted <- journal$config$visibility
+  if (is.null(wanted)) return(NULL)
+  for (repo in push_repos(journal$root, journal$config$publish$remote)) {
+    if (is.na(repo)) {
+      return(sprintf("The journal is declared %s, and its remote is not on GitHub: this cannot be checked.", wanted))
+    }
+    private <- tryCatch(is_private_repo(repo, api), error = function(e) NA)
+    if (is.na(private)) {
+      return(sprintf("The journal is declared %s, and GitHub does not say whether %s is.", wanted, repo))
+    }
+    found <- if (private) "private" else "public"
+    if (found != wanted) return(sprintf("The journal is declared %s, and %s is %s on GitHub.", wanted, repo, found))
+  }
+  NULL
 }
 
 default_message <- function(files) {

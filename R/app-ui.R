@@ -1,7 +1,8 @@
-app_ui <- function(journal) {
+# `journals` are all those that are open, `journal` the one on this page.
+app_ui <- function(journal, journals = list(journal)) {
   shiny::addResourcePath("colette", system.file("www", package = "colette"))
   bslib::page_sidebar(
-    title = brand_bar(journal$config$title),
+    title = brand_bar(journal, journals),
     window_title = paste(journal$config$title, "\u00b7 colette"),
     lang = "en",
     theme = bslib::bs_theme(version = 5, primary = "#a64e76"),
@@ -27,16 +28,36 @@ app_ui <- function(journal) {
   )
 }
 
+visibility_badge <- function(journal) {
+  kind <- journal$config$visibility
+  if (!is.null(kind)) htmltools::span(class = paste0("colette-visibility ", kind), if (kind == "private") "Private" else "Public")
+}
+
+# The journal's name, or a link to each when several are open.
+journal_names <- function(journal, journals) {
+  if (length(journals) == 1L) {
+    return(htmltools::span(class = "journal", journal$config$title, visibility_badge(journal)))
+  }
+  htmltools::tags$nav(class = "journal", `aria-label` = "Journals", lapply(journals, function(j) {
+    here <- j$root == journal$root
+    htmltools::a(
+      class = if (here) "here", `aria-current` = if (here) "page",
+      href = paste0("?journal=", utils::URLencode(journal_id(j$root), reserved = TRUE)),
+      j$config$title, visibility_badge(j)
+    )
+  }))
+}
+
 # The application's name, and the journal's: the pages that are published carry neither.
-brand_bar <- function(title) {
+brand_bar <- function(journal, journals) {
   htmltools::div(
-    class = "colette-brand",
+    class = paste("colette-brand", if (is_private(journal)) "private"),
     htmltools::img(src = "colette/colette.svg", alt = "", width = 40, height = 40),
     htmltools::span(
       htmltools::span(class = "name", "colette", .noWS = "after"), ", by ",
       htmltools::a(href = "https://tada.science", target = "_blank", rel = "noopener", "tada.science")
     ),
-    htmltools::span(class = "journal", title),
+    journal_names(journal, journals),
     tour_button()
   )
 }
@@ -231,7 +252,7 @@ activity_view <- function(journal, activity) {
     return(htmltools::p(class = "text-secondary mt-3", "The activity of this day has not been collected here yet. You can write without it."))
   }
   if (!nrow(activity)) {
-    return(htmltools::p(class = "mt-3", "No public activity in the journal's repositories that day."))
+    return(htmltools::p(class = "mt-3", "No ", if (!is_private(journal)) "public ", "activity in the journal's repositories that day."))
   }
   labels <- c(
     pr_opened = "PRs opened", pr_merged = "PRs merged", pr_closed = "PRs closed unmerged", issue_opened = "Issues opened",
@@ -304,7 +325,8 @@ interview_view <- function(journal, interview, others, has_ai, busy) {
         class = "text-secondary",
         "Your answers are sent to the AI provider, off the record included. The marks decide what is written down afterwards: ",
         "public answers may be quoted in the journal, internal ones stay in the private record, ",
-        "and off-record ones are left out of it."
+        "and off-record ones are left out of it.",
+        if (is_private(journal)) " This journal is private: here, public means that it may be quoted in this journal, and nowhere else."
       ),
       start("Start", "btn-primary")
     ))
@@ -480,7 +502,8 @@ publish_dialog <- function(journal, plan, editable) {
     ifelse(grepl("[?A]", status), "new", ifelse(grepl("D", status), "deleted", "changed"))
   }
   shiny::modalDialog(
-    title = "Publish the journal", size = "l", easyClose = TRUE,
+    title = paste("Publish", journal$config$title), size = "l", easyClose = TRUE,
+    if (!is.null(journal$repo)) htmltools::p("To ", htmltools::code(journal$repo), " ", visibility_badge(journal)),
     if (nothing && anyNA(plan$commits)) htmltools::p(
       "No file has changed since the last commit. This journal has not been pushed to its remote branch yet."
     ) else if (nothing) htmltools::p("Everything here is published already. Publishing now only fetches changes made elsewhere."),

@@ -30,8 +30,11 @@ remote and a fake GitHub, and `custom_ai()` makes a fake model. The test in a br
 
 ## Invariants
 
-- Activity comes only from the repositories in `sources.repos`, and only from those that GitHub says are
-  public. There is no default of "everything", and an unknown visibility is an error.
+- Activity comes only from the repositories in `sources.repos`. There is no default of "everything". Only a journal with
+  `visibility: private` reads private ones: any other keeps those that GitHub says are public, and an unknown visibility is an error.
+- A journal that declares its `visibility` is pushed only when GitHub confirms it.
+- Nothing about a public journal uses anything from a private one, even when both are open: each server function is given one
+  journal, and a private journal's interview records have their own directory in the memory.
 - Work is never lost. A page that changed on disk is not overwritten, typed text is kept as it is typed, and a
   publication that fails leaves a file or a local commit. Nothing is ever pushed by force.
 - A draft is never written to the journal by itself, and cannot be used when it changes the author's own words

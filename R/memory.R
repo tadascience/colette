@@ -4,8 +4,15 @@
 # - `interviews/DATE-KIND.md`: the record.
 # - `interviews/DATE-KIND.public.json`: the answers marked public, without their questions. The only part
 #   that may reach the journal. Edit it to withdraw a passage.
+#
+# A private journal keeps its records in `private-journal/`, under the same directory. A public journal may name the same
+# memory, and must not find there what was said for the private one, not even an answer marked public.
 
-memory_path <- function(journal) journal$private$memory$path %||% file.path(journal$data, "memory")
+memory_path <- function(journal) {
+  path <- journal$private$memory$path
+  if (is.null(path)) return(file.path(journal$data, "memory"))
+  if (is_private(journal)) file.path(path, "private-journal") else path
+}
 
 previous_records <- function(journal, before, n = 3L) {
   files <- list.files(file.path(memory_path(journal), "interviews"), "^[0-9]{4}-[0-9]{2}-[0-9]{2}-.*[.]md$", full.names = TRUE)

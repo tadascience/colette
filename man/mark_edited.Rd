@@ -7,14 +7,14 @@
 \usage{
 mark_edited(journal, text)
 
-mark_drafted(journal, text, sources = "public GitHub activity", agent = NULL)
+mark_drafted(journal, text, sources = NULL, agent = NULL)
 }
 \arguments{
 \item{journal}{A \code{\link[=journal]{journal()}}, or its path.}
 
 \item{text}{The page.}
 
-\item{sources}{What a new draft was written from.}
+\item{sources}{What a new draft was written from. By default, GitHub activity.}
 
 \item{agent}{Who drafted it. By default, \code{editorial.agent} in \code{colette.yml}.}
 }

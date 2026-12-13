@@ -3,7 +3,7 @@
 #' Colette drafts the summary of a day, its whole entry, or the overview of a longer period. A draft is a suggestion:
 #' it is checked, returned, and never written to the journal. Use [write_page()] to keep it.
 #'
-#' It is written from what may be public: the collected activity, the notes already in the page, the journal, and the interview answers
+#' It is written from what may be published: the collected activity, the notes already in the page, the journal, and the interview answers
 #' marked public. The overview of a month is written from its entries; that of a quarter or a year from the overviews of its
 #' months, and from the entries of a month that has none. See [gather_period()]. The interview records are not given to the model.
 #'
@@ -106,7 +106,7 @@ receive_draft <- function(journal, period, what, current, reply) {
     quoted <- nrow(passages_between(journal, p$first, p$last)) > 0
     sources <- c(
       switch(p$kind,
-        day = if (!is.null(read_activity(journal, p$first))) "public GitHub activity",
+        day = if (!is.null(read_activity(journal, p$first))) activity_source(journal),
         month = "the daily entries", "the monthly overviews and daily entries"
       ),
       if (quoted) if (p$kind == "day") "an interview" else "interviews"

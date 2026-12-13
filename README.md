@@ -36,7 +36,9 @@ publishing.
 - **Publishing cannot lose your work.** A failed render, a conflict or a network error leaves your text in its
   file or in a local commit.
 - **Private things stay out of the journal.** Interview records, transcripts and private settings are kept elsewhere.
-  Only public repositories that you list are read.
+  Only the repositories that you list are read, and only the public ones.
+- **A private journal, if you want one.** It may read private repositories, and is pushed only to a repository that GitHub says is
+  private. The application opens it next to the public one, and neither sees the other.
 
 ## The Python command line
 

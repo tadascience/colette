@@ -46,7 +46,7 @@ journal <- function(path = ".") {
 #' @export
 print.colette_journal <- function(x, ...) {
   entries <- list_entries(x)
-  cli::cli_text("{.strong {x$config$title}} at {.path {x$root}}")
+  cli::cli_text("{.strong {x$config$title}}{if (is_private(x)) ' (private)'} at {.path {x$root}}")
   cli::cli_text("{nrow(entries)} entr{?y/ies} by {x$config$author$name}, on the calendar of {x$config$timezone}")
   if (nrow(entries)) cli::cli_text("Latest: {max(entries$date)}")
   invisible(x)

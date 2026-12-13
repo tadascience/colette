@@ -10,6 +10,7 @@
 shared_defaults <- function() {
   list(
     title = "Journal",
+    visibility = NULL,
     organisation = NULL,
     author = list(github = NULL, name = NULL, short_name = NULL),
     timezone = "UTC",
@@ -96,6 +97,10 @@ read_shared_config <- function(path) {
   config$author$name <- config$author$name %||% config$author$github
   config$author$short_name <- config$author$short_name %||% strsplit(config$author$name, " ")[[1]][1]
   config$organisation <- config$organisation %||% config$title
+  # Without it, a journal is treated as public: only public repositories are read.
+  if (!is.null(config$visibility) && !isTRUE(config$visibility %in% c("public", "private"))) {
+    cli::cli_abort("{.file {path}}: {.field visibility} must be {.val public} or {.val private}.")
+  }
   if (!isTRUE(config$timezone %in% OlsonNames())) {
     cli::cli_abort("{.file {path}}: {.field timezone} {.val {config$timezone}} is not a known time zone.")
   }
@@ -107,7 +112,7 @@ read_shared_config <- function(path) {
   if (length(bad)) {
     cli::cli_abort(c(
       "{.file {path}}: {.field sources.repos} has {.val {bad}}.",
-      i = "Use {.val owner/name}, or {.val owner/*} for every public repository of an owner."
+      i = "Use {.val owner/name}, or {.val owner/*} for every repository of an owner (only the public ones, unless the journal is private)."
     ))
   }
   config$sources$repos <- repos
@@ -151,6 +156,8 @@ read_private_config <- function(path) {
   }
   config
 }
+
+is_private <- function(journal) identical(journal$config$visibility, "private")
 
 check_string <- function(x, name, path) {
   if (!rlang::is_string(x) || !nzchar(x)) {
