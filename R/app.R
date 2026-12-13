@@ -125,10 +125,11 @@ with_collection <- function(journals, collect) {
 
 error_text <- function(e) cli::ansi_strip(rlang::cnd_message(e))
 
-tell <- function(text, type = "message", session = shiny::getDefaultReactiveDomain()) {
+# `more` is shown under the text, such as a link, and leaves the time to click it.
+tell <- function(text, type = "message", session = shiny::getDefaultReactiveDomain(), more = NULL) {
   shiny::showNotification(
-    htmltools::div(style = "white-space: pre-wrap", text), type = type,
-    duration = if (type == "message") 6 else NULL, session = session
+    htmltools::div(style = "white-space: pre-wrap", text), action = more, type = type,
+    duration = if (type == "message") if (is.null(more)) 6 else 30, session = session
   )
 }
 
@@ -257,10 +258,16 @@ app_server <- function(journal, ai, api, connect = function(model) model_ai(mode
         if (!identical(input$tab, "interview") || is_dirty()) shiny::actionButton("save", "Save", class = "btn-primary btn-sm")
       )
     })
+    published_link <- function() {
+      state$files
+      page <- published_page(journal, state$period)
+      if (!is.null(page)) link_out(page, read_on(page), class = "ms-2")
+    }
     output$saved <- shiny::renderUI({
       label <- if (state$drafting) "Colette is writing\u2026" else if (is_dirty()) "Not saved" else if (state$page$exists) "Saved" else "No page yet"
       htmltools::tagList(
         htmltools::span(class = if (is_dirty()) "text-warning-emphasis" else "text-secondary", role = "status", label),
+        published_link(),
         if (is_dirty()) shiny::actionButton("revert", "Discard changes", class = "btn-sm ms-2")
       )
     })
@@ -428,9 +435,16 @@ app_server <- function(journal, ai, api, connect = function(model) model_ai(mode
       totals <- day_totals(day_timeline(journal, shiny::isolate(state$period), journals[-1]))
       htmltools::tagList(graph, htmltools::p(class = "totals text-secondary text-center", totals))
     }
+    # The same, low enough to stay above the questions. A click opens it in large.
+    day_strip <- shiny::reactive({
+      state$files
+      graph <- day_graph_view(journal, state$period, journals[-1], compact = TRUE)
+      if (!is.null(graph)) shiny::actionLink("show_day", graph, class = "colette-strip", title = "See the day in large")
+    })
     output$interview_graph <- shiny::renderUI({
       state$files
       shiny::req(parse_period(state$period)$kind == "day")
+      if (stage() == "during") return(day_strip())
       if (stage() != "before") return(NULL)
       whole_day() %||% if (is.null(state$looking) && !length(gaps()) && as.Date(state$period) <= journal_today(journal)) {
         htmltools::p(class = "text-secondary", "Nothing on GitHub that day. There may still be something to tell.")
@@ -519,12 +533,18 @@ app_server <- function(journal, ai, api, connect = function(model) model_ai(mode
         return(htmltools::p(class = "text-secondary", "Choose a day: an interview is about a day."))
       }
       interview <- state$interview
-      if (!is.null(home) && is.null(interview)) return(held_elsewhere_view(home, state$period))
+      if (!is.null(home) && is.null(interview)) {
+        state$files
+        return(held_elsewhere_view(
+          home, state$period, nrow(public_passages(journal, state$period)) > 0L, page_progress(journal, state$period),
+          !is.null(ai()), state$drafting
+        ))
+      }
       has_ai <- !is.null(ai())
       switch(stage(),
         before = , told = before_view(
           journal, interview, list_interviews(journal, state$period), has_ai,
-          state$thinking || state$drafting || !is.null(state$looking), elsewhere_view(journals[-1], state$period)
+          state$thinking || state$drafting || !is.null(state$looking), if (stage() == "told") elsewhere_view(journals, state$period)
         ),
         during = during_view(journal, interview, has_ai, state$thinking, typed[[typing(interview)]] %||% ""),
         after = after_view(interview, has_ai, if (state$thinking) state$doing else "", typed[[typing(interview)]], dispatched())
@@ -703,7 +723,8 @@ app_server <- function(journal, ai, api, connect = function(model) model_ai(mode
       name <- ai()$name
       record <- function(notes) {
         done <- save_record(journal, interview, notes, if (!is.null(notes)) name, api)
-        tell(done$kept, session = session)
+        # What is committed and pushed here is the private record, and no entry: "pushed" alone was taken for published.
+        tell(paste0("Your answers are in the private record. No entry is written or published yet.\n\n", done$kept), session = session)
         read_interview(journal, interview$id)
       }
       if (is.null(ai())) state$interview <- record(NULL)
@@ -822,7 +843,7 @@ app_server <- function(journal, ai, api, connect = function(model) model_ai(mode
         if (n) sprintf("%d file%s to publish", n, if (n == 1) "" else "s"),
         if (commits) sprintf("%d commit%s not pushed", commits, if (commits == 1) "" else "s")
       )
-      htmltools::p(class = "colette-legend", if (length(text)) paste(text, collapse = ", ") else if (anyNA(plan$commits)) "No changes. Never published from here." else "Everything is published.")
+      htmltools::p(class = "colette-legend", if (length(text)) paste(text, collapse = ", ") else if (anyNA(plan$commits)) "No changes. Never published from here." else "Nothing is waiting to be published.")
     })
     shiny::observeEvent(input$publish, report({
       if (is_dirty() && !save()) return()
@@ -832,6 +853,15 @@ app_server <- function(journal, ai, api, connect = function(model) model_ai(mode
       pages <- pages[file.exists(file.path(journal$root, pages))]
       shiny::showModal(publish_dialog(journal, plan, if (journal$config$editorial$status_line) pages))
     }))
+    tell_published <- function(files) {
+      periods <- unlist(lapply(files, path_period))
+      pages <- Filter(Negate(is.null), lapply(stats::setNames(periods, periods), function(period) published_page(journal, period)))
+      later <- any(vapply(pages, function(page) page$on == "website", logical(1)))
+      tell(
+        paste0(if (length(pages)) "Published." else "Published, without any entry: only other files had changed.", if (later) " The website follows in a few minutes."),
+        more = if (length(pages)) lapply(names(pages), function(period) htmltools::div(link_out(pages[[period]], period_title(period))))
+      )
+    }
     shiny::observeEvent(input$publish_now, report({
       # Only what still applies: an input keeps its value after its dialog is gone.
       files <- intersect(input$publish_files, publish_plan(journal)$files$path)
@@ -859,7 +889,7 @@ app_server <- function(journal, ai, api, connect = function(model) model_ai(mode
       if (!is_dirty()) show_page(state$period)
       changed()
       switch(result$status,
-        published = tell("Published."),
+        published = tell_published(files),
         unchanged = tell("There was nothing to publish."),
         committed = tell(paste0("Committed on this computer, not published.\n", result$reason), "warning"),
         blocked = tell(paste0("Not published.\n", result$reason), "error")

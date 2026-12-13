@@ -102,12 +102,18 @@ write_day_graph <- function(journal, date) {
 }
 
 # A temporary image of the day.
-draw_day <- function(journal, date, others = list()) {
+#
+# `compact` is for next to a question: wide and low, without its legend, so that it stays readable when it is small.
+draw_day <- function(journal, date, others = list(), compact = FALSE) {
   day <- day_timeline(journal, date, others)
   plot <- if (is.null(day)) plot_day(journal, date) else draw_timeline(journal, day)
   file <- tempfile(fileext = ".png")
   height <- 1.5 + length(day$repos) * 0.32
-  ggplot2::ggsave(file, plot, width = 12.7, height = height, dpi = 170, bg = "white")
+  if (compact) {
+    plot <- plot + ggplot2::labs(caption = NULL) + ggplot2::theme(legend.position = "none", plot.margin = ggplot2::margin(2, 24, 2, 8))
+    height <- 0.4 + length(day$repos) * 0.23
+  }
+  ggplot2::ggsave(file, plot, width = if (compact) 14 else 12.7, height = height, dpi = 170, bg = "white")
   file
 }
 

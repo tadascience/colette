@@ -183,10 +183,17 @@ test_that("in the application, Colette sorts, the person changes it, and the rec
     session$setInputs(interview_record = 1)
     ready(session, state)
     expect_true(state$interview$recorded)
+    # What is shown follows a moment later.
+    for (i in 1:3) { later::run_now(0.02); session$flushReact() }
+    expect_match(output$interview$html, "blog</a>\\s*<span[^>]*>not written yet")
   })
   said <- lapply(four, function(j) public_passages(j, today)$answer)
   expect_equal(said, list(mine = "I am tired.", blog = "It works.", team = character(), org = character()))
-  shiny::testServer(app_server(four$org, NULL, fake_github(), home = four$mine), {
+  the_day_before <- format(as.Date(today) - 1)
+  shiny::testServer(app_server(four$blog, NULL, fake_github(), home = four$mine), {
+    # It has its passages, and says that the entry is still to be written.
+    expect_match(output$interview$html, "Its entry is not written yet.*Draft the entry")
+    session$setInputs(go = the_day_before)
     expect_match(output$interview$html, "One interview serves all your journals")
   })
 })

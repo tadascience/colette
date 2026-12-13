@@ -52,8 +52,7 @@ Only the repositories in `repos` are read, and only the public ones unless the j
 
 1. Choose the day in the calendar. Colette reads what is missing from GitHub, and shows how the day went, repository by repository and
    hour by hour.
-2. *Start the interview*, if you want one. There is one question at a time, and nothing else on the screen. *See the day* and *Your
-   answers so far* open over it. At the end, Colette tells you what they understood: agree, or correct it. Then *Draft the entry*.
+2. *Start the interview*, if you want one. There is one question at a time, under the graph of the day. At the end, Colette tells you what they understood: agree, or correct it. Then *Draft the entry*.
    Or start the page yourself: in **Activity**, *Start the page from this* gives a first version with a section
    per repository, its links, and what is still open. A journal may also follow no repository, with `repos: []`. Without activity, the page starts with its title and empty sections:
    Colette can draft from the notes you write there.
@@ -122,7 +121,7 @@ create_journal(
 run_app(c("~/journal", "~/journal-private"))
 ```
 
-The title bar goes from one to the other, and says which one you are writing. A private journal looks different.
+The menu in the title bar goes from one to the other, and says which one you are writing. The link next to it opens its website, or its repository. A private journal looks different.
 
 - Only a private journal reads private repositories.
 - Each has its own settings, activity, interviews, unsaved text and graphs, and is published on its own. Nothing goes from the private
@@ -150,7 +149,7 @@ journal, and you tick or untick them:
   off-record one goes nowhere;
 - nothing leaves before you choose *Write the record*, and what is not ticked stays where the interview is.
 
-Each journal is then drafted from its own passages, and knows nothing of the others. Without AI, tick whole answers yourself.
+The interview is not an entry: its last screen says how far each journal is, and leads there to *Draft the entry*. Each journal is then drafted from its own passages, and knows nothing of the others. Without AI, tick whole answers yourself.
 
 To help Colette choose, say who reads a journal in its `colette.yml`: `editorial: {readers: the team}`. These words are only a
 description: who can read a private repository is decided on GitHub.

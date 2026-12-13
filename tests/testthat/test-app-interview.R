@@ -98,7 +98,6 @@ test_that("the question is alone, then Colette tells back what they understood",
     settle(session, state, function() is.null(state$looking))
     session$setInputs(interview_start = 1)
     settle(session, state)
-    expect_null(output$interview_graph)
     expect_match(output$interview$html, "Question 1, of 8 at most", fixed = TRUE)
     session$setInputs(answer = "They were loose.", answer_mark = "public", interview_answer = 1)
     settle(session, state)

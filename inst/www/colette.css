@@ -3,16 +3,20 @@
 .colette-brand a { color: var(--bs-primary); text-decoration: none; }
 .colette-brand a:hover { text-decoration: underline; }
 .colette-brand .journal { margin-left: auto; font-weight: 600; }
-.colette-brand nav.journal { display: flex; gap: .4rem; }
-.colette-brand nav.journal a { padding: .25rem .6rem; border: 1px solid transparent; border-radius: 6px; color: inherit; font-weight: 400; }
-.colette-brand nav.journal a.here { border-color: currentcolor; font-weight: 700; }
 .colette-brand .colette-love > button { color: var(--bs-primary); }
 .colette-brand .colette-love > button:hover, .colette-brand .colette-love > button.show { color: #fff; }
 .colette-brand .colette-love .dropdown-item, .colette-brand .colette-love .dropdown-item:hover { color: inherit; text-decoration: none; }
-.colette-visibility { display: inline-block; margin-left: .3rem; padding: .05rem .45rem; border-radius: 1rem; font-size: .72rem; font-weight: 600; background: #e6f2ee; color: #03523f; }
-.colette-visibility.private { background: #3b2a4a; color: #fff; }
+.colette-brand .journal { font-size: .85rem; }
+.colette-brand nav.journal { display: flex; align-items: center; gap: .3rem; }
+.colette-brand nav.journal button { font-size: .85rem; border: 0; }
+.colette-brand .journal .home { margin-left: .4rem; font-size: .75rem; font-weight: 400; white-space: nowrap; }
+.colette-brand nav.journal .choice { display: flex; align-items: center; gap: .5rem; padding-right: .9rem; }
+.colette-brand nav.journal .dropdown-item, .colette-brand nav.journal .dropdown-item:hover { color: inherit; text-decoration: none; font-weight: 400; }
+.colette-brand nav.journal .dropdown-item.here { font-weight: 700; }
+.colette-visibility { margin-left: .35rem; font-size: .75rem; font-weight: 400; color: #03523f; }
+.colette-visibility.private { color: #5b3f75; }
 /* A private journal does not look like a public one, wherever one looks on the page. */
-.navbar:has(.colette-brand.private) { background: #eee8f4; border-bottom: 3px solid #3b2a4a; }
+.navbar:has(.colette-brand.private) { background: #f6f3f9; border-bottom: 1px solid #cdbddb; }
 .bslib-page-title { flex: 1 1 auto; }
 .colette-calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
 .colette-calendar .weekday { text-align: center; font-size: .7rem; color: var(--bs-secondary-color); }
@@ -78,14 +82,15 @@
 .colette-day .missing, .colette-day .totals { margin-bottom: 1rem; }
 /* What is above and below the graph is about 27rem: it shrinks before the button leaves the screen. */
 .colette-day .colette-graph img { max-height: max(10rem, calc(100vh - 27rem)); }
-.colette-asks { display: flex; gap: 1.1rem; max-width: 52rem; margin: 1rem auto; }
+.colette-asks { display: flex; gap: 1.1rem; max-width: 64rem; margin: 1rem auto; }
 .colette-asks > img { flex: 0 0 auto; }
-.colette-asks .question { font-size: 1.2rem; line-height: 1.45; white-space: pre-wrap; max-height: 34vh; overflow: auto; }
+.colette-asks .question { font-size: clamp(1.35rem, 3vh, 2rem); line-height: 1.35; white-space: pre-wrap; max-height: 34vh; overflow: auto; }
 .modal .colette-graph { text-align: center; }
 .modal .colette-graph img { max-height: calc(100vh - 28rem); }
 /* In a long list, the buttons stay in sight. */
 .colette-asks .decide { position: sticky; bottom: -1rem; padding: .7rem 0 1.2rem; background: var(--bs-body-bg); }
 .colette-asks .summary { white-space: pre-wrap; }
+.colette-asks textarea.form-control, .colette-asks .summary { font-size: clamp(1.1rem, 2.3vh, 1.5rem); line-height: 1.45; }
 .colette-asks textarea { resize: vertical; max-height: 45vh; }
 .colette-asks textarea[data-send="summary_agree"] { field-sizing: content; min-height: 8rem; }
 .colette-asks .asides { margin-left: auto; }
@@ -93,3 +98,11 @@
 .colette-marks .control-label { margin: 0; font-size: .85rem; color: var(--bs-secondary-color); }
 .colette-marks .radio-inline { margin: 0 .8rem 0 0; }
 @media (max-width: 575px) { .colette-asks > img { display: none; } }
+/* During the interview the graph takes the height that the question leaves. */
+.colette-day:has(.colette-strip) { display: flex; flex-direction: column; height: 100%; }
+.colette-day:has(.colette-strip) .colette-asks { flex: none; width: 100%; margin-bottom: 0; }
+.colette-strip { display: block; flex: 1 1 0; min-height: 7.5rem; max-height: 26rem; }
+.colette-strip .action-label, .colette-strip .colette-graph, .colette-strip img { display: block; width: 100%; height: 100%; }
+.colette-day .colette-strip img { max-height: none; object-fit: contain; }
+.colette-progress { padding-left: 1.2rem; }
+.colette-progress li > * { margin-right: .7rem; }

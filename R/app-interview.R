@@ -1,7 +1,7 @@
 # The day, and its interview. What is shown depends on where the person is, and each stage fits on the screen:
 #
 # - before: what they did that day, and a button to start;
-# - during: the question they are asked, and nothing else. The day and the earlier answers are a click away;
+# - during: the question they are asked, in large, under the graph of the day. The earlier answers are a click away;
 # - after: what Colette understood, to agree to or to correct, then where it goes when there are several journals;
 # - told: the record is written, and the page is next.
 #
@@ -78,7 +78,7 @@ before_view <- function(journal, interview, others, has_ai, busy, elsewhere = NU
     if (done) from_colette(
       htmltools::p(class = "mb-1", htmltools::strong("You told me about this day.")),
       if (!is.null(interview$summary)) htmltools::p(class = "summary", interview$summary$text),
-      elsewhere,
+      if (!is.null(elsewhere)) htmltools::tagList(htmltools::p(class = "mb-1", "Each journal now needs its entry. Open one to draft it:"), elsewhere),
       htmltools::div(
         class = "d-flex gap-2 align-items-center flex-wrap",
         shiny::actionButton("draft_entry", "Draft the entry", class = "btn-primary", disabled = !has_ai || busy), start,
@@ -114,7 +114,6 @@ during_view <- function(journal, interview, has_ai, busy, typed = "") {
   no_ai <- if (!has_ai) no_ai_view()
   asides <- htmltools::div(
     class = "asides",
-    shiny::actionButton("show_day", "See the day", class = "btn-link btn-sm"),
     if (length(answers_of(interview))) shiny::actionButton("show_answers", "Your answers so far", class = "btn-link btn-sm")
   )
   if (!waiting_for_answer(interview)) {

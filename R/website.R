@@ -94,3 +94,49 @@ ignore_website <- function(root) {
   write_text(file, paste0(text, paste0(missing, "\n", collapse = "")))
   TRUE
 }
+
+# ---- where a journal is read ----
+
+website_settings <- function(journal) {
+  file <- file.path(journal$root, "_quarto.yml")
+  if (!identical(journal$config$visibility, "public") || !file.exists(file)) return(NULL)
+  # Somebody may be editing it: a link is not worth an error.
+  settings <- tryCatch(yaml::read_yaml(file), error = function(e) NULL)
+  url <- if (is.list(settings) && is.list(settings$website)) settings$website$`site-url`
+  if (!rlang::is_string(url) || !grepl("^https?://", url)) return(NULL)
+  render <- if (is.list(settings$project)) as.character(unlist(settings$project$render))
+  list(url = sub("/+$", "", url), without = sub("^!", "", grep("^!", render, value = TRUE)))
+}
+
+# The first page of a journal, as `url` and `on`, what it is: its website, or else its repository. NULL when it is only on this computer.
+journal_home <- function(journal) {
+  site <- website_settings(journal)
+  if (!is.null(site)) return(list(url = site$url, on = "website"))
+  if (!is.null(journal$repo)) list(url = paste0("https://github.com/", journal$repo), on = "GitHub")
+}
+
+# glob2rx() takes a bracket for itself, and Quarto reads "0[1-9]" as one of these.
+glob_pattern <- function(glob) gsub("\\[", "[", utils::glob2rx(gsub("**", "*", glob, fixed = TRUE)), fixed = TRUE)
+
+# The page of a period where it can be read, or NULL when it was not published. Read from what was last pushed or fetched: nothing is
+# asked of GitHub. A page that the website leaves out is in the repository.
+published_page <- function(journal, period) {
+  if (is.null(journal$repo)) return(NULL)
+  path <- page_path(journal, period)
+  publish <- journal$config$publish
+  there <- git(journal$root, "cat-file", "-e", paste0(publish$remote, "/", publish$branch, ":", path), error = FALSE)
+  if (!there$ok) return(NULL)
+  site <- website_settings(journal)
+  left_out <- any(vapply(site$without, function(glob) grepl(glob_pattern(glob), path), logical(1)))
+  if (is.null(site) || left_out) {
+    return(list(url = paste0("https://github.com/", journal$repo, "/blob/", publish$branch, "/", path), on = "GitHub"))
+  }
+  list(url = paste0(site$url, "/", sub("(index)?[.]q?md$", "", path), if (!grepl("index[.]q?md$", path)) ".html"), on = "website")
+}
+
+# A link that leaves the application. The arrow says so.
+link_out <- function(to, text, ...) {
+  if (is.null(to)) return(NULL)
+  htmltools::a(href = to$url, target = "_blank", rel = "noopener", ..., paste(text, "\u2197"))
+}
+read_on <- function(page) if (page$on == "GitHub") "Read it on GitHub" else "Read it on the website"

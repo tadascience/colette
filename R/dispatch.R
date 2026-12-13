@@ -258,20 +258,56 @@ dispatch_view <- function(journal, interview, journals, busy) {
   )
 }
 
-# In a journal whose interviews are held in another one.
-held_elsewhere_view <- function(home, day = NULL) {
-  htmltools::p(
-    "One interview serves all your journals. It is held in ",
-    htmltools::a(href = journal_address(home, day), `data-journal` = NA, home$config$title),
-    ", and what you choose for this journal comes here for its drafts."
+# In a journal whose interviews are held in another one. `told`: it was given passages of this day.
+held_elsewhere_view <- function(home, day = NULL, told = FALSE, page = NULL, has_ai = TRUE, busy = FALSE) {
+  link <- htmltools::a(href = journal_address(home, day), `data-journal` = NA, home$config$title)
+  if (!told) {
+    return(htmltools::p("One interview serves all your journals. It is held in ", link, ", and what you choose for this journal comes here for its drafts."))
+  }
+  from_colette(
+    htmltools::p(class = "question", "I have what you told for this journal. ", entry_state(page)$sentence),
+    htmltools::div(
+      class = "d-flex gap-3 align-items-center flex-wrap",
+      shiny::actionButton(
+        "draft_entry", if (page$state == "none") "Draft the entry" else "Draft it again", disabled = !has_ai || busy,
+        class = if (page$state == "none") "btn-primary" else "btn-outline-primary"
+      ),
+      if (!is.null(page$online)) link_out(page$online, read_on(page$online)),
+      htmltools::span(class = "small", "The interview is in ", link, ".")
+    )
   )
 }
 
-# Once the interview is recorded: the same day in the journals it was for.
+# How far the page of a day is: "none", "unsaved", "written" (here only, or changed since it was published) or "published". `online` is
+# where it can be read, if it was published once.
+page_progress <- function(journal, day) {
+  page <- read_page(journal, day)
+  unsaved <- read_unsaved(journal, day)
+  online <- published_page(journal, day)
+  publish <- journal$config$publish
+  same <- function() git(journal$root, "diff", "--quiet", paste0(publish$remote, "/", publish$branch), "--", page$path, error = FALSE)$ok
+  state <- if (!is.null(unsaved) && !identical(unsaved$text, page$text)) "unsaved"
+    else if (!page$exists) "none"
+    else if (is.null(online) || !same()) "written" else "published"
+  list(state = state, online = online)
+}
+
+entry_state <- function(page) switch(page$state,
+  none = list(short = "not written yet", sentence = "Its entry is not written yet."),
+  unsaved = list(short = "not saved yet", sentence = "Its entry is not saved yet."),
+  written = list(short = "written, not published", sentence = "Its entry is written, and not published."),
+  published = list(short = "published", sentence = "Its entry is published.")
+)
+
+# Once the interview is recorded: how far the same day is in each journal it was for. An interview is not an entry, and this says so.
 elsewhere_view <- function(journals, day) {
   if (!length(journals)) return(NULL)
-  links <- lapply(unname(journals), function(j) {
-    htmltools::a(class = "me-3", href = journal_address(j, day), `data-journal` = NA, j$config$title)
-  })
-  htmltools::p(class = "small", "This day in your other journals: ", links)
+  htmltools::tags$ul(class = "colette-progress", lapply(unname(journals), function(j) {
+    page <- page_progress(j, day)
+    htmltools::tags$li(
+      htmltools::a(href = journal_address(j, day), `data-journal` = NA, j$config$title),
+      htmltools::span(class = if (page$state == "published") "text-secondary" else "text-warning-emphasis", entry_state(page)$short),
+      if (!is.null(page$online)) link_out(page$online, "Read it")
+    )
+  }))
 }

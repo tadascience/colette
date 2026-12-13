@@ -35,19 +35,37 @@ visibility_badge <- function(journal) {
   if (!is.null(kind)) htmltools::span(class = paste0("colette-visibility ", kind), if (kind == "private") "Private" else "Public")
 }
 
-# The journal's name, or a link to each when several are open.
+# The journal's name, with a menu of the others when several are open, and where it is read. One knows where one is: it is small.
 journal_names <- function(journal, journals) {
-  if (length(journals) == 1L) {
-    return(htmltools::span(class = "journal", journal$config$title, visibility_badge(journal)))
+  home <- function(j, ...) {
+    to <- journal_home(j)
+    link_out(to, if (identical(to$on, "website")) "Website" else "GitHub", title = paste("Open", j$config$title), ...)
   }
-  htmltools::tags$nav(class = "journal", `aria-label` = "Journals", lapply(journals, function(j) {
-    here <- j$root == journal$root
-    htmltools::a(
-      class = if (here) "here", `data-journal` = NA, `aria-current` = if (here) "page",
-      href = journal_address(j),
-      j$config$title, visibility_badge(j)
-    )
-  }))
+  if (length(journals) == 1L) {
+    return(htmltools::span(class = "journal", journal$config$title, visibility_badge(journal), home(journal, class = "home")))
+  }
+  htmltools::tags$nav(
+    class = "journal", `aria-label` = "Journals",
+    htmltools::div(
+      class = "dropdown",
+      htmltools::tags$button(
+        type = "button", class = "btn btn-sm dropdown-toggle", `data-bs-toggle` = "dropdown", `aria-expanded` = "false",
+        title = "Go to another journal", journal$config$title, visibility_badge(journal)
+      ),
+      htmltools::div(class = "dropdown-menu dropdown-menu-end", lapply(unname(journals), function(j) {
+        here <- j$root == journal$root
+        htmltools::div(
+          class = "choice",
+          htmltools::a(
+            class = paste("dropdown-item", if (here) "here"), `data-journal` = NA, `aria-current` = if (here) "page",
+            href = journal_address(j), j$config$title, visibility_badge(j)
+          ),
+          home(j, class = "home")
+        )
+      }))
+    ),
+    home(journal, class = "home")
+  )
 }
 
 # The application's name, and the journal's: the pages that are published carry neither.
@@ -386,9 +404,9 @@ graph_buttons <- function(period, gap, drawn, shown) {
 }
 
 # The graph of a day, drawn for the screen only. With `others`, it is the day in all these journals.
-day_graph_view <- function(journal, date, others = list()) {
+day_graph_view <- function(journal, date, others = list(), compact = FALSE) {
   if (is.null(day_timeline(journal, date, others))) return(NULL)
-  file <- draw_day(journal, date, others)
+  file <- draw_day(journal, date, others, compact)
   on.exit(unlink(file))
   htmltools::div(class = "colette-graph", htmltools::img(
     alt = paste("Activity during", period_title(date), "by repository and hour"),

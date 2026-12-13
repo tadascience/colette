@@ -72,7 +72,8 @@ test_that("a day is written, left, found again, interviewed, drafted and publish
   app$wait_for_js("document.getElementById('answer') !== null")
   app$wait_for_idle()
   expect_match(app$get_text("#interview"), "Why gears?", fixed = TRUE)
-  expect_null(app$get_html("#interview_graph img"))
+  # The day stays in sight.
+  expect_true(app$get_js("document.querySelector('#interview_graph img').getBoundingClientRect().height >= 100"))
   expect_true(fits("interview_answer"))
   expect_equal(app$get_js("document.activeElement.id"), "answer")
   app$set_inputs(answer_mark = "public")
@@ -90,6 +91,7 @@ test_that("a day is written, left, found again, interviewed, drafted and publish
   app$wait_for_js("document.getElementById('draft_entry') !== null")
   expect_equal(public_passages(j, yesterday)$answer, "They were loose.")
   expect_match(app$get_text("#interview"), "which were loose", fixed = TRUE)
+  expect_match(app$get_text("body"), "No entry is written or published yet", fixed = TRUE)
 
   # This draft drops a paragraph of the author's: it is shown, and cannot be used.
   app$set_inputs(tab = "write")
