@@ -34,3 +34,6 @@ with its name and links to it. Entries with the line
 \code{write_activity_graphs()} saves them as \code{activity.png} and \code{github-volume.png} in the
 directory of the period.
 }
+\seealso{
+\code{\link[=plot_day]{plot_day()}} for a day.
+}

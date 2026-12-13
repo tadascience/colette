@@ -40,6 +40,8 @@ remote and a fake GitHub, and `custom_ai()` makes a fake model. The test in a br
 - Private settings, transcripts and records stay outside the journal. The memory is pushed only to a repository that
   GitHub confirms is private.
 - What matches `privacy.forbidden` is not pushed: pages, earlier local commits and messages are checked.
+- The hours of somebody's day are theirs to show. The graph of a day reaches the journal only when the author adds it to a
+  page, and a draft is given no hours.
 - A page says that a person edited it only when that person said so.
 - A model is called only when the user asks for it.
 - The application listens on this computer only.
