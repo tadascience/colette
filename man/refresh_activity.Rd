@@ -4,7 +4,12 @@
 \alias{refresh_activity}
 \title{Update a journal's activity files}
 \usage{
-refresh_activity(journal, date = NULL, api = gh::gh)
+refresh_activity(
+  journal,
+  date = NULL,
+  api = gh::gh,
+  progress = function(done, text) NULL
+)
 }
 \arguments{
 \item{journal}{A \code{\link[=journal]{journal()}}, or its path.}
@@ -12,6 +17,8 @@ refresh_activity(journal, date = NULL, api = gh::gh)
 \item{date}{The day.}
 
 \item{api}{A function called like \code{\link[gh:gh]{gh::gh()}}.}
+
+\item{progress}{A function called as the work goes on, with how much is done, from 0 to 1, and a short text.}
 }
 \value{
 The activity of \code{date}, as \code{\link[=collect_activity]{collect_activity()}} returns it, invisibly. The paths

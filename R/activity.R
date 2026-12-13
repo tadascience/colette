@@ -40,10 +40,11 @@ covers_repo <- function(sources, repo) {
 #' @param journal A [journal()], or its path.
 #' @param from,to The first and last day, as dates or `"YYYY-MM-DD"`.
 #' @param api A function called like [gh::gh()].
+#' @param progress A function called as the work goes on, with how much is done, from 0 to 1, and a short text.
 #' @return A data frame with one row per event: `day`, `time` (`"HH:MM"`), `repo`,
 #'   `type`, `number` (`NA` for a commit), `title`, `url` and `actor`.
 #' @export
-collect_activity <- function(journal, from = NULL, to = from, api = gh::gh) {
+collect_activity <- function(journal, from = NULL, to = from, api = gh::gh, progress = function(done, text) NULL) {
   journal <- journal(journal)
   config <- journal$config
   from <- as.Date(from %||% journal_today(journal))
@@ -57,16 +58,26 @@ collect_activity <- function(journal, from = NULL, to = from, api = gh::gh) {
   }
   author <- config$author$github
   window <- search_range(from, to, config$timezone)
+  # Six searches. What each one finds may need more requests, which are told too.
+  at <- 0
+  step <- function(text) {
+    progress(at / 6, text)
+    at <<- at + 1
+  }
   visibility <- new.env()
   kept <- function(repo) {
     if (!covers_repo(config$sources$repos, repo) || !not_the_journal(journal, repo)) return(FALSE)
     if (is_private(journal)) return(TRUE)
-    if (is.null(visibility[[repo]])) visibility[[repo]] <- !is_private_repo(repo, api)
+    if (is.null(visibility[[repo]])) {
+      progress((at - 1) / 6, "Checking which repositories are public")
+      visibility[[repo]] <- !is_private_repo(repo, api)
+    }
     visibility[[repo]]
   }
   local <- function(time, format) format(time, format, tz = config$timezone)
 
-  items <- function(query, type, when) {
+  items <- function(query, type, when, text) {
+    step(text)
     found <- search_github("issues", paste0("author:", author, " ", query, ":", window), api)
     rows <- lapply(found, function(item) {
       repo <- sub("^https://api[.]github[.]com/repos/", "", item$repository_url)
@@ -79,11 +90,15 @@ collect_activity <- function(journal, from = NULL, to = from, api = gh::gh) {
     })
     do.call(rbind, c(list(new_activity()), rows))
   }
-  closed <- items("is:issue is:closed closed", "issue_closed", function(x) x$closed_at)
+  closed <- items("is:issue is:closed closed", "issue_closed", function(x) x$closed_at, "Issues closed")
   if (nrow(closed)) {
-    closed$actor <- mapply(closed_by, closed$repo, closed$number, MoreArgs = list(api = api), USE.NAMES = FALSE)
+    closed$actor <- vapply(seq_len(nrow(closed)), function(i) {
+      progress((at - 1 + i / (nrow(closed) + 1)) / 6, sprintf("Who closed issue %d of %d", i, nrow(closed)))
+      closed_by(closed$repo[i], closed$number[i], api)
+    }, "")
     closed$type <- ifelse(tolower(closed$actor) %in% tolower(author), "issue_closed", "issue_closed_by_other")
   }
+  step("Commits")
   commits <- lapply(
     search_github("commits", paste0("author:", author, " author-date:", window), api),
     function(commit) {
@@ -98,10 +113,10 @@ collect_activity <- function(journal, from = NULL, to = from, api = gh::gh) {
   )
   activity <- do.call(rbind, c(
     list(
-      items("is:pr created", "pr_opened", function(x) x$created_at),
-      items("is:pr is:merged merged", "pr_merged", function(x) x$pull_request$merged_at),
-      items("is:pr is:closed is:unmerged closed", "pr_closed", function(x) x$closed_at),
-      items("is:issue created", "issue_opened", function(x) x$created_at),
+      items("is:pr created", "pr_opened", function(x) x$created_at, "Pull requests opened"),
+      items("is:pr is:merged merged", "pr_merged", function(x) x$pull_request$merged_at, "Pull requests merged"),
+      items("is:pr is:closed is:unmerged closed", "pr_closed", function(x) x$closed_at, "Pull requests closed"),
+      items("is:issue created", "issue_opened", function(x) x$created_at, "Issues opened"),
       closed
     ),
     commits
@@ -208,7 +223,7 @@ keep_activity <- function(journal, activity, from, to) {
 #' @return The activity of `date`, as [collect_activity()] returns it, invisibly. The paths
 #'   written are in its `files` attribute.
 #' @export
-refresh_activity <- function(journal, date = NULL, api = gh::gh) {
+refresh_activity <- function(journal, date = NULL, api = gh::gh, progress = function(done, text) NULL) {
   journal <- journal(journal)
   date <- as.Date(date %||% journal_today(journal))
   if (date > journal_today(journal)) {
@@ -228,7 +243,7 @@ refresh_activity <- function(journal, date = NULL, api = gh::gh) {
     },
     first_missing(yearly, year_start, date)
   )
-  activity <- collect_activity(journal, from, date, api)
+  activity <- collect_activity(journal, from, date, api, progress)
   # Everything is collected before anything is written.
   days <- seq(from, date, by = "day")
   counts <- data.frame(date = days)
