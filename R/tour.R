@@ -13,19 +13,19 @@ tour_steps <- function() list(
     text = "Each day has a page. The shaded ones are written. Months and years have a page too, with the buttons at the top."
   ),
   list(
-    title = "See what you did", at = "#refresh", tab = "activity",
-    text = "Collect your pull requests, issues and commits from GitHub, then start the page from them rather than from nothing."
-  ),
-  list(
-    title = "Tell it in your words", at = "[data-value='write']", tab = "write",
-    text = "Write on the left, and see the page on the right. What you type is kept as you go, and goes into the journal when you save."
+    title = "See where you worked", at = "[data-value='interview']", tab = "interview",
+    text = "Colette reads your pull requests, issues and commits on GitHub, and shows how the day went. The Activity tab has the list."
   ),
   list(
     title = "Be interviewed", at = "[data-value='interview']", tab = "interview",
     text = paste(
-      "Colette, the AI editor, asks about what the activity does not say: why, what was hard, what comes next.",
-      "You mark how far each answer may go: public, team, me, or off the record. This needs AI."
+      "Then one question at a time, about what the activity does not say. You mark who may read each answer.",
+      "At the end, Colette tells you what they understood, and you agree or correct it. This needs AI."
     )
+  ),
+  list(
+    title = "Tell it in your words", at = "[data-value='write']", tab = "write",
+    text = "Write on the left, and see the page on the right. What you type is kept as you go, and goes into the journal when you save."
   ),
   list(
     title = "Look back", at = "[data-value='graphs']", tab = "graphs",

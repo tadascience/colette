@@ -4,7 +4,13 @@
 \alias{collect_activity}
 \title{Collect an author's GitHub activity}
 \usage{
-collect_activity(journal, from = NULL, to = from, api = gh::gh)
+collect_activity(
+  journal,
+  from = NULL,
+  to = from,
+  api = gh::gh,
+  progress = function(done, text) NULL
+)
 }
 \arguments{
 \item{journal}{A \code{\link[=journal]{journal()}}, or its path.}
@@ -12,6 +18,8 @@ collect_activity(journal, from = NULL, to = from, api = gh::gh)
 \item{from, to}{The first and last day, as dates or \code{"YYYY-MM-DD"}.}
 
 \item{api}{A function called like \code{\link[gh:gh]{gh::gh()}}.}
+
+\item{progress}{A function called as the work goes on, with how much is done, from 0 to 1, and a short text.}
 }
 \value{
 A data frame with one row per event: \code{day}, \code{time} (\code{"HH:MM"}), \code{repo},

@@ -47,6 +47,7 @@ publishing.
   Only the repositories that you list are read, and only the public ones.
 - **A private journal, if you want one.** It may read private repositories, and is pushed only to a repository that GitHub says is
   private. The application opens it next to the public one, and neither sees the other.
+- **One thing at a time.** Choose a day, see where you worked, answer one question after the other, and agree to what Colette understood.
 - **One interview, several journals.** Yours and your organisation's, public and private: Colette suggests what goes where, word for
   word, and you decide.
 

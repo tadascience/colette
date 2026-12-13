@@ -73,7 +73,19 @@ Each interview turn is a new request with the whole transcript **(choice)**. It
 costs more tokens than a continued chat, but a resumed interview, or one
 continued with another provider, behaves exactly like a new one.
 
-Nothing calls a model unless the user clicks a button that says so.
+Nothing calls a model unless the user clicks a button that says so. The summary that ends an interview is part of it.
+
+### A day, on one screen
+
+Choosing a day is enough to see it: what is missing is collected from GitHub, which costs nothing and needs no decision. A day
+that the files of the journal already passed is kept in the private data only **(choice)**, so that looking at the past does not change its
+counts.
+
+The *Day* tab shows one stage at a time, read from the interview (`interview_stage()`): the graph and a button, then one question,
+then the summary to agree to, then where the passages go. The rest of the conversation and the graph open in a dialog.
+
+The summary covers what was said for oneself as well as in public, so it stays in the private record **(choice)**. It remembers
+which answers were off the record when it was made, and is dropped when another one joins them.
 
 ### Editing and publishing
 
@@ -105,6 +117,7 @@ R/checks.R scaffold.R           checks, a first entry without AI
 R/git.R publish.R render.R      publication
 R/website.R                     the files that make a public journal a website
 R/persona.R ai.R interview.R draft.R memory.R
+R/summary.R                     what Colette understood, for the interviewee to agree to
 R/app.R app-*.R                 the Shiny application
 R/command.R                     the `colette` command, which opens it
 inst/persona/                   the generic persona

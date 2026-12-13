@@ -6,6 +6,7 @@ source("../helper.R", local = TRUE)
 
 replies <- list(
   list(message = "Why gears?", finished = FALSE), list(message = "Thanks.", finished = TRUE),
+  list(summary = "You tightened the gears."),
   list(interpretation = "Gears matter.", later = "- Gears"), list(text = "Tightened them.", note = "Shorter.")
 )
 n <- 0L

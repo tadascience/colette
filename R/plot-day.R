@@ -25,12 +25,16 @@ plot_day <- function(journal, date) {
   if (is.null(day)) {
     no_activity(c("There is no activity to draw for {date}.", i = "Collect it first with {.fn refresh_activity}."))
   }
+  draw_timeline(journal, day)
+}
+
+draw_timeline <- function(journal, day) {
   dots <- day$dots
   rows <- seq_along(day$repos)
   limits <- c(0.55, length(rows) + 0.45)
   # The whole day, so that one day compares with another.
   hours <- c(0, 24)
-  colours <- workstream_colours(journal)
+  colours <- day$colours
   # Without workstreams, everything would be "Other", in grey.
   named <- any(dots$workstream != "Other")
   if (!named) colours["Other"] <- journal$config$graphs$line
@@ -98,33 +102,65 @@ write_day_graph <- function(journal, date) {
 }
 
 # A temporary image of the day.
-draw_day <- function(journal, date) {
-  plot <- plot_day(journal, date)
+draw_day <- function(journal, date, others = list()) {
+  day <- day_timeline(journal, date, others)
+  plot <- if (is.null(day)) plot_day(journal, date) else draw_timeline(journal, day)
   file <- tempfile(fileext = ".png")
-  height <- 1.5 + length(day_timeline(journal, date)$repos) * 0.32
+  height <- 1.5 + length(day$repos) * 0.32
   ggplot2::ggsave(file, plot, width = 12.7, height = height, dpi = 170, bg = "white")
   file
 }
 
 # The dots of a day, per repository and half hour, and the runs they make. NULL when nothing is known or happened.
-day_timeline <- function(journal, date) {
-  activity <- read_activity(journal, date)
-  # What somebody else closed says nothing about the author's day.
-  activity <- activity[activity$type != "issue_closed_by_other", ]
-  if (is.null(activity) || !nrow(activity)) return(NULL)
+#
+# `others` are more journals of the same person: the one that holds the interview of several shows the whole day. That is
+# for the screen only. What is written in a journal is drawn from that journal alone.
+day_timeline <- function(journal, date, others = list()) {
+  journals <- c(list(journal), unname(others))
+  activity <- do.call(rbind, lapply(journals, function(j) {
+    activity <- read_activity(j, date)
+    # What somebody else closed says nothing about the author's day.
+    activity <- activity[activity$type != "issue_closed_by_other", ]
+    if (is.null(activity) || !nrow(activity)) return(NULL)
+    activity$repo <- canonical_repo(j, activity$repo)
+    activity$workstream <- as.character(workstream_of(j, activity$repo))
+    activity
+  }))
+  if (is.null(activity)) return(NULL)
+  # Two journals may follow the same repository, and one of them give it a colour.
+  activity <- activity[order(activity$workstream == "Other"), ]
+  if (length(others)) activity <- activity[!duplicated(activity[c("repo", "type", "number", "time", "title", "url")]), ]
+  colours <- unlist(lapply(journals, workstream_colours))
+  colours <- colours[!duplicated(names(colours))]
+  colours <- c(colours[names(colours) != "Other"], colours["Other"])
   time <- as.integer(substr(activity$time, 1, 2)) + as.integer(substr(activity$time, 4, 5)) / 60
-  repo <- canonical_repo(journal, activity$repo)
+  repo <- activity$repo
   repos <- names(sort(tapply(time, repo, min)))
   dots <- stats::aggregate(events ~ slot + repo, data.frame(slot = floor(time * 2) / 2, repo = repo, events = 1L), sum)
   dots$row <- length(repos) + 1L - match(dots$repo, repos)
-  dots$workstream <- workstream_of(journal, dots$repo)
+  dots$workstream <- factor(activity$workstream[match(dots$repo, repo)], levels = names(colours))
   dots <- dots[order(-dots$row, dots$slot), ]
   n <- nrow(dots)
   starts <- c(TRUE, dots$row[-1] != dots$row[-n] | diff(dots$slot) > 1)
   runs <- do.call(rbind, lapply(split(dots, cumsum(starts)), function(r) data.frame(
     repo = r$repo[1], row = r$row[1], workstream = r$workstream[1], start = min(r$slot), end = max(r$slot), events = sum(r$events)
   )))
-  list(dots = dots, runs = runs, repos = repos)
+  list(dots = dots, runs = runs, repos = repos, colours = colours, activity = activity)
+}
+
+# The day in one sentence, under its graph.
+day_totals <- function(day) {
+  n <- function(type, one, many = paste0(one, "s")) {
+    n <- sum(day$activity$type == type)
+    if (n) paste(n, if (n == 1) one else many)
+  }
+  did <- c(
+    n("pr_opened", "PR opened", "PRs opened"), n("pr_merged", "PR merged", "PRs merged"),
+    n("pr_closed", "PR closed unmerged", "PRs closed unmerged"), n("issue_opened", "issue opened", "issues opened"),
+    n("issue_closed", "issue closed", "issues closed"), n("commit", "commit")
+  )
+  where <- length(day$repos)
+  paste0(and_list(did), ", in ", where, if (where == 1) " repository." else " repositories.")
 }
 
 # The same, for Colette to read before an interview.

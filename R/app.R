@@ -42,7 +42,16 @@ open_journals <- function(path) {
   journals
 }
 
-journal_address <- function(journal) paste0("?journal=", utils::URLencode(journal_id(journal$root), reserved = TRUE))
+journal_address <- function(journal, day = NULL) {
+  paste0("?journal=", utils::URLencode(journal_id(journal$root), reserved = TRUE), if (!is.null(day)) paste0("&day=", day))
+}
+
+# The day named in the address of a page, or today. An address is typed by anybody: what is not a day that came is ignored.
+asked_day <- function(search, today) {
+  day <- shiny::parseQueryString(search %||% "")$day
+  p <- if (!is.null(day)) tryCatch(parse_period(day), error = function(e) NULL)
+  if (is.null(p) || p$kind != "day" || p$first > as.Date(today)) today else p$id
+}
 
 # For each journal, the one where its interviews are held, when it is another.
 interview_homes <- function(journals) {
@@ -102,6 +111,18 @@ report <- function(expr, session = shiny::getDefaultReactiveDomain()) {
   )
 }
 
+# Runs `collect(journal, progress)` for each journal, with one bar for all.
+with_collection <- function(journals, collect) {
+  shiny::withProgress(message = "Collecting from GitHub\u2026", value = 0, {
+    for (i in seq_along(journals)) {
+      title <- if (length(journals) > 1L) paste0(journals[[i]]$config$title, ": ")
+      collect(journals[[i]], function(done, text) {
+        shiny::setProgress((i - 1 + done) / length(journals), detail = paste0(title, text))
+      })
+    }
+  })
+}
+
 error_text <- function(e) cli::ansi_strip(rlang::cnd_message(e))
 
 tell <- function(text, type = "message", session = shiny::getDefaultReactiveDomain()) {
@@ -122,17 +143,23 @@ app_server <- function(journal, ai, api, connect = function(model) model_ai(mode
   ai <- shiny::reactiveVal(ai)
   function(input, output, session) {
     today <- function() format(journal_today(journal))
+    first_day <- asked_day(shiny::isolate(session$clientData$url_search), today())
     state <- shiny::reactiveValues(
-      period = today(), day = today(), month = month_of(journal_today(journal)),
+      period = first_day, day = first_day, month = month_of(first_day),
       page = NULL,     # the page as it is in its file
       text = "",       # the text in the editor
       load = 0L,       # goes up each time the editor is given a new text
       files = 0L,      # goes up each time files change
       draft = NULL, drafting = FALSE,
       drafted = FALSE, # whether a draft was used in the text, since it was last saved
-      interview = NULL, thinking = FALSE
+      interview = NULL, thinking = FALSE,
+      doing = "",      # what Colette is doing, while thinking
+      looking = NULL,  # the day whose activity is being collected, or about to be
+      unseen = NULL    # why GitHub could not be read
     )
     changed <- function() state$files <- shiny::isolate(state$files) + 1L
+    # The journals that the interviews held here are for, this one first. NULL when they are for this one only.
+    journals <- if (dispatches(journal)) dispatch_journals(journal)
 
     # ---- the page being written ----
 
@@ -177,15 +204,24 @@ app_server <- function(journal, ai, api, connect = function(model) model_ai(mode
     unsaved_changed <- function() unsaved_count(shiny::isolate(unsaved_count()) + 1L)
     is_dirty <- shiny::reactive(!is.null(state$page) && !identical(state$text, state$page$text))
 
-    shiny::isolate(show_page(today()))
+    shiny::isolate(show_page(first_day))
 
-    shiny::observeEvent(input$go, report({
-      period <- parse_period(input$go)
+    go <- function(to) {
+      period <- parse_period(to)
       show_page(period$id)
       state$day <- day_in(period)
       state$month <- month_of(state$day)
       state$interview <- latest_interview(period)
+      look_up()
+      period
+    }
+    # A day starts with what happened in it, and a longer period with what it gathers.
+    shiny::observeEvent(input$go, report({
+      day <- go(input$go)$kind == "day"
+      if (day) bslib::nav_select("tab", "interview")
+      else if (identical(input$tab, "interview")) bslib::nav_select("tab", "activity")
     }))
+    shiny::observeEvent(input$leaf, report(go(input$leaf)))
     # The day to go to from a longer period: the last one looked at, or else its last entry.
     day_in <- function(p) {
       if (p$kind == "day") return(p$id)
@@ -213,11 +249,12 @@ app_server <- function(journal, ai, api, connect = function(model) model_ai(mode
         period_nav(state$period, state$day, today()),
         htmltools::h1(class = "h4 mb-0 me-auto", period_title(state$period)),
         shiny::uiOutput("saved", inline = TRUE),
-        if (!is.null(ai())) htmltools::tagList(
+        # Not next to a question: they are about the page.
+        if (!is.null(ai()) && !identical(input$tab, "interview")) htmltools::tagList(
           if (daily) shiny::actionButton("ask_summary", "Suggest a summary", class = "btn-sm", disabled = busy),
           shiny::actionButton("ask_page", if (daily) "Suggest the entry" else "Suggest the overview", class = "btn-sm", disabled = busy)
         ),
-        shiny::actionButton("save", "Save", class = "btn-primary btn-sm")
+        if (!identical(input$tab, "interview") || is_dirty()) shiny::actionButton("save", "Save", class = "btn-primary btn-sm")
       )
     })
     output$saved <- shiny::renderUI({
@@ -331,8 +368,8 @@ app_server <- function(journal, ai, api, connect = function(model) model_ai(mode
     })
     # A period that is not over is collected up to today.
     collect <- function(period) {
-      shiny::withProgress(message = "Collecting from GitHub\u2026", value = NULL, {
-        refresh_activity(journal, min(parse_period(period)$last, journal_today(journal)), api)
+      with_collection(list(journal), function(journal, progress) {
+        refresh_activity(journal, min(parse_period(period)$last, journal_today(journal)), api, progress)
       })
       changed()
     }
@@ -351,7 +388,7 @@ app_server <- function(journal, ai, api, connect = function(model) model_ai(mode
       if (nzchar(trimws(state$text))) cli::cli_abort("This page already has a text. It is not replaced.")
       if (parse_period(state$period)$kind == "day") {
         activity <- read_activity(journal, state$period)
-        if (is.null(activity)) tell("The page starts empty: the activity of this day has not been collected.")
+        if (is.null(activity) && follows_repos(journal)) tell("The page starts empty: the activity of this day has not been collected.")
         put_text(scaffold_entry(journal, state$period, activity))
       } else {
         if (!any(gather_period(journal, state$period)$pages$exists)) cli::cli_abort("{period_title(state$period)} has no page to start from.")
@@ -379,13 +416,25 @@ app_server <- function(journal, ai, api, connect = function(model) model_ai(mode
       state$files
       if (parse_period(state$period)$kind == "day") day_graph_view(journal, state$period)
     })
+    # The day in all the journals that the interview is for. It tells more than this journal may: it is only looked at.
+    whole_day_graph <- shiny::reactive({
+      if (is.null(journals)) return(day_graph())
+      state$files
+      if (parse_period(state$period)$kind == "day") day_graph_view(journal, state$period, journals[-1])
+    })
+    whole_day <- function() {
+      graph <- whole_day_graph()
+      if (is.null(graph)) return(NULL)
+      totals <- day_totals(day_timeline(journal, shiny::isolate(state$period), journals[-1]))
+      htmltools::tagList(graph, htmltools::p(class = "totals text-secondary text-center", totals))
+    }
     output$interview_graph <- shiny::renderUI({
       state$files
       shiny::req(parse_period(state$period)$kind == "day")
-      gap <- gap_view(activity_gap(journal, state$period), state$period, "Collect from GitHub")
-      graph <- day_graph()
-      if (is.null(graph)) return(gap)
-      htmltools::tags$details(open = NA, class = "mb-3", htmltools::tags$summary("How the day went"), gap, graph)
+      if (stage() != "before") return(NULL)
+      whole_day() %||% if (is.null(state$looking) && !length(gaps()) && as.Date(state$period) <= journal_today(journal)) {
+        htmltools::p(class = "text-secondary", "Nothing on GitHub that day. There may still be something to tell.")
+      }
     })
     page_shows_graph <- shiny::reactive({
       parse_period(state$period)$kind == "day" && shows_day_graph(state$text, state$period)
@@ -461,52 +510,113 @@ app_server <- function(journal, ai, api, connect = function(model) model_ai(mode
       found <- list_interviews(journal, period$first)
       if (nrow(found)) read_interview(journal, found$id[nrow(found)])
     }
-    state$interview <- latest_interview(parse_period(today()))
+    state$interview <- latest_interview(parse_period(first_day))
+    # Its own reactive: a page is not shown again for each answer, only when the stage changes.
+    stage <- shiny::reactive(interview_stage(state$interview))
 
     output$interview <- shiny::renderUI({
       if (parse_period(state$period)$kind != "day") {
         return(htmltools::p(class = "text-secondary", "Choose a day: an interview is about a day."))
       }
-      if (!is.null(home) && is.null(state$interview)) return(held_elsewhere_view(home))
-      interview_view(
-        journal, state$interview, list_interviews(journal, parse_period(state$period)$first),
-        !is.null(ai()), state$thinking, dispatched()
+      interview <- state$interview
+      if (!is.null(home) && is.null(interview)) return(held_elsewhere_view(home, state$period))
+      has_ai <- !is.null(ai())
+      switch(stage(),
+        before = , told = before_view(
+          journal, interview, list_interviews(journal, state$period), has_ai,
+          state$thinking || state$drafting || !is.null(state$looking), elsewhere_view(journals[-1], state$period)
+        ),
+        during = during_view(journal, interview, has_ai, state$thinking, typed[[typing(interview)]] %||% ""),
+        after = after_view(interview, has_ai, if (state$thinking) state$doing else "", typed[[typing(interview)]], dispatched())
       )
     })
-    # The journals that the interview is for, and the interview with its passages, once it is over.
-    journals <- if (dispatches(journal)) dispatch_journals(journal)
+    # What is being typed, so that it is found again after a look at another day. It is not for the file: the answer may be
+    # meant to be off the record.
+    typed <- new.env()
+    typing <- function(interview) paste(interview$id, length(interview$turns), if (interview$finished) "summary" else "answer")
+    shiny::observeEvent(input$answer, if (stage() == "during") typed[[typing(state$interview)]] <- input$answer)
+    shiny::observeEvent(input$summary, if (stage() == "after") typed[[typing(state$interview)]] <- input$summary)
+
+    # On demand, over the question.
+    shiny::observeEvent(input$show_day, shiny::showModal(shiny::modalDialog(
+      title = period_title(state$period), size = "xl", easyClose = TRUE, footer = shiny::modalButton("Close"),
+      whole_day() %||% htmltools::p("Nothing is known of this day on GitHub.")
+    )))
+    shiny::observeEvent(input$show_answers, shiny::showModal(shiny::modalDialog(
+      title = "Your answers", size = "l", easyClose = TRUE, footer = shiny::modalButton("Close"), shiny::uiOutput("conversation")
+    )))
+    output$conversation <- shiny::renderUI(conversation_view(shiny::req(state$interview), state$thinking))
+
     dispatched <- function() {
       interview <- state$interview
-      if (is.null(journals) || is.null(interview) || !interview$finished || interview$recorded || !length(answers_of(interview))) return(NULL)
+      if (is.null(journals)) return(NULL)
       dispatch_view(journal, with_passages(journal, interview, journals), journals, state$thinking)
     }
+
+    # ---- looking a day up ----
+
     # Colette asks about the day in all the journals: each needs its activity.
-    gaps_elsewhere <- function() {
+    gaps <- function() {
       period <- parse_period(state$period)
-      if (period$kind != "day" || as.Date(period$first) > journal_today(journal)) return(NULL)
-      Filter(function(j) !is.null(activity_gap(j, period$id)), journals[-1])
+      if (period$kind != "day") return(NULL)
+      Filter(function(j) !is.null(activity_gap(j, period$id)), journals %||% list(journal))
     }
+    # Choosing a day is enough for Colette to read what is missing from it. It waits a little, so that going through several days
+    # reads the last one only, and so that the page is shown first: reading holds the application for some seconds.
+    look_up <- function() shiny::isolate({
+      day <- state$period
+      state$unseen <- NULL
+      if (!length(gaps())) {
+        state$looking <- NULL
+        return(invisible())
+      }
+      state$looking <- day
+      later::later(function() {
+        if (session$isClosed()) return()
+        shiny::withReactiveDomain(session, shiny::isolate({
+          if (!identical(state$looking, day) || state$period != day) return()
+          problems <- character()
+          once <- asking_once(api)
+          tryCatch(
+            with_collection(gaps(), function(journal, progress) tryCatch(
+              look_up_day(journal, day, once, progress), error = function(e) problems <<- union(problems, error_text(e))
+            )),
+            # Whatever happens, the day can be told without it.
+            finally = state$looking <- NULL
+          )
+          if (length(problems)) state$unseen <- paste(problems, collapse = "\n")
+          changed()
+        }))
+      }, 0.4)
+      invisible()
+    })
+    shiny::isolate(look_up())
+    shiny::observeEvent(input$look_again, look_up())
     output$interview_gaps <- shiny::renderUI({
       state$files
-      gaps <- gaps_elsewhere()
+      if (!stage() %in% c("before", "told")) return(NULL)
+      if (!is.null(state$looking)) return(looking_view())
+      if (!is.null(state$unseen)) {
+        return(missing_view(paste0("GitHub could not be read. You can go on without it.\n", state$unseen), "Try again"))
+      }
+      # What was collected gets old while the application is open.
+      shiny::invalidateLater(60000)
+      gaps <- gaps()
       if (!length(gaps)) return(NULL)
-      titles <- vapply(gaps, function(j) j$config$title, "")
-      htmltools::div(
-        class = "d-flex gap-2 align-items-center flex-wrap my-2",
-        htmltools::span(class = "text-warning-emphasis small", paste0("The activity of this day is missing or incomplete in ", and_list(titles), ".")),
-        shiny::actionButton("collect_elsewhere", "Collect it there", class = "btn-sm btn-primary")
+      missing_view(
+        if (is.null(journals)) activity_gap(journal, state$period)
+        else paste0("The activity of this day is missing or incomplete in ", and_list(vapply(gaps, function(j) j$config$title, "")), "."),
+        "Look again"
       )
     })
-    shiny::observeEvent(input$collect_elsewhere, {
-      shiny::withProgress(message = "Collecting from GitHub\u2026", value = NULL, {
-        for (j in gaps_elsewhere()) report(refresh_activity(j, state$period, api))
-      })
-      changed()
-    })
+    sort_answers <- function(interview) {
+      think(interview, dispatch_request(journal, interview), function(reply) {
+        receive_dispatch(journal, interview, reply)
+      }, "Colette is sorting your answers\u2026")
+    }
     shiny::observeEvent(input$interview_dispatch, report({
       need_ai(ai())
-      interview <- state$interview
-      think(interview, dispatch_request(journal, interview), function(reply) receive_dispatch(journal, interview, reply))
+      sort_answers(state$interview)
     }))
     shiny::observeEvent(input$passage, report({
       if (state$thinking) cli::cli_abort("Wait for Colette to answer, then change the passages.")
@@ -514,15 +624,18 @@ app_server <- function(journal, ai, api, connect = function(model) model_ai(mode
         journal, with_passages(journal, state$interview, journals), input$passage$row, input$passage$kept
       )
     }))
-    # Runs a request, then `done(reply)`. The interview is in its file before and after.
-    think <- function(interview, request, done) {
+    # Runs a request, then `done(reply)`, then `after(interview)`. The interview is in its file before and after.
+    think <- function(interview, request, done, doing = "Colette is thinking\u2026", after = NULL) {
       state$interview <- interview
       state$thinking <- TRUE
+      state$doing <- doing
       answer <- promises::then(run_request_async(ai(), request), function(reply) {
         state$thinking <- FALSE
         result <- done(reply)
         # The page may have changed meanwhile: show the interview only where it belongs.
-        if (state$period == interview$date) state$interview <- result
+        if (state$period != interview$date) return()
+        state$interview <- result
+        if (!is.null(after)) after(result)
       })
       promises::catch(answer, function(e) {
         state$thinking <- FALSE
@@ -534,13 +647,35 @@ app_server <- function(journal, ai, api, connect = function(model) model_ai(mode
       name <- ai()$name
       think(interview, question_request(journal, interview), function(reply) {
         receive_question(journal, interview, reply, name)
-      })
+      }, after = conclude)
     }
+    # The interview ends with what Colette understood. Not asked when nothing may be told back.
+    conclude <- function(interview) {
+      if (interview$finished && has_summary_material(interview) && !is.null(ai())) summarise(interview)
+    }
+    summarise <- function(interview) {
+      think(interview, summary_request(journal, interview), function(reply) {
+        rm(list = intersect(typing(interview), ls(typed)), envir = typed)
+        receive_summary(journal, interview, reply)
+      }, "Colette is putting together what you said\u2026")
+    }
+    shiny::observeEvent(input$interview_summary, report({
+      need_ai(ai())
+      summarise(state$interview)
+    }))
+    shiny::observeEvent(input$summary_agree, report({
+      interview <- agree_summary(journal, state$interview, input$summary)
+      # Who decides where the answers go does it with this in mind: not before. Alone, a journal has nothing to decide.
+      if (is.null(journals)) write_record(interview)
+      else if (is.null(ai())) state$interview <- interview
+      else sort_answers(interview)
+    }))
     shiny::observeEvent(input$interview_start, report({
       need_ai(ai())
-      focus <- trimws(input$interview_focus)
-      next_question(start_interview(journal, state$period, input$interview_kind, focus = if (nzchar(focus)) focus))
+      focus <- trimws(input$interview_focus %||% "")
+      next_question(start_interview(journal, state$period, input$interview_kind %||% "daily", focus = if (nzchar(focus)) focus))
     }))
+    shiny::observeEvent(input$draft_entry, ask_draft("page"))
     shiny::observeEvent(input$interview_answer, report({
       need_ai(ai())
       next_question(give_answer(journal, state$interview, input$answer, input$answer_mark))
@@ -549,15 +684,22 @@ app_server <- function(journal, ai, api, connect = function(model) model_ai(mode
       need_ai(ai())
       next_question(state$interview)
     }))
-    shiny::observeEvent(input$interview_end, report(state$interview <- end_interview(journal, state$interview)))
+    shiny::observeEvent(input$interview_end, report({
+      interview <- state$interview
+      # An answer that was being typed is not lost: it is seen, and its mark changed, before anything is written.
+      if (waiting_for_answer(interview) && nzchar(trimws(input$answer %||% ""))) {
+        interview <- give_answer(journal, interview, input$answer, input$answer_mark)
+      }
+      state$interview <- end_interview(journal, interview)
+      conclude(state$interview)
+    }))
     shiny::observeEvent(input$interview_id, report(state$interview <- read_interview(journal, input$interview_id)))
     shiny::observeEvent(input$remark, report({
       # The reply on its way is added to the interview as it was when it left.
       if (state$thinking) cli::cli_abort("Wait for Colette to answer, then change the mark.")
       state$interview <- mark_answer(journal, state$interview, input$remark$turn, input$remark$mark)
     }))
-    shiny::observeEvent(input$interview_record, report({
-      interview <- state$interview
+    write_record <- function(interview) {
       name <- ai()$name
       record <- function(notes) {
         done <- save_record(journal, interview, notes, if (!is.null(notes)) name, api)
@@ -565,8 +707,9 @@ app_server <- function(journal, ai, api, connect = function(model) model_ai(mode
         read_interview(journal, interview$id)
       }
       if (is.null(ai())) state$interview <- record(NULL)
-      else think(interview, record_request(journal, interview), record)
-    }))
+      else think(interview, record_request(journal, interview), record, "Colette is writing the record\u2026")
+    }
+    shiny::observeEvent(input$interview_record, report(write_record(state$interview)))
 
     # Asked by journals.js. What was typed came before, and is kept by now.
     shiny::observeEvent(input$leave_for, session$sendCustomMessage("colette-go", input$leave_for))

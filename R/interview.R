@@ -185,7 +185,8 @@ question_request <- function(journal, interview) {
     sprintf("- Today is %s.", format(today)),
     if (ago > 0) sprintf("- They look back at a day %d day%s ago. Keep apart what they knew or decided that day and what they learned since: when an answer mixes them, ask.", ago, if (ago == 1) "" else "s"),
     if (!is.null(interview$focus)) paste("- They asked to explore:", interview$focus),
-    "- It is a live conversation in an application. Write plain text, without headings. Ask one question at a time, in a few sentences at most.",
+    "- It is a live conversation in an application. Write plain text, without headings. Ask one question at a time, in one to three short sentences.",
+    "- They see your latest message alone on the screen, without the earlier ones: it must be clear by itself.",
     "- Write in English unless they write in another language: then follow theirs. Do not guess a language from a name.",
     "- Three to five questions that matter, plus the follow-ups that the answers invite. Never ask what the briefing already answers, and do not recite it.",
     "- The application shows how answers are marked. Do not explain it: go straight to your first question.",
@@ -264,7 +265,7 @@ passages_of <- function(journal, interview) {
 #' Write the record of an interview
 #'
 #' The record goes in the editorial memory, which is private: `interviews/<id>.md`. It holds the conversation, word for
-#' word, without what was said off the record. With an AI provider, Colette adds what they make of
+#' word, without what was said off the record, after the summary when there is one, see [summarise_interview()]. With an AI provider, Colette adds what they make of
 #' it: an interpretation, labelled as theirs, and themes for later. They never rewrite the conversation
 #' itself.
 #'
@@ -296,11 +297,15 @@ record_request <- function(journal, interview) {
     "The interview is over. The application writes the conversation down itself. You write two sections of the private record, in Markdown without headings:",
     "- `interpretation`: what you make of it, as yours, with what supports it. Keep it apart from what they said.",
     "- `later`: themes, stories and open questions worth returning to, as a short list. Only what the conversation supports.",
+    if (isTRUE(current_summary(interview)$agreed)) "They agreed to the summary that is given after the conversation, and may have corrected it: where it differs from what you understood, it is right.",
     "An answer given off the record is left out of what you see. Do not guess or allude to it."
   ), collapse = "\n")
   list(
     system = system,
-    prompt = material(paste("Interview of", interview$interviewee, "about", interview$date), transcript(on_record(interview))),
+    prompt = paste(c(
+      material(paste("Interview of", interview$interviewee, "about", interview$date), transcript(on_record(interview))),
+      if (isTRUE(current_summary(interview)$agreed)) material("The summary they agreed to", current_summary(interview)$text)
+    ), collapse = "\n"),
     fields = c(interpretation = "string", later = "string")
   )
 }
@@ -327,6 +332,8 @@ save_record <- function(journal, interview, notes = NULL, provider = NULL, api =
     # Not those left out: they may come from an answer that is off the record now.
     interview$passages <- Filter(function(row) row$kept, interview$passages[allowed_passages(interview, journals)])
   }
+  # One that may hold what is off the record now is left out, of the saved conversation too.
+  interview$summary <- current_summary(interview)
   shown <- on_record(interview)
   exchange <- vapply(shown$turns, function(turn) {
     if (turn$speaker == "colette") return(paste0("**", gsub("\\s*\n\\s*", " ", turn$text), "**"))
@@ -342,6 +349,7 @@ save_record <- function(journal, interview, notes = NULL, provider = NULL, api =
   )))
   text <- paste(c(
     paste0("---\n", header, "---"),
+    summary_section(interview),
     "## Exchange", exchange,
     if (!is.null(notes)) c("## Colette's interpretation", trimws(notes$interpretation), "## For later", trimws(notes$later))
   ), collapse = "\n\n")

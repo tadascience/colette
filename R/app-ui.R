@@ -21,9 +21,10 @@ app_ui <- function(journal, journals = list(journal)) {
     tour_dialog(),
     bslib::navset_card_underline(
       id = "tab", full_screen = TRUE,
+      # First: choosing a day leads there.
+      bslib::nav_panel("Day", value = "interview", scrolling(day_ui())),
       bslib::nav_panel("Write", value = "write", write_ui()),
-      bslib::nav_panel("Activity", value = "activity", scrolling(activity_ui())),
-      bslib::nav_panel("Interview", value = "interview", scrolling(shiny::uiOutput("interview_gaps"), shiny::uiOutput("interview_graph"), shiny::uiOutput("interview"))),
+      bslib::nav_panel("Activity", value = "activity", scrolling(activity_ui(journal))),
       bslib::nav_panel("Graphs", value = "graphs", scrolling(graphs_ui()))
     )
   )
@@ -78,11 +79,11 @@ write_ui <- function() {
   )
 }
 
-activity_ui <- function() {
+activity_ui <- function(journal) {
   htmltools::tagList(
     htmltools::div(
       class = "d-flex gap-2 align-items-center",
-      shiny::actionButton("refresh", "Collect from GitHub", class = "btn-sm"),
+      if (follows_repos(journal)) shiny::actionButton("refresh", "Collect from GitHub", class = "btn-sm"),
       shiny::actionButton("scaffold", "Start the page from this", class = "btn-sm")
     ),
     shiny::uiOutput("activity")
@@ -162,9 +163,10 @@ period_nav <- function(period, day, today) {
     })),
     htmltools::div(
       class = "btn-group",
-      value_button("go", step_period(period, -1), "\u2039", class = "btn btn-sm btn-outline-secondary", `aria-label` = paste("Previous", kind)),
+      # Not "go": one leafs through the pages without leaving the tab.
+      value_button("leaf", step_period(period, -1), "\u2039", class = "btn btn-sm btn-outline-secondary", `aria-label` = paste("Previous", kind)),
       value_button(
-        "go", later, "\u203a", class = "btn btn-sm btn-outline-secondary", `aria-label` = paste("Next", kind),
+        "leaf", later, "\u203a", class = "btn btn-sm btn-outline-secondary", `aria-label` = paste("Next", kind),
         disabled = if (parse_period(later)$first > as.Date(today)) NA
       )
     )
@@ -249,6 +251,12 @@ gathered_view <- function(journal, gathered, today) {
 }
 
 activity_view <- function(journal, activity) {
+  if (is.null(activity) && !follows_repos(journal)) {
+    return(htmltools::p(
+      class = "text-secondary mt-3", "This journal follows no repository: it is written from interviews and notes. To follow some, list them under ",
+      htmltools::code("sources: repos:"), " in its ", htmltools::code("colette.yml"), "."
+    ))
+  }
   if (is.null(activity)) {
     return(htmltools::p(class = "text-secondary mt-3", "The activity of this day has not been collected here yet. You can write without it."))
   }
@@ -290,112 +298,6 @@ activity_view <- function(journal, activity) {
       )
     })
   )
-}
-
-interview_view <- function(journal, interview, others, has_ai, busy, dispatch = NULL) {
-  heading <- if (nrow(others) > 1L) {
-    htmltools::div(class = "d-flex gap-2 mb-3", lapply(others$id, function(id) {
-      value_button("interview_id", id, sub("^.{11}", "", id), class = paste(
-        "btn btn-sm", if (identical(id, interview$id)) "btn-secondary" else "btn-outline-secondary"
-      ))
-    }))
-  }
-  no_ai <- if (!has_ai) htmltools::div(
-    class = "colette-invitation d-flex gap-3 align-items-center mb-3",
-    htmltools::img(src = "colette/colette.svg", alt = "", width = 64, height = 64),
-    htmltools::div(
-      htmltools::strong("Colette can interview you about your day"),
-      htmltools::p(class = "mb-2", "They read its activity, and ask about what it does not say: why, what was hard, what comes next. It needs AI."),
-      setup_ai_button("setup_ai_here")
-    )
-  )
-  start <- function(label, class) {
-    htmltools::div(
-      class = "d-flex gap-2 align-items-end flex-wrap",
-      shiny::selectInput("interview_kind", "Kind", interview_kinds, width = "11rem"),
-      shiny::textInput("interview_focus", "Focus (optional)", width = "20rem"),
-      shiny::actionButton("interview_start", label, class = paste(class, "mb-3"), disabled = !has_ai || busy)
-    )
-  }
-  # Nothing to fill in that cannot be used.
-  if (!has_ai && is.null(interview)) return(no_ai)
-  if (is.null(interview)) {
-    return(htmltools::tagList(
-      htmltools::p("Colette reads the day's activity and entry, then asks a few questions about what they do not say."),
-      htmltools::p(
-        class = "text-secondary",
-        "Your answers are sent to the AI provider, off the record included. The marks decide what is written down afterwards: ",
-        "public answers may be quoted in any journal, team ones in a private journal only, those for me stay in the private record, ",
-        "and off-record ones are left out of it.",
-        if (dispatches(journal)) " This one interview serves several journals: at the end, you choose what goes to each."
-      ),
-      start("Start", "btn-primary")
-    ))
-  }
-  turns <- lapply(seq_along(interview$turns), function(i) {
-    turn <- interview$turns[[i]]
-    if (turn$speaker == "colette") {
-      return(htmltools::div(
-        class = "colette-turn",
-        htmltools::div(class = "who", htmltools::img(src = "colette/colette.svg", alt = "", width = 24, height = 24), "Colette"),
-        htmltools::p(class = "said", turn$text)
-      ))
-    }
-    mark <- if (interview$recorded) {
-      htmltools::span(turn$mark)
-    } else {
-      htmltools::tags$select(
-        class = "form-select form-select-sm", `aria-label` = "Mark of this answer", disabled = if (busy) NA,
-        onchange = sprintf("Shiny.setInputValue('remark', {turn: %d, mark: this.value}, {priority: 'event'})", i),
-        lapply(marks, function(m) htmltools::tags$option(value = m, selected = if (m == turn$mark) NA, m))
-      )
-    }
-    htmltools::div(
-      class = "colette-turn interviewee",
-      htmltools::div(class = "who", interview$interviewee, mark), htmltools::p(class = "said", turn$text)
-    )
-  })
-  waiting <- waiting_for_answer(interview)
-  next_step <- if (busy) {
-    htmltools::p(class = "text-secondary", role = "status", "Colette is thinking\u2026")
-  } else if (interview$recorded) {
-    htmltools::tagList(
-      htmltools::p(class = "text-secondary", "The record is written. A new interview does not replace it."),
-      start("New interview", "btn-outline-primary")
-    )
-  } else if (interview$finished) {
-    if (length(answers_of(interview))) {
-      htmltools::tagList(dispatch, htmltools::div(
-        class = "d-flex gap-2 align-items-center flex-wrap",
-        if (!is.null(dispatch)) shiny::actionButton("interview_dispatch", "Let Colette sort the answers", disabled = !has_ai),
-        shiny::actionButton("interview_record", "Write the record", class = "btn-primary"),
-        htmltools::span(class = "text-secondary", paste(
-          if (is.null(dispatch)) "Check the marks first: they are" else "Check the marks and what goes where: both are", "final once it is written."
-        ))
-      ))
-    } else {
-      start("New interview", "btn-outline-primary")
-    }
-  } else if (waiting) {
-    htmltools::div(
-      style = "max-width: 46rem",
-      shiny::textAreaInput("answer", "Your answer", rows = 4, width = "100%"),
-      htmltools::div(
-        class = "d-flex gap-3 align-items-center flex-wrap",
-        shiny::radioButtons("answer_mark", "Mark", marks, inline = TRUE, selected = journal$private$interview$default_mark),
-        shiny::actionButton("interview_answer", "Answer", class = "btn-primary", disabled = !has_ai),
-        shiny::actionButton("interview_end", "End here")
-      )
-    )
-  } else {
-    # The last request failed, or the interview was left there.
-    htmltools::div(
-      class = "d-flex gap-2",
-      shiny::actionButton("interview_continue", "Continue", class = "btn-primary", disabled = !has_ai),
-      shiny::actionButton("interview_end", "End here")
-    )
-  }
-  htmltools::tagList(no_ai, heading, turns, next_step)
 }
 
 draft_view <- function(draft, current) {
@@ -441,16 +343,6 @@ diff_lines <- function(old, new) {
   sub("^@@.*", "\u22ef", lines)
 }
 
-# What is missing from the activity, if anything, and the button that gets it.
-gap_view <- function(gap, period, label) {
-  if (is.null(gap)) return(NULL)
-  htmltools::div(
-    class = "d-flex gap-2 align-items-center flex-wrap my-2",
-    htmltools::span(class = "text-warning-emphasis small", gap),
-    value_button("update_activity", period, label, class = "btn btn-sm btn-primary")
-  )
-}
-
 # What can be done with a graph, on one line. Why is in the tooltips.
 graph_buttons <- function(period, gap, drawn, shown) {
   day <- parse_period(period)$kind == "day"
@@ -472,10 +364,10 @@ graph_buttons <- function(period, gap, drawn, shown) {
   htmltools::div(class = "d-flex gap-2", main, collect)
 }
 
-# The graph of a day, drawn for the screen only.
-day_graph_view <- function(journal, date) {
-  if (is.null(day_timeline(journal, date))) return(NULL)
-  file <- draw_day(journal, date)
+# The graph of a day, drawn for the screen only. With `others`, it is the day in all these journals.
+day_graph_view <- function(journal, date, others = list()) {
+  if (is.null(day_timeline(journal, date, others))) return(NULL)
+  file <- draw_day(journal, date, others)
   on.exit(unlink(file))
   htmltools::div(class = "colette-graph", htmltools::img(
     alt = paste("Activity during", period_title(date), "by repository and hour"),

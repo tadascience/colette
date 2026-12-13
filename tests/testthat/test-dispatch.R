@@ -173,9 +173,6 @@ test_that("in the application, Colette sorts, the person changes it, and the rec
   ready <- function(session, state) for (i in 1:30) if (state$thinking) { later::run_now(0.1); session$flushReact() }
   shiny::testServer(app_server(four$mine, ai, fake_github()), {
     expect_match(output$interview$html, "Where it goes")
-    expect_match(output$interview_gaps$html, "blog, team and org")
-    session$setInputs(collect_elsewhere = 1)
-    expect_null(output$interview_gaps)
     session$setInputs(interview_dispatch = 1)
     ready(session, state)
     rows <- state$interview$passages
@@ -220,4 +217,18 @@ test_that("an answer marked internal, from before, is for oneself", {
   save_interview(j, interview)
   record_interview(j, read_interview(j, interview$id), NULL)
   expect_equal(nrow(public_passages(j, day)), 0L)
+})
+
+test_that("only journals that follow repositories are said to miss activity", {
+  four <- local_four()
+  file <- file.path(four$blog$root, "colette.yml")
+  config <- yaml::read_yaml(file)
+  config$sources$repos <- list()
+  yaml::write_yaml(config, file)
+  shiny::testServer(app_server(four$mine, NULL, fake_github()), {
+    # As when it was collected, and got old.
+    state$looking <- NULL
+    session$flushReact()
+    expect_match(output$interview_gaps$html, "in mine, team and org.", fixed = TRUE)
+  })
 })
