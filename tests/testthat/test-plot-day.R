@@ -49,7 +49,9 @@ test_that("activity that may be incomplete is known", {
   unlink(activity_file(other, "2026-11-30"))
   expect_null(activity_gap(other, "2026-11"))
   refresh_activity(other, today, fake_github())
-  expect_match(activity_gap(other, month_of(today)), "of today was collected at [0-9:]{5}, before")
+  expect_null(activity_gap(other, month_of(today)))
+  later <- Sys.time() + 31 * 60
+  expect_match(activity_gap(other, month_of(today), later), "of today was collected at [0-9:]{5}, before")
 })
 
 test_that("a graph collects what is missing before it is drawn", {
@@ -60,12 +62,19 @@ test_that("a graph collects what is missing before it is drawn", {
   shiny::testServer(app_server(j, NULL, github), {
     month <- month_of(the_day)
     session$setInputs(graph_period = month)
-    expect_match(output$graphs$html, "Collect and draw again", fixed = TRUE)
+    expect_match(output$graph_action$html, "Collect and draw again", fixed = TRUE)
     session$setInputs(update_activity = month)
     expect_match(output$graphs$html, "data:image/png", fixed = TRUE)
     expect_false(is.null(read_activity(j, the_day)))
     session$setInputs(graph_period = the_day)
+    expect_no_match(output$graph_action$html, "Collect|disabled")
+    Sys.setFileTime(activity_file(j, the_day), Sys.time() - 31 * 60)
+    changed()
+    session$flushReact()
+    expect_match(output$graph_action$html, "disabled.*Add to the page.*Collect from GitHub")
     expect_match(output$interview_graph$html, "Collect from GitHub", fixed = TRUE)
+    session$setInputs(graph_add = 1)
+    expect_false(file.exists(file.path(j$root, day_graph_file(the_day))))
   })
 })
 

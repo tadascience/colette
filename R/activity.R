@@ -138,8 +138,9 @@ collected_at <- function(journal, date) {
 }
 
 # Why the activity of a period may be incomplete, in a sentence, or NULL when it is up to date. Everything that happened
-# in a day is known only once it is over: a day collected before its end may have had more.
-activity_gap <- function(journal, period) {
+# in a day is known only once it is over: a day collected before its end may have had more. Today is never over while it is
+# written about, so what was collected in the last half hour is good enough.
+activity_gap <- function(journal, period, now = Sys.time()) {
   p <- parse_period(period)
   today <- journal_today(journal)
   wanted <- min(p$last, today)
@@ -157,6 +158,7 @@ activity_gap <- function(journal, period) {
   if (last < wanted) return(sprintf("The activity stops at %s.", period_title(last)))
   at <- collected_at(journal, wanted)
   if (is.null(at) || as.Date(format(at, "%Y-%m-%d")) > wanted) return(NULL)
+  if (wanted == today && difftime(now, at, units = "mins") < 30) return(NULL)
   sprintf(
     "The activity of %s was collected at %s, before the day was over.",
     if (wanted == today) "today" else period_title(wanted), format(at, "%H:%M")

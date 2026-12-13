@@ -300,17 +300,8 @@ app_server <- function(journal, ai, api) {
     output$graphs <- shiny::renderUI({
       state$files
       shiny::req(input$graph_period)
-      gap <- activity_gap(journal, input$graph_period)
-      if (parse_period(input$graph_period)$kind != "day") {
-        return(htmltools::tagList(
-          gap_view(gap, input$graph_period, "Collect and draw again"), graphs_view(journal, input$graph_period)
-        ))
-      }
-      htmltools::tagList(
-        gap_view(activity_gap(journal, state$period), state$period, "Collect from GitHub"),
-        htmltools::p(class = "text-secondary small mt-2", "It shows the hours of the day. It stays in the application unless you add it to the page."),
-        day_graph() %||% htmltools::p(class = "text-secondary", "No activity to draw.")
-      )
+      if (parse_period(input$graph_period)$kind != "day") return(graphs_view(journal, input$graph_period))
+      day_graph() %||% htmltools::p(class = "text-secondary mt-3", "No activity to draw.")
     })
     # Drawn once, for the two tabs that show it.
     day_graph <- shiny::reactive({
@@ -330,11 +321,15 @@ app_server <- function(journal, ai, api) {
     })
     output$graph_action <- shiny::renderUI({
       shiny::req(input$graph_period)
-      if (parse_period(input$graph_period)$kind != "day") return(shiny::actionButton("redraw", "Draw again", class = "btn-sm"))
-      if (page_shows_graph()) return(shiny::actionButton("graph_remove", "Remove from the page", class = "btn-sm"))
-      if (!is.null(day_graph())) shiny::actionButton("graph_add", "Add to the page", class = "btn-sm")
+      state$files
+      # What was collected gets old while the application is open.
+      shiny::invalidateLater(60000)
+      period <- if (parse_period(input$graph_period)$kind == "day") state$period else input$graph_period
+      graph_buttons(period, activity_gap(journal, period), !is.null(day_graph()), page_shows_graph())
     })
     shiny::observeEvent(input$graph_add, report({
+      gap <- activity_gap(journal, state$period)
+      if (!is.null(gap)) cli::cli_abort(c("{gap}", i = "Collect it first."))
       if (!nzchar(trimws(state$text))) cli::cli_abort("The page is empty. Start it first.")
       write_day_graph(journal, state$period)
       put_text(add_day_graph(state$text, state$period))

@@ -53,7 +53,7 @@ activity_ui <- function() {
 graphs_ui <- function() {
   htmltools::tagList(
     htmltools::div(
-      class = "d-flex gap-3 align-items-center",
+      class = "colette-graph-bar",
       shiny::uiOutput("graph_periods"),
       shiny::uiOutput("graph_action")
     ),
@@ -397,6 +397,27 @@ gap_view <- function(gap, period, label) {
     htmltools::span(class = "text-warning-emphasis small", gap),
     value_button("update_activity", period, label, class = "btn btn-sm btn-primary")
   )
+}
+
+# What can be done with a graph, on one line. Why is in the tooltips.
+graph_buttons <- function(period, gap, drawn, shown) {
+  day <- parse_period(period)$kind == "day"
+  collect <- if (!is.null(gap)) value_button(
+    "update_activity", period, if (day) "Collect from GitHub" else "Collect and draw again",
+    class = "btn btn-sm btn-primary", title = gap
+  )
+  main <- if (!day) {
+    shiny::actionButton("redraw", "Draw again", class = "btn-sm")
+  } else if (shown) {
+    shiny::actionButton("graph_remove", "Remove from the page", class = "btn-sm")
+  } else if (drawn) {
+    # The tooltip is on what surrounds the button: browsers show none on a disabled one.
+    htmltools::span(
+      title = gap %||% "The graph shows the hours of the day. It stays in the application unless you add it to the page.",
+      shiny::actionButton("graph_add", "Add to the page", class = "btn-sm", disabled = !is.null(gap))
+    )
+  }
+  htmltools::div(class = "d-flex gap-2", main, collect)
 }
 
 # The graph of a day, drawn for the screen only.
