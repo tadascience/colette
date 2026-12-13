@@ -30,13 +30,20 @@ journal <- function(path = ".") {
     ))
   }
   config <- read_shared_config(file)
+  private <- read_private_config(private_config_path(root))
+  if (length(private$interview$dispatch_to) && !identical(config$visibility, "private")) {
+    cli::cli_abort(c(
+      "{.path {root}} is not a private journal: it cannot hold the interviews of others.",
+      i = "Set {.field interview.dispatch_to} in the settings of a private one."
+    ))
+  }
   structure(
     list(
       root = root,
       # Where the journal itself is on GitHub, when it is there.
       repo = tryCatch(github_remote(root, config$publish$remote), error = function(e) NULL),
       config = config,
-      private = read_private_config(private_config_path(root)),
+      private = private,
       data = private_data_path(root)
     ),
     class = "colette_journal"

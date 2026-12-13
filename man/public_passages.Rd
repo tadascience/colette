@@ -2,7 +2,7 @@
 % Please edit documentation in R/memory.R
 \name{public_passages}
 \alias{public_passages}
-\title{The public passages of a day's interviews}
+\title{The passages of a day's interviews that the journal may quote}
 \usage{
 public_passages(journal, date)
 }
@@ -12,7 +12,7 @@ public_passages(journal, date)
 \item{date}{The day.}
 }
 \value{
-A data frame with a row per answer marked public: \code{answer}, and \code{said}, the day it was given (\code{NA} in older records).
+A data frame with a row per passage, from an answer marked public, or team in a private journal: \code{answer}, and \code{said}, the day it was given (\code{NA} in older records).
 }
 \description{
 The answers only: a question may repeat something said in private.

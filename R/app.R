@@ -8,7 +8,7 @@
 #'
 #' @param path A [journal()], or its path. Or several, such as a public and a private one: the application opens on the first,
 #'   and its title bar goes from one to the other. Each keeps its own settings, activity, interviews and unsaved text, and is
-#'   published on its own. One that cannot be opened is reported, and the others are opened.
+#'   published on its own. A journal that dispatches its interviews brings those it dispatches to, see [suggest_dispatch()]. One that cannot be opened is reported, and the others are opened.
 #' @param ai What [ai_provider()] returns, or `NULL` to work without AI. By default, what each journal's
 #'   settings say. A model can also be chosen in the application.
 #' @param api A function called like [gh::gh()].
@@ -28,23 +28,30 @@ open_journals <- function(path) {
     list(journal(path[[1]]))
   } else {
     # One journal works without the other.
-    Filter(Negate(is.null), lapply(path, function(one) {
-      tryCatch(journal(one), error = function(e) {
-        cli::cli_warn(c("A journal is left out.", i = "{error_text(e)}"))
-        NULL
-      })
-    }))
+    Filter(Negate(is.null), lapply(path, open_or_warn))
   }
   if (!length(journals)) cli::cli_abort("None of these journals can be opened.")
   names(journals) <- vapply(journals, function(j) journal_id(j$root), "")
   if (anyDuplicated(names(journals))) cli::cli_abort("The same journal is given twice.")
-  if (anyDuplicated(normalizePath(vapply(journals, memory_path, ""), winslash = "/", mustWork = FALSE))) {
-    cli::cli_abort(c(
-      "Two journals have the same {.field memory.path}: the interviews of one would reach the drafts of the other.",
-      i = "Give each its own, in the files given by {.fn private_config_path}."
-    ))
+  # A journal that holds the interviews of others brings them.
+  for (journal in journals) if (dispatches(journal)) {
+    others <- dispatch_journals(journal)
+    journals <- c(journals, others[setdiff(names(others), names(journals))])
   }
+  check_memories(journals)
   journals
+}
+
+journal_address <- function(journal) paste0("?journal=", utils::URLencode(journal_id(journal$root), reserved = TRUE))
+
+# For each journal, the one where its interviews are held, when it is another.
+interview_homes <- function(journals) {
+  homes <- Filter(dispatches, journals)
+  lapply(stats::setNames(names(journals), names(journals)), function(id) {
+    if (dispatches(journals[[id]])) return(NULL)
+    for (home in homes) if (id %in% names(dispatch_journals(home))) return(home)
+    NULL
+  })
 }
 
 # Who answers for each journal. The application opens without AI rather than not at all.
@@ -66,9 +73,10 @@ asked_journal <- function(search, journals) {
 colette_app <- function(path, ai = NULL, api = gh::gh) {
   journals <- open_journals(path)
   if (is.null(ai) || inherits(ai, "colette_ai")) ai <- rep(list(ai), length(journals))
-  # A server for each journal, which is given no other: that is what keeps them apart. Going to another journal loads the page
+  # A server for each journal, which is given no other: that is what keeps them apart. The one that holds the interviews opens
+  # the others itself, and the others only know where it is. Going to another journal loads the page
   # again, in a new session.
-  servers <- Map(function(journal, ai) app_server(journal, ai, api), journals, ai)
+  servers <- Map(function(journal, ai, home) app_server(journal, ai, api, home = home), journals, ai, interview_homes(journals))
   ui <- function(request) {
     app_ui(journals[[asked_journal(request$QUERY_STRING, journals)]], journals)
   }
@@ -103,8 +111,10 @@ tell <- function(text, type = "message", session = shiny::getDefaultReactiveDoma
   )
 }
 
-# `connect` makes a provider from the name of a model.
-app_server <- function(journal, ai, api, connect = function(model) model_ai(model, journal)) {
+# `connect` makes a provider from the name of a model. `home` is the journal where the interviews of this one are held, if it is
+# another.
+app_server <- function(journal, ai, api, connect = function(model) model_ai(model, journal), home = NULL) {
+  force(home)
   force(journal)
   force(api)
   force(connect)
@@ -457,12 +467,53 @@ app_server <- function(journal, ai, api, connect = function(model) model_ai(mode
       if (parse_period(state$period)$kind != "day") {
         return(htmltools::p(class = "text-secondary", "Choose a day: an interview is about a day."))
       }
-      state$interview
+      if (!is.null(home) && is.null(state$interview)) return(held_elsewhere_view(home))
       interview_view(
         journal, state$interview, list_interviews(journal, parse_period(state$period)$first),
-        !is.null(ai()), state$thinking
+        !is.null(ai()), state$thinking, dispatched()
       )
     })
+    # The journals that the interview is for, and the interview with its passages, once it is over.
+    journals <- if (dispatches(journal)) dispatch_journals(journal)
+    dispatched <- function() {
+      interview <- state$interview
+      if (is.null(journals) || is.null(interview) || !interview$finished || interview$recorded || !length(answers_of(interview))) return(NULL)
+      dispatch_view(journal, with_passages(journal, interview, journals), journals, state$thinking)
+    }
+    # Colette asks about the day in all the journals: each needs its activity.
+    gaps_elsewhere <- function() {
+      period <- parse_period(state$period)
+      if (period$kind != "day" || as.Date(period$first) > journal_today(journal)) return(NULL)
+      Filter(function(j) !is.null(activity_gap(j, period$id)), journals[-1])
+    }
+    output$interview_gaps <- shiny::renderUI({
+      state$files
+      gaps <- gaps_elsewhere()
+      if (!length(gaps)) return(NULL)
+      titles <- vapply(gaps, function(j) j$config$title, "")
+      htmltools::div(
+        class = "d-flex gap-2 align-items-center flex-wrap my-2",
+        htmltools::span(class = "text-warning-emphasis small", paste0("The activity of this day is missing or incomplete in ", and_list(titles), ".")),
+        shiny::actionButton("collect_elsewhere", "Collect it there", class = "btn-sm btn-primary")
+      )
+    })
+    shiny::observeEvent(input$collect_elsewhere, {
+      shiny::withProgress(message = "Collecting from GitHub\u2026", value = NULL, {
+        for (j in gaps_elsewhere()) report(refresh_activity(j, state$period, api))
+      })
+      changed()
+    })
+    shiny::observeEvent(input$interview_dispatch, report({
+      need_ai(ai())
+      interview <- state$interview
+      think(interview, dispatch_request(journal, interview), function(reply) receive_dispatch(journal, interview, reply))
+    }))
+    shiny::observeEvent(input$passage, report({
+      if (state$thinking) cli::cli_abort("Wait for Colette to answer, then change the passages.")
+      state$interview <- keep_passage(
+        journal, with_passages(journal, state$interview, journals), input$passage$row, input$passage$kept
+      )
+    }))
     # Runs a request, then `done(reply)`. The interview is in its file before and after.
     think <- function(interview, request, done) {
       state$interview <- interview

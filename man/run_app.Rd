@@ -9,7 +9,7 @@ run_app(path = ".", ai = configured_ai(path), api = gh::gh, ...)
 \arguments{
 \item{path}{A \code{\link[=journal]{journal()}}, or its path. Or several, such as a public and a private one: the application opens on the first,
 and its title bar goes from one to the other. Each keeps its own settings, activity, interviews and unsaved text, and is
-published on its own. One that cannot be opened is reported, and the others are opened.}
+published on its own. A journal that dispatches its interviews brings those it dispatches to, see \code{\link[=suggest_dispatch]{suggest_dispatch()}}. One that cannot be opened is reported, and the others are opened.}
 
 \item{ai}{What \code{\link[=ai_provider]{ai_provider()}} returns, or \code{NULL} to work without AI. By default, what each journal's
 settings say. A model can also be chosen in the application.}

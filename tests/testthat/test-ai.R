@@ -31,7 +31,7 @@ test_that("an interview is saved after each turn and resumed from its file", {
   expect_match(ai$seen$requests[[2]]$prompt, "Gears", fixed = TRUE)
   iv <- ask_question(j, give_answer(j, iv, "No."), ai)
   expect_true(iv$finished)
-  expect_equal(iv$turns[[4]]$mark, "internal")
+  expect_equal(iv$turns[[4]]$mark, "me")
   expect_equal(read_interview(j, iv$id), iv)
   expect_equal(list_interviews(j, day)$answers, 2L)
   expect_equal(start_interview(j, day)$id, "2026-12-10-daily-2")

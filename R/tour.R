@@ -24,7 +24,7 @@ tour_steps <- function() list(
     title = "Be interviewed", at = "[data-value='interview']", tab = "interview",
     text = paste(
       "Colette, the AI editor, asks about what the activity does not say: why, what was hard, what comes next.",
-      "You mark each answer as public, internal or off the record, and only public ones may be quoted. This needs AI."
+      "You mark how far each answer may go: public, team, me, or off the record. This needs AI."
     )
   ),
   list(

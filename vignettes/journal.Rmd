@@ -98,10 +98,33 @@ The title bar goes from one to the other, and says which one you are writing. A 
 
 - Only a private journal reads private repositories.
 - Each has its own settings, activity, interviews, unsaved text and graphs, and is published on its own. Nothing goes from the private
-  one to the public one. In a private journal, an answer marked public may be quoted in that journal, and nowhere else.
+  one to the public one. An answer given in one is quoted in that one only.
 - *Publish* first asks GitHub whether the repository is of the kind that `visibility` says. If it is not, or if GitHub does not
   answer, nothing is pushed.
 - If both journals name the same `memory.path`, the records of the private one go in a directory of its name there: `journal-private/`.
+
+### One interview for all
+
+You have one day, whatever the number of journals. Hold its interview in the most private of them, and name the others in that
+one's private settings:
+
+```yaml
+interview:
+  dispatch_to: [~/journal, ~/work/team-journal, ~/work/journal]
+```
+
+`run_app("~/journal-private")` then opens them all. Colette asks about the day as a whole. At the end, *Let Colette sort the
+answers* suggests which passages belong in which journal, and you tick or untick them:
+
+- a passage is copied word for word, from one answer;
+- a public answer may go to any journal, one for the team to private journals only, one for you stays where the interview is, and an
+  off-record one goes nowhere;
+- nothing leaves before you choose *Write the record*, and what is not ticked stays where the interview is.
+
+Each journal is then drafted from its own passages, and knows nothing of the others. Without AI, tick whole answers yourself.
+
+To help Colette choose, say who reads a journal in its `colette.yml`: `editorial: {readers: the team}`. These words are only a
+description: who can read a private repository is decided on GitHub.
 
 Do not make a private journal public later: its history and its collected activity stay. Start another.
 
@@ -149,7 +172,7 @@ memory:
 persona:
   path: ~/team/colette         # another persona than the one in the package
 interview:
-  default_mark: internal       # or public
+  default_mark: me             # or team, or public
 privacy:
   forbidden: ['acme/secret\b'] # never published: pages and commits that match are stopped
 ```
@@ -180,7 +203,8 @@ asks for one.
 | Mark | In the private record | May be quoted in the journal | Sent to the provider |
 | --- | --- | --- | --- |
 | public | yes | yes | yes |
-| internal | yes | no | yes |
+| team | yes | in a private journal only | yes |
+| me | yes | no, or only in the private journal that holds an interview for several | yes |
 | off-record | no | no | yes |
 
 An interview is saved after each answer. Close the application and continue tomorrow if you like.
