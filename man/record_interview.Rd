@@ -25,5 +25,6 @@ it: an interpretation, labelled as theirs, and themes for later. They never rewr
 itself.
 }
 \details{
-The answers marked public are also written to \verb{interviews/<id>.public.json}. Only those can reach the journal.
+The answers marked public are also written to \verb{interviews/<id>.public.json}, without their questions, which may repeat
+something private. Only those can reach the journal.
 }
