@@ -26,5 +26,6 @@ references that GitHub would not link, and patterns that must never be published
 }
 \details{
 With \code{old}, the page as it was, it also checks that the author's own words are still there:
-paragraphs in the first person and quotations.
+paragraphs in the first person and quotations. Where Colette writes as "I" (\code{editorial.voice: first} in \code{colette.yml}),
+the paragraphs that they drafted and the author left as they were do not count.
 }

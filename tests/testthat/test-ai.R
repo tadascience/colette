@@ -236,3 +236,35 @@ test_that("a quarter is drafted from its months, what was said in public, and th
   expect_false(receive_draft(j, "2026-Q4", "page", "", list(text = "# 2026 Q4\n\n> Made up.", note = "x"))$usable)
   expect_match(receive_draft(j, "2026-Q4", "page", "", list(text = "# 2026 Q4", note = "x"))$problems$problem, "November 2026")
 })
+
+test_that("a journal in the first person is drafted as I, and the author's paragraphs are still theirs", {
+  j <- with_activity(local_journal(config = list(editorial = list(voice = "first"))))
+  expect_match(draft_request(j, day, "page", "")$system, "first person, as Ada", fixed = TRUE)
+  draft <- function(current, text) draft_page(j, day, "summary", current, scripted_ai(list(text = text, note = "x")))
+
+  one <- draft(entry(summary = "I was tired."), "I tightened the gears.\n\nI was tired.")
+  expect_true(one$usable)
+  # Another draft may replace what Colette wrote, and not what Ada did.
+  expect_true(draft(one$text, "I fixed the engine.\n\nI was tired.")$usable)
+  expect_false(draft(one$text, "I tightened the gears.")$usable)
+  # Changed by Ada, or read and marked as edited: it is the author's.
+  changed <- sub("tightened the gears", "tightened all the gears", one$text)
+  expect_false(draft(changed, "I fixed the engine.\n\nI was tired.")$usable)
+  expect_false(draft(mark_edited(j, one$text), "I fixed the engine.\n\nI was tired.")$usable)
+})
+
+test_that("a passage of an interview stays the author's in a draft as I", {
+  j <- with_activity(local_journal(config = list(editorial = list(voice = "first"))))
+  iv <- give_answer(j, ask_question(j, start_interview(j, day), custom_ai(function(...) says("Why?"))), "I like gears.", "public")
+  record_interview(j, end_interview(j, iv), NULL)
+  one <- draft_page(j, day, "summary", entry(), scripted_ai(list(text = "I like gears.", note = "x")))
+  expect_false(draft_page(j, day, "summary", one$text, scripted_ai(list(text = "I fixed it.", note = "x")))$usable)
+})
+
+test_that("other journals say who did what", {
+  j <- with_activity(local_journal())
+  system <- draft_request(j, day, "page", "")$system
+  expect_match(system, "Ada merged...", fixed = TRUE)
+  expect_match(system, "never write \"I\"", fixed = TRUE)
+  expect_error(local_journal(config = list(editorial = list(voice = "we"))), "editorial.voice")
+})

@@ -34,6 +34,7 @@ draft_request <- function(journal, period, what, current) {
   }
   heading <- journal$config$entries$summary_heading
   author <- journal$config$author$short_name
+  first <- in_first_person(journal)
   today <- journal_today(journal)
   persona <- read_persona(journal, "chronicle")
   system <- paste(c(
@@ -48,15 +49,19 @@ draft_request <- function(journal, period, what, current) {
       "",
       "- Synthesize: find the few lines of work that ran through the period, say what changed, what it led to and what is still open at the end. Do not go through the pages one by one.",
       "- Start from the current text when there is one, and from the skeleton otherwise. Keep the graphs, and a linked line for each page.",
-      sprintf("- Paragraphs in the first person in the pages are %s's own words too. Quote them verbatim, as quotations, or leave them out: never reword them as your own.", author)
+      if (first) sprintf("- The pages are written as %s. You may retell them in the first person, and what they think only as they said it.", author)
+      else sprintf("- Paragraphs in the first person in the pages are %s's own words too. Quote them verbatim, as quotations, or leave them out: never reword them as your own.", author)
     ),
     "",
     "- Use only the material you are given. Add no fact, number, link or motive that is not in it.",
     sprintf("- Today is %s.", format(today)),
     if (today > p$last) sprintf("- Tell %s as it was known then. A passage marked as said afterwards looks back: use it only as that, and say when it was said. Never present later knowledge as known at the time.", p$id),
     "- Numbers come from the activity table. Do not count again.",
-    sprintf("- Paragraphs in the first person and quotations in the current text are %s's own words. Keep each one, verbatim. A check refuses the draft otherwise.", author),
-    sprintf("- You may quote the interview passages, verbatim, as quotations. Never write as %s, and never write \"I\".", author),
+    if (first) first_person_rules(journal, p$id, current, author) else c(
+      sprintf("- Paragraphs in the first person and quotations in the current text are %s's own words. Keep each one, verbatim. A check refuses the draft otherwise.", author),
+      sprintf("- Say who did what, by name: \"%s merged...\", \"%s decided...\". Leave no action without its author, and do not give one to %s that the material does not.", author, author, author),
+      sprintf("- You may quote the interview passages, verbatim, as quotations, saying whose words they are. Never write as %s, and never write \"I\".", author)
+    ),
     "- Name other people by their GitHub login, exactly as given.",
     "- Do not write the status line: the application does.",
     "- Keep the images of the current text.",
@@ -66,6 +71,21 @@ draft_request <- function(journal, period, what, current) {
   list(
     system = system, prompt = draft_material(journal, p, current),
     fields = c(text = "string", note = "string")
+  )
+}
+
+# This journal is its author's: Colette holds the pen, and the author reads the draft before it is kept. What they think is still
+# theirs to say.
+first_person_rules <- function(journal, period, current, author) {
+  kept <- authors_words(current, drafted_words(journal, period, current))
+  c(
+    sprintf("- Write in the first person, as %s: \"I merged...\", \"I decided...\". %s chose this for this journal, and it comes before anything said above about never writing as somebody else.", author, author),
+    sprintf("- The interview passages are %s's own words. Use their sentences as they are, as plain paragraphs rather than quotations, or leave them out.", author),
+    sprintf("- \"I\" tells what the material says that %s did or said. Add no opinion, feeling, intention or reason that is not there.", author),
+    if (length(kept)) c(
+      sprintf("- %s wrote these paragraphs of the current text. Keep each one, verbatim. A check refuses the draft otherwise.", author),
+      material("Paragraphs to keep", paste(kept, collapse = "\n\n"))
+    )
   )
 }
 
@@ -115,6 +135,7 @@ receive_draft <- function(journal, period, what, current, reply) {
     text <- mark_drafted(journal, text, paste(sources, collapse = " and "))
   }
   problems <- check_page(journal, period, text, old = current)
+  if (in_first_person(journal)) keep_drafted_words(journal, period, text, current)
   if (p$kind != "day") {
     unlinked <- unlinked_pages(journal, p, text)
     if (length(unlinked)) problems <- rbind(problems, data.frame(

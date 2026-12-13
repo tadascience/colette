@@ -51,6 +51,8 @@ remote and a fake GitHub, and `custom_ai()` makes a fake model. The test in a br
 - The hours of somebody's day are theirs to show. The graph of a day reaches the journal only when the author adds it to a
   page, and a draft is given no hours.
 - A page says that a person edited it only when that person said so.
+- Colette writes as "I" only in a journal with `editorial.voice: first`, and the status line still says who drafted the page. A paragraph
+  is taken for Colette's only when it is, word for word, one that they drafted. Anything else in the first person is the author's.
 - A model is called only when the user asks for it.
 - The application listens on this computer only.
 

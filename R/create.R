@@ -16,6 +16,8 @@
 #' @param format `"md"` for Markdown or `"qmd"` for Quarto.
 #' @param visibility `"public"` or `"private"`. A private journal may read private repositories. Either is published only to
 #'   a GitHub repository of that kind. Do not make a private journal public later: its history stays. Start another.
+#' @param voice How Colette writes: `"first"`, for a personal journal, as its author ("I merged..."), or `"named"`, for the journal
+#'   of an organisation or a project, with the name of who did it ("Ada merged...").
 #' @param git Whether to run `git init` when it is not a repository yet.
 #' @return The [journal()].
 #' @examples
@@ -25,7 +27,8 @@
 #' @export
 create_journal <- function(path, github, repos, name = github, title = paste0(name, "'s journal"),
                            timezone = Sys.timezone(), format = c("md", "qmd"),
-                           visibility = c("public", "private"), git = TRUE) {
+                           visibility = c("public", "private"), git = TRUE, voice = c("first", "named")) {
+  voice <- rlang::arg_match(voice)
   visibility <- rlang::arg_match(visibility)
   format <- rlang::arg_match(format)
   config <- list(
@@ -34,7 +37,8 @@ create_journal <- function(path, github, repos, name = github, title = paste0(na
     author = list(github = github, name = name),
     timezone = timezone %||% "UTC",
     sources = list(repos = as.list(repos)),
-    entries = list(format = format)
+    entries = list(format = format),
+    editorial = list(voice = voice)
   )
   # Read back before anything is written: a mistake is reported, and leaves nothing behind.
   trial <- tempfile(fileext = ".yml")
@@ -58,8 +62,14 @@ create_journal <- function(path, github, repos, name = github, title = paste0(na
     } else {
       "This journal is public. Nothing private goes in it: no private repository, no name of one."
     }
-    for (field in c("title", "format", "name", "activity", "about")) {
+    how <- if (voice == "first") {
+      "Write in the first person, as {{name}}: \u201cI merged\u2026\u201d, \u201cI decided\u2026\u201d. Name other people."
+    } else {
+      "Say who did what, by name: \u201c{{name}} merged\u2026\u201d, \u201c{{name}} decided\u2026\u201d. An agent never writes as \u201cI\u201d."
+    }
+    for (field in c("voice", "title", "format", "name", "activity", "about")) {
       value <- switch(field,
+        voice = how,
         title = title, format = format, name = config$author$short_name, about = about,
         activity = activity_source(list(config = config))
       )

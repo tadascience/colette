@@ -152,6 +152,7 @@ graphs:
       colour: "#036853"
       repos: [ada/engine]
 editorial:
+  voice: first                 # drafts say "I merged...". Or named: "Ada merged..."
   conventions: [AGENTS.md]     # given to Colette with every draft
   # credited in the commit of a page when you used a draft. Nobody is, without it
   co_author: Colette <colette@example.org>
@@ -211,6 +212,11 @@ An interview is saved after each answer. Close the application and continue tomo
 
 **Drafts.** *Suggest a summary* and *Suggest the entry* show a draft next to your text. It goes into the editor if you say so, and into
 the file when you save. Paragraphs in the first person and quotations are yours: a draft that changes one is refused.
+
+**Voice.** In your own journal, Colette writes as you: "I merged...". The journal of an organisation or a project says who did what:
+"Ada merged...". `create_journal()` starts a personal one; use `voice = "named"` for the other, or change `editorial: {voice: named}` in
+`colette.yml`, and what `AGENTS.md` says about it. Even as "I", Colette adds no opinion or reason that you did not give, and the last line
+of the page says who drafted it. A paragraph of theirs that you change becomes yours, and is protected like the others.
 
 ## Without the application
 

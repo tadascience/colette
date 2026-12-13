@@ -16,3 +16,15 @@ test_that("a mistake leaves nothing behind", {
   expect_error(create_journal(path, "ada", "engine"), "owner/name")
   expect_false(dir.exists(path))
 })
+
+test_that("the conventions of a new journal say how it is written", {
+  withr::local_envvar(COLETTE_HOME = withr::local_tempdir())
+  for (voice in c("first", "named")) {
+    path <- file.path(withr::local_tempdir(), voice)
+    j <- create_journal(path, "ada", "ada/engine", name = "Ada Lovelace", voice = voice, git = FALSE)
+    expect_equal(j$config$editorial$voice, voice)
+    rules <- read_text(file.path(path, "AGENTS.md"))
+    expect_match(rules, if (voice == "first") "as Ada: “I merged" else "“Ada merged", fixed = TRUE)
+    expect_no_match(rules, "{{", fixed = TRUE)
+  }
+})
