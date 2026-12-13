@@ -34,3 +34,7 @@
 .colette-turn .who { font-size: .75rem; color: var(--bs-secondary-color); display: flex; gap: .5rem; align-items: center; }
 .colette-turn select { width: auto; font-size: .75rem; padding: .1rem 1.6rem .1rem .4rem; }
 .colette-graph img { max-width: 100%; }
+.colette-graph-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; }
+.colette-graph-bar .shiny-input-container { width: auto; margin: 0; }
+.colette-graph-bar .shiny-options-group { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.25rem; }
+.colette-graph-bar .radio-inline { margin: 0; }

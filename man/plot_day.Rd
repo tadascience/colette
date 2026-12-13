@@ -19,7 +19,7 @@ write_day_graph(journal, date)
 invisibly. Both raise an error of class \code{colette_no_activity} when there is nothing to draw.
 }
 \description{
-\code{plot_day()} draws a row per repository, in the order they were started, and a dot for each half hour with activity: pull
+\code{plot_day()} draws a row per repository, in the order they were started, and a dot for each half hour with activity, from midnight to midnight: pull
 requests, issues and commits. Ribbons join dots at most an hour apart. It shows when things reached GitHub, which is
 not how long anybody worked.
 }
