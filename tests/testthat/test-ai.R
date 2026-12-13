@@ -62,7 +62,7 @@ test_that("what is said off the record is nowhere afterwards", {
   expect_length(files, 3L)
   for (file in files) expect_no_match(read_text(file), "Bob")
   expect_match(read_text(record$path), "> A new engine.", fixed = TRUE)
-  expect_equal(public_passages(j, day), data.frame(answer = "A new engine."))
+  expect_equal(public_passages(j, day)$answer, "A new engine.")
   expect_error(record_interview(j, read_interview(j, iv$id), ai), "already has a record")
 })
 
@@ -124,7 +124,7 @@ test_that("a question that repeats a private answer stays private", {
     turn("colette", "ACME was late: how did you cope?"), turn("interviewee", "I went for a walk.", "public")
   )
   save_record(j, end_interview(j, interview))
-  expect_equal(public_passages(j, day), data.frame(answer = "I went for a walk."))
+  expect_equal(public_passages(j, day)$answer, "I went for a walk.")
   file <- file.path(memory_path(j), "interviews", paste0(interview$id, ".public.json"))
   expect_false(grepl("ACME", read_text(file)))
   # A file from before, with its questions.
@@ -132,6 +132,24 @@ test_that("a question that repeats a private answer stays private", {
   prompt <- draft_request(j, day, "page", "")$prompt
   expect_match(prompt, "I went for a walk.", fixed = TRUE)
   expect_false(grepl("ACME", prompt))
+})
+
+test_that("what was said later is not told as known that day", {
+  j <- with_activity(local_journal())
+  today <- format(journal_today(j))
+  ai <- custom_ai(function(...) says("Why?"))
+  iv <- ask_question(j, start_interview(j, day), ai)
+  expect_match(question_request(j, start_interview(j, day))$system, paste0("Today is ", today, ".\n- They look back"), fixed = TRUE)
+  expect_no_match(question_request(j, start_interview(j, today))$system, "look back")
+  iv <- give_answer(j, iv, "It broke a week later.", "public")
+  record <- record_interview(j, end_interview(j, iv), NULL)
+  expect_match(read_text(record$path), paste0("held: '?", today))
+  expect_equal(public_passages(j, day)$said, today)
+  request <- draft_request(j, day, "page", "")
+  expect_match(request$prompt, paste0("About 2026-12-10, said on ", today, " (afterwards, looking back):\nIt broke"), fixed = TRUE)
+  expect_match(request$system, "Never present later knowledge")
+  expect_no_match(passages_markdown(data.frame(date = day, answer = "x", said = day), as.Date(day)), "afterwards")
+  expect_match(passages_markdown(data.frame(date = day, answer = "x", said = NA_character_), as.Date(day)), "not kept")
 })
 
 test_that("drafts are given public passages only", {

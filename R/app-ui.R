@@ -200,7 +200,9 @@ gathered_view <- function(journal, gathered, today) {
     } else lapply(seq_len(nrow(passages)), function(i) {
       htmltools::div(
         class = "colette-turn",
-        htmltools::div(class = "who", period_title(passages$date[i])),
+        htmltools::div(class = "who", period_title(passages$date[i]),
+          if (!is.na(passages$said[i]) && passages$said[i] != passages$date[i]) paste0(", said on ", period_title(passages$said[i]))
+        ),
         htmltools::p(class = "said", passages$answer[i])
       )
     })

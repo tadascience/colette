@@ -20,7 +20,7 @@ A list:
 \item \code{repos}: \code{repo}, \code{days} with activity, \code{events} and \code{commits}, the busiest first.
 \item \code{counts}: the number of pull requests opened and merged, and issues opened and closed.
 \item \code{checked}: the first and last day that the activity files cover, or \code{NULL}.
-\item \code{passages}: the interview answers marked public: \code{date} and \code{answer}.
+\item \code{passages}: the interview answers marked public: \code{date}, \code{answer} and \code{said}, the day it was given.
 }
 }
 \description{

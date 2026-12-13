@@ -67,6 +67,8 @@ are left out of the record and of the public passages too, since they may repeat
 from the saved conversation when the record is written.
 }
 
+Each answer also keeps the day it was given, which may be long after the day it is about.
+
 Answers are sent to the AI provider whatever their mark: the mark is about what is
 written down afterwards.
 }

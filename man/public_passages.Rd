@@ -12,7 +12,7 @@ public_passages(journal, date)
 \item{date}{The day.}
 }
 \value{
-A data frame with a row per answer marked public: \code{answer}.
+A data frame with a row per answer marked public: \code{answer}, and \code{said}, the day it was given (\code{NA} in older records).
 }
 \description{
 The answers only: a question may repeat something said in private.
