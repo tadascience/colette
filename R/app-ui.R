@@ -18,7 +18,7 @@ app_ui <- function(journal) {
       id = "tab", full_screen = TRUE,
       bslib::nav_panel("Write", value = "write", write_ui()),
       bslib::nav_panel("Activity", value = "activity", scrolling(activity_ui())),
-      bslib::nav_panel("Interview", value = "interview", scrolling(shiny::uiOutput("interview"))),
+      bslib::nav_panel("Interview", value = "interview", scrolling(shiny::uiOutput("interview_graph"), shiny::uiOutput("interview"))),
       bslib::nav_panel("Graphs", value = "graphs", scrolling(graphs_ui()))
     )
   )
@@ -55,7 +55,7 @@ graphs_ui <- function() {
     htmltools::div(
       class = "d-flex gap-3 align-items-center",
       shiny::uiOutput("graph_periods"),
-      shiny::actionButton("redraw", "Draw again", class = "btn-sm")
+      shiny::uiOutput("graph_action")
     ),
     shiny::uiOutput("graphs")
   )
@@ -387,6 +387,17 @@ diff_lines <- function(old, new) {
   if (!length(hunk)) return(character())
   lines <- lines[seq(hunk[1], length(lines))]
   sub("^@@.*", "\u22ef", lines)
+}
+
+# The graph of a day, drawn for the screen only.
+day_graph_view <- function(journal, date) {
+  if (is.null(day_timeline(journal, date))) return(NULL)
+  file <- draw_day(journal, date)
+  on.exit(unlink(file))
+  htmltools::div(class = "colette-graph", htmltools::img(
+    alt = paste("Activity during", period_title(date), "by repository and hour"),
+    src = paste0("data:image/png;base64,", gsub("\n", "", jsonlite::base64_enc(readBin(file, "raw", file.size(file)))))
+  ))
 }
 
 graphs_view <- function(journal, period) {

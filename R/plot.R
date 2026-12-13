@@ -24,6 +24,7 @@
 #'   and the `height` in inches of the first. `write_activity_graphs()` returns the paths written,
 #'   relative to the journal, invisibly. Without an entry to draw or without counts, both raise an error of
 #'   class `colette_no_activity`.
+#' @seealso [plot_day()] for a day.
 #' @export
 plot_activity <- function(journal, period) {
   journal <- journal(journal)
@@ -76,6 +77,10 @@ redraw_graphs <- function(journal, paths) {
     periods <- union(periods, c(month, wider[drawn]))
   }
   files <- problems <- character()
+  for (day in unlist(lapply(paths, path_period))) {
+    if (parse_period(day)$kind != "day" || !shows_day_graph(read_page(journal, day)$text, day)) next
+    if (!is.null(day_timeline(journal, day))) files <- c(files, write_day_graph(journal, day))
+  }
   for (period in periods) {
     tryCatch(
       files <- c(files, write_activity_graphs(journal, period)),

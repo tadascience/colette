@@ -47,6 +47,8 @@ Only the repositories in `repos` are read, and only the public ones, even when
 3. **Write**: edit it. The page is shown next to it. What you type is kept as you go, outside the journal,
    until you save.
 4. *Save* writes the file.
+   The *Graphs* tab shows how the day went, repository by repository and hour by hour, and so does the *Interview* tab. It tells your
+   hours, so it stays in the application unless you choose *Add to the page*.
 5. *Publish* commits the files you choose and pushes them.
 
 ## A month, a quarter, a year
@@ -159,6 +161,7 @@ j <- journal("~/journal")
 activity <- refresh_activity(j, "2026-12-11")
 page <- read_page(j, "2026-12-11")
 write_page(j, "2026-12-11", scaffold_entry(j, "2026-12-11", activity), page$hash)
+plot_day(j, "2026-12-11")
 write_activity_graphs(j, "2026-12")
 gather_period(j, "2026-12")
 scaffold_overview(j, "2026-12")

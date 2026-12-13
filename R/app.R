@@ -173,11 +173,16 @@ app_server <- function(journal, ai, api) {
       )
     })
 
+    # The text matters more than its graph: a graph that cannot be drawn is reported, and the text is saved.
+    follow_graph <- function(period) {
+      if (parse_period(period)$kind == "day") report(keep_day_graph(journal, period))
+    }
     # TRUE when the text is in its file.
     save <- function() {
       tryCatch({
         page <- write_page(journal, state$period, state$text, state$page$hash)
         if (state$drafted) keep_drafted(journal, page$period)
+        follow_graph(page$period)
         state$drafted <- FALSE
         state$page <- page
         # Only a final line break can differ: the text box does not need a new text for that.
@@ -208,6 +213,7 @@ app_server <- function(journal, ai, api) {
       forget_unsaved(journal, state$period)
       unsaved_changed()
       show_page(state$period)
+      follow_graph(state$period)
       changed()
     }
     shiny::observeEvent(input$take_file, {
@@ -277,15 +283,47 @@ app_server <- function(journal, ai, api) {
 
     output$graph_periods <- shiny::renderUI({
       p <- parse_period(state$period)
-      choices <- unique(c(if (p$kind != "year") c(if (p$kind != "quarter") month_of(p$first), quarter_of(p$first)), p$year))
+      choices <- unique(c(if (p$kind == "day") p$id, if (p$kind != "year") c(if (p$kind != "quarter") month_of(p$first), quarter_of(p$first)), p$year))
       names(choices) <- vapply(choices, period_title, "")
       shiny::radioButtons("graph_period", NULL, choices, inline = TRUE)
     })
     output$graphs <- shiny::renderUI({
       state$files
       shiny::req(input$graph_period)
-      graphs_view(journal, input$graph_period)
+      if (parse_period(input$graph_period)$kind != "day") return(graphs_view(journal, input$graph_period))
+      htmltools::tagList(
+        htmltools::p(class = "text-secondary small mt-2", "It shows the hours of the day. It stays in the application unless you add it to the page."),
+        day_graph() %||% htmltools::p(class = "text-secondary", "No activity to draw. Collect it from GitHub in the Activity tab.")
+      )
     })
+    # Drawn once, for the two tabs that show it.
+    day_graph <- shiny::reactive({
+      state$files
+      if (parse_period(state$period)$kind == "day") day_graph_view(journal, state$period)
+    })
+    output$interview_graph <- shiny::renderUI({
+      graph <- shiny::req(day_graph())
+      htmltools::tags$details(open = NA, class = "mb-3", htmltools::tags$summary("How the day went"), graph)
+    })
+    page_shows_graph <- shiny::reactive({
+      parse_period(state$period)$kind == "day" && shows_day_graph(state$text, state$period)
+    })
+    output$graph_action <- shiny::renderUI({
+      shiny::req(input$graph_period)
+      if (parse_period(input$graph_period)$kind != "day") return(shiny::actionButton("redraw", "Draw again", class = "btn-sm"))
+      if (page_shows_graph()) return(shiny::actionButton("graph_remove", "Remove from the page", class = "btn-sm"))
+      if (!is.null(day_graph())) shiny::actionButton("graph_add", "Add to the page", class = "btn-sm")
+    })
+    shiny::observeEvent(input$graph_add, report({
+      if (!nzchar(trimws(state$text))) cli::cli_abort("The page is empty. Start it first.")
+      write_day_graph(journal, state$period)
+      put_text(add_day_graph(state$text, state$period))
+      tell("Added to the page, which is not saved yet. Move its line where you want it.")
+    }))
+    shiny::observeEvent(input$graph_remove, report({
+      put_text(remove_day_graph(state$text, state$period))
+      tell("Removed from the page, which is not saved yet.")
+    }))
     shiny::observeEvent(input$redraw, report({
       shiny::withProgress(message = "Drawing\u2026", value = NULL, write_activity_graphs(journal, input$graph_period))
       changed()

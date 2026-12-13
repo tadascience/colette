@@ -247,6 +247,7 @@ merge_days <- function(old, new, start) {
 }
 
 # The activity as Markdown: what a model is given, and what the author can read.
+# Without the hours: a draft is made public, and somebody's hours are theirs to show. See timeline_markdown().
 activity_markdown <- function(journal, activity, date) {
   labels <- c(
     pr_opened = "Pull requests opened", pr_merged = "Pull requests merged",
@@ -269,7 +270,7 @@ activity_markdown <- function(journal, activity, date) {
     items <- if (!nrow(rows)) {
       "(none)"
     } else if (type == "commit") {
-      sprintf("- %s %s [%s](%s)", rows$time, rows$repo, rows$title, rows$url)
+      sprintf("- %s [%s](%s)", rows$repo, rows$title, rows$url)
     } else {
       by <- if (type == "issue_closed_by_other") sprintf(" (closed by @%s)", rows$actor) else ""
       sprintf("- [%s#%d](%s) %s%s", rows$repo, rows$number, rows$url, rows$title, by)
