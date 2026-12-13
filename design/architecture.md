@@ -103,11 +103,12 @@ R/github.R activity.R           collection, counts, CSV files
 R/plot.R                        graphs
 R/checks.R scaffold.R           checks, a first entry without AI
 R/git.R publish.R render.R      publication
+R/website.R                     the files that make a public journal a website
 R/persona.R ai.R interview.R draft.R memory.R
 R/app.R app-*.R                 the Shiny application
 R/command.R                     the `colette` command, which opens it
 inst/persona/                   the generic persona
-inst/templates/                 what create_journal() writes
+inst/templates/                 what create_journal() and add_website() write
 ```
 
 ## What the new package does not do (yet)

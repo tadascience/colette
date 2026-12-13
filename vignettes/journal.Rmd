@@ -88,6 +88,24 @@ git push -u origin main
 Publishing never forces anything. If somebody changed the same text, your version stays in a
 local commit and colette tells you which file to look at.
 
+## A website
+
+A public journal can be a website, with the latest entries first, the overviews, a search and an RSS feed:
+
+```{r}
+files <- add_website("~/journal")
+publish_journal("~/journal", files, message = "Make a website of the journal")
+```
+
+Then open the repository's settings on GitHub and, under *Pages*, choose *GitHub Actions* as the source. The website is at
+`https://ada.github.io/journal`, and is made again each time you publish. If your GitHub Pages have a domain of their own, say where
+the journal will be: `add_website("~/journal", url = "https://example.org/journal")`.
+
+GitHub makes the website with Quarto, from your entries as they are. `_quarto.yml` has its title, links and theme, and is yours to
+change. With [Quarto](https://quarto.org) 1.11 or later on your computer, `quarto preview` shows it before you publish.
+
+A private journal cannot have one: GitHub Pages can be read by anybody.
+
 ## A private journal too
 
 Some work cannot be told in public. It can have a journal of its own, in another repository:

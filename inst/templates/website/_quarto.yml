@@ -1,0 +1,51 @@
+# The journal as a website, made by Quarto. colette::add_website() wrote this file once, and it is yours to change:
+# https://quarto.org/docs/websites/
+# Older versions read this file before the sidebar is written.
+quarto-required: ">=1.11.0"
+
+project:
+  type: website
+  output-dir: _site
+  # Only the pages of the journal: not its README, its conventions or its tools.
+  render:
+    - index.qmd
+    - "[0-9]*/**/*.md"
+    - "[0-9]*/**/*.qmd"
+  pre-render: _website/sidebar.lua
+  post-render: _website/feed.lua
+
+metadata-files:
+  - _website/sidebar.yml
+
+website:
+  title: {{title}}
+  description: "A development journal"
+  site-url: {{url}}
+  repo-url: {{repo}}
+  repo-branch: {{branch}}
+  repo-actions: [source]
+  page-navigation: true
+  navbar:
+    search: true
+    right:
+      - icon: rss
+        href: {{url}}/index.xml
+        aria-label: RSS feed
+      - icon: github
+        href: {{repo}}
+        aria-label: The journal on GitHub
+  sidebar:
+    style: docked
+    collapse-level: 1
+
+format:
+  html:
+    theme: cosmo
+    css: _website/style.css
+    toc: true
+
+# The pages are read as they are on GitHub, where a list needs no blank line before it.
+from: markdown+lists_without_preceding_blankline+autolink_bare_uris
+filters:
+  - at: pre-ast
+    path: _website/title.lua

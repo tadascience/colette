@@ -42,6 +42,7 @@ publishing.
   changes your own words is refused.
 - **Publishing cannot lose your work.** A failed render, a conflict or a network error leaves your text in its
   file or in a local commit.
+- **A website, if you want one.** `add_website()` puts a public journal on GitHub Pages, with a search and an RSS feed.
 - **Private things stay out of the journal.** Interview records, transcripts and private settings are kept elsewhere.
   Only the repositories that you list are read, and only the public ones.
 - **A private journal, if you want one.** It may read private repositories, and is pushed only to a repository that GitHub says is
