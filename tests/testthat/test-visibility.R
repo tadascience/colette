@@ -55,10 +55,10 @@ test_that("nothing of a private repository reaches what a public journal is made
   local_mocked_bindings(journal_repos = function(...) "ada/log")
   refresh_activity(j, day, github())
   write_page(j, day, scaffold_entry(j, day))
-  interview <- give_answer(j, ask_question(j, start_interview(j, day), scripted_ai(asks("Why gears?"))), "They were loose.")
+  interview <- give_answer(j, ask_question(j, start_interview(j, day), scripted_ai(asks("Why gears?")), github()), "They were loose.")
   made <- c(
-    question_request(j, interview)$prompt, draft_request(j, day, read_page(j, day)$text)$prompt,
-    draft_request(j, "2026-12", scaffold_month(j, "2026-12"))$prompt, scaffold_month(j, "2026-12"),
+    question_request(j, interview, github())$prompt, draft_request(j, day, read_page(j, day)$text, github())$prompt,
+    draft_request(j, "2026-12", scaffold_month(j, "2026-12"), github())$prompt, scaffold_month(j, "2026-12"),
     day_timeline(j, day)$repos, gather_month(j, "2026-12")$repos$repo
   )
   files <- list.files(c(j$root, j$data), recursive = TRUE, full.names = TRUE)
@@ -155,11 +155,11 @@ test_that("a model is given nothing of a journal that became public, until it is
   refresh_activity(j, "2026-12-12", github())
   expect_true("lab/secret" %in% gather_month(j, "2026-12")$repos$repo)
   talk <- start_interview(j, "2026-12")
-  expect_error(question_request(j, talk), "until you have checked")
-  expect_error(draft_request(j, "2026-12", scaffold_month(j, "2026-12")), "until you have checked")
-  expect_error(draft_request(j, day, entry()), "until you have checked")
+  expect_error(question_request(j, talk, github()), "until you have checked")
+  expect_error(draft_request(j, "2026-12", scaffold_month(j, "2026-12"), github()), "until you have checked")
+  expect_error(draft_request(j, day, entry(), github()), "until you have checked")
   accept_public(j, github())
-  expect_type(question_request(j, talk), "list")
+  expect_type(question_request(j, talk, github()), "list")
 })
 
 test_that("what a private journal collected is not seen once its repository is gone", {
@@ -191,15 +191,38 @@ test_that("a private journal asks GitHub again before a model is given anything"
   expect_null(ai$seen$requests)
 })
 
-test_that("what is being collected for a private journal is dropped when it turns out to be public", {
+test_that("a new checkout asks GitHub before a model is given anything", {
   j <- local_journal(git = TRUE)
   local_mocked_bindings(journal_repos = function(...) "ada/log")
-  accepted <- FALSE
-  meanwhile <- function(done, text) if (!accepted) {
-    accepted <<- TRUE
-    accept_public(j, github())
+  write_page(j, day, entry())
+  ai <- scripted_ai(asks("Why?"))
+  expect_error(ask_question(j, start_interview(j, day), ai, function(...) stop("offline")), class = "colette_visibility")
+  expect_error(draft_page(j, day, ai = ai, api = function(...) stop("offline")), class = "colette_visibility")
+  expect_null(ai$seen$requests)
+})
+
+test_that("a journal that becomes public during a collection is noticed before anything is written", {
+  j <- local_journal(git = TRUE)
+  local_mocked_bindings(journal_repos = function(...) "ada/log")
+  asked <- 0
+  private <- github("private")
+  api <- function(endpoint, ...) {
+    if (endpoint != "GET /repos/ada/log") return(private(endpoint, ...))
+    asked <<- asked + 1
+    list(private = asked == 1)
   }
-  expect_error(refresh_activity(j, day, github("private"), meanwhile), "not private any more")
-  expect_null(read_activity(j, day))
-  expect_false(dir.exists(file.path(j$root, "2026")))
+  expect_error(refresh_activity(j, day, api), "not private any more")
+  expect_error(look_up(j, day, api), NA)
+  expect_false("lab/secret" %in% read_activity(j, day)$repo)
+})
+
+test_that("visibility is asked on github.com, and never answered from a cache", {
+  seen <- NULL
+  withr::local_options(gh_cache = TRUE)
+  is_private_repo("ada/log", function(endpoint, ..., .api_url) {
+    seen <<- list(.api_url, getOption("gh_cache"))
+    list(private = TRUE)
+  })
+  expect_equal(seen, list("https://api.github.com", FALSE))
+  expect_true(getOption("gh_cache"))
 })

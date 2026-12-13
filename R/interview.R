@@ -19,7 +19,7 @@ max_questions <- 4L
 #' @param period A day or a month.
 #' @param interview What one of these functions returned.
 #' @param ai What [ai_provider()] returns.
-#' @param api A function called like [gh::gh()]. A private journal asks GitHub whether it still is, before a model is given anything.
+#' @param api A function called like [gh::gh()]. GitHub is asked whether the journal is public before a model is given anything.
 #' @param text The answer. An empty one skips the question, and in `change_answer()` removes what was said.
 #' @param turn Which of the `turns` to change.
 #' @param again Start over when there is an interview already. The one before is kept next to it, and is not used any more.

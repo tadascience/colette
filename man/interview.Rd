@@ -33,7 +33,7 @@ end_interview(journal, interview)
 
 \item{ai}{What \code{\link[=ai_provider]{ai_provider()}} returns.}
 
-\item{api}{A function called like \code{\link[gh:gh]{gh::gh()}}. A private journal asks GitHub whether it still is, before a model is given anything.}
+\item{api}{A function called like \code{\link[gh:gh]{gh::gh()}}. GitHub is asked whether the journal is public before a model is given anything.}
 
 \item{text}{The answer. An empty one skips the question, and in \code{change_answer()} removes what was said.}
 

@@ -31,6 +31,15 @@ is_git_repo <- function(root) git(root, "rev-parse", "--git-dir", error = FALSE)
 
 has_ref <- function(root, ref) git(root, "rev-parse", "--verify", "--quiet", ref, error = FALSE)$ok
 
+# The commit that a ref names now, or NULL.
+commit_of <- function(root, ref) {
+  found <- git(root, "rev-parse", "--verify", "--quiet", paste0(ref, "^{commit}"), error = FALSE)
+  if (found$ok) trimws(found$stdout)
+}
+
+# In full: a local branch could be called origin/main too.
+tracking_ref <- function(config) paste0("refs/remotes/", config$remote, "/", config$branch)
+
 current_branch <- function(root) {
   branch <- git_lines(root, "symbolic-ref", "--short", "--quiet", "HEAD", error = FALSE)
   if (length(branch)) branch else NA_character_

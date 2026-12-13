@@ -27,7 +27,7 @@ publish_plan <- function(journal) {
     found <- check_page(journal, period, read_text(file))
     if (nrow(found)) cbind(path = path, found)
   }))
-  upstream <- paste0(config$remote, "/", config$branch)
+  upstream <- tracking_ref(config)
   commits <- if (has_ref(journal$root, upstream) && has_ref(journal$root, "HEAD")) {
     git_lines(journal$root, "log", "--format=%h %s", paste0(upstream, "..HEAD"))
   } else {
@@ -138,8 +138,8 @@ publish_journal <- function(journal, files = NULL, message = NULL, agent = NULL,
     return(outcome("committed", sprintf("The journal has no remote called \u201c%s\u201d to push to.", config$remote)))
   }
   progress("Fetching")
-  upstream <- paste0(config$remote, "/", config$branch)
-  fetched <- fetch_branch(root, config$remote, config$branch)
+  upstream <- tracking_ref(config)
+  fetched <- fetch_branch(root, config)
   if (!is.null(fetched)) return(outcome("committed", paste("Could not reach the remote repository.", fetched)))
   if (has_ref(root, upstream)) {
     distance <- ahead_behind(root, upstream)
@@ -151,7 +151,10 @@ publish_journal <- function(journal, files = NULL, message = NULL, agent = NULL,
       if (distance[["ahead"]] == 0L) return(outcome("unchanged"))
     }
   }
-  leaving <- find_forbidden(journal, outgoing_text(root, upstream))
+  # What is checked is what is pushed, on top of what was there: the branch may move on either side meanwhile.
+  base <- commit_of(root, upstream)
+  tip <- commit_of(root, "HEAD")
+  leaving <- find_forbidden(journal, outgoing_text(root, base, tip))
   if (length(leaving)) {
     return(outcome("committed", paste(
       "A local commit contains something that must not be published, so nothing was pushed.",
@@ -160,9 +163,19 @@ publish_journal <- function(journal, files = NULL, message = NULL, agent = NULL,
   }
   elsewhere <- visibility_problem(journal, api)
   if (!is.null(elsewhere)) return(outcome("committed", paste(elsewhere, "Nothing was pushed.")))
-  files <- outgoing_files(root, upstream)
+  files <- outgoing_files(root, base, tip)
   progress("Pushing")
-  pushed <- git(root, "push", "--quiet", config$remote, paste0("HEAD:refs/heads/", config$branch), error = FALSE)
+  # The lease refuses when the branch is not at `base` any more, or exists when it did not. It would also allow a push that is not a
+  # fast-forward, hence the first check.
+  if (!is.null(base) && !git(root, "merge-base", "--is-ancestor", base, tip, error = FALSE)$ok) {
+    files <- committed
+    return(outcome("committed", "The journal changed while it was being published. Publish again."))
+  }
+  there <- paste0("refs/heads/", config$branch)
+  pushed <- git(
+    root, "push", "--quiet", sprintf("--force-with-lease=%s:%s", there, base %||% ""), config$remote, paste0(tip, ":", there),
+    error = FALSE
+  )
   if (!pushed$ok) {
     files <- committed
     return(outcome("committed", paste("The push was refused. Publish again to retry.", trimws(pushed$stderr))))
@@ -190,9 +203,11 @@ default_message <- function(files) {
 
 # Makes `remote/branch` what it is there now. NULL when it worked, or why not. A plain fetch keeps a branch that was deleted there, perhaps to
 # take something out of its history: the commits that a push would bring back must be checked like new ones.
-fetch_branch <- function(root, remote, branch) {
+fetch_branch <- function(root, config) {
+  remote <- config$remote
+  branch <- config$branch
   there <- git(root, "ls-remote", "--exit-code", remote, paste0("refs/heads/", branch), error = FALSE)
-  tracking <- paste0("refs/remotes/", remote, "/", branch)
+  tracking <- tracking_ref(config)
   if (identical(there$status, 2L)) {
     if (has_ref(root, tracking)) git(root, "update-ref", "-d", tracking)
     return(NULL)
@@ -222,15 +237,15 @@ rebase_onto <- function(root, upstream) {
 }
 
 # The files that a push would change, relative to the journal.
-outgoing_files <- function(root, upstream) {
+outgoing_files <- function(root, base, tip) {
   quiet <- c("-c", "core.quotepath=off")
-  if (has_ref(root, upstream)) git_lines(root, quiet, "diff", "--name-only", "--relative", upstream, "HEAD")
-  else git_lines(root, quiet, "ls-tree", "-r", "--name-only", "HEAD", ".")
+  if (!is.null(base)) git_lines(root, quiet, "diff", "--name-only", "--relative", base, tip)
+  else git_lines(root, quiet, "ls-tree", "-r", "--name-only", tip, ".")
 }
 
 # The lines and messages that a push would make public.
-outgoing_text <- function(root, upstream) {
-  range <- if (has_ref(root, upstream)) paste0(upstream, "..HEAD") else "HEAD"
+outgoing_text <- function(root, base, tip) {
+  range <- if (is.null(base)) tip else paste0(base, "..", tip)
   # Commit by commit: a line added and then removed is still in the history.
   messages <- git_lines(root, "log", "--format=%B%n%an <%ae>", range)
   changes <- git_lines(root, "log", "--patch", "--unified=0", "--no-color", "--no-ext-diff", "--format=", range)

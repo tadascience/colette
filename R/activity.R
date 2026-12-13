@@ -126,10 +126,10 @@ collect_activity <- function(journal, from = NULL, to = from, api = gh::gh, prog
   structure(activity, private_too = private_too)
 }
 
-# Collecting takes a while, and the journal may have been found public meanwhile, in another window. What was read as for a private one is
-# then dropped, before anything is written.
-check_still_private <- function(journal, activity) {
-  if (isTRUE(attr(activity, "private_too")) && !reads_private(journal)) {
+# Collecting takes a while, and the journal may have become public meanwhile. GitHub is asked again, and what was read as for a private one is
+# dropped if so, before anything is written.
+check_still_private <- function(journal, activity, api) {
+  if (isTRUE(attr(activity, "private_too")) && !identical(journal_visibility(journal, api), "private")) {
     cli::cli_abort("The journal is not private any more: what was being collected for it is dropped. Collect again.")
   }
 }
@@ -154,8 +154,8 @@ count_totals <- function(activity) {
 # The collected activity of a day is kept outside the journal: the journal holds the
 # counts, and the list can be collected again.
 # What was collected for a private journal is kept apart: it may name private repositories, and a journal treated as public does not see it.
-activity_file <- function(journal, date) {
-  data_file(journal, if (reads_private(journal)) "activity-private" else "activity-public", paste0(format(as.Date(date)), ".json"))
+activity_file <- function(journal, date, private = reads_private(journal)) {
+  data_file(journal, if (private) "activity-private" else "activity-public", paste0(format(as.Date(date)), ".json"))
 }
 
 read_activity <- function(journal, date) {
@@ -203,7 +203,8 @@ activity_gap <- function(journal, period, now = Sys.time()) {
 keep_activity <- function(journal, activity, from, to) {
   for (day in format(seq(as.Date(from), as.Date(to), by = "day"))) {
     write_text(
-      activity_file(journal, day),
+      # Where it belongs by how it was collected, whatever was found of the journal since.
+      activity_file(journal, day, private = attr(activity, "private_too") %||% reads_private(journal)),
       jsonlite::toJSON(activity[activity$day == day, ], na = "null", pretty = TRUE)
     )
   }
@@ -251,7 +252,7 @@ refresh_activity <- function(journal, date = NULL, api = gh::gh, progress = func
   )
   activity <- collect_activity(journal, from, date, api, progress)
   # Everything is collected before anything is written.
-  check_still_private(journal, activity)
+  check_still_private(journal, activity, api)
   days <- seq(from, date, by = "day")
   counts <- data.frame(date = days)
   for (type in counted_types) {
@@ -295,7 +296,7 @@ look_up <- function(journal, period, api = gh::gh, progress = function(done, tex
   ends <- c(last(files$year, format(date, "%Y-01-01")), last(files$month, format(date, "%Y-%m-01")))
   if (!length(ends) || all(ends <= date)) return(invisible(refresh_activity(journal, date, api, progress)))
   activity <- collect_activity(journal, date, date, api, progress)
-  check_still_private(journal, activity)
+  check_still_private(journal, activity, api)
   keep_activity(journal, activity, date, date)
   invisible(activity)
 }

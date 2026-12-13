@@ -21,7 +21,7 @@ draft_page(
 
 \item{ai}{What \code{\link[=ai_provider]{ai_provider()}} returns.}
 
-\item{api}{A function called like \code{\link[gh:gh]{gh::gh()}}. A private journal asks GitHub whether it still is, before a model is given anything.}
+\item{api}{A function called like \code{\link[gh:gh]{gh::gh()}}. GitHub is asked whether the journal is public before a model is given anything.}
 }
 \value{
 A list: \code{text}, the whole page with the draft in it; \code{note}, what Colette says they did;

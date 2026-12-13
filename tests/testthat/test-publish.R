@@ -178,3 +178,24 @@ test_that("a branch that was deleted on the remote is checked as a whole before 
   expect_match(result$reason, "must not be published")
   expect_length(git_lines(remote$origin, "branch"), 0L)
 })
+
+test_that("a push goes only on top of what was checked", {
+  j <- local_journal(private = list(privacy = list(forbidden = list("zeppelin"))), git = TRUE)
+  remote <- local_remote(j)
+  writeLines("zeppelin", file.path(j$root, "notes.txt"))
+  git(j$root, "add", "notes.txt")
+  git(j$root, "commit", "--quiet", "-m", "Notes")
+  git(j$root, "push", "--quiet", "origin", "main")
+  write_page(j, day, entry())
+  # Deleted once the history was checked, when GitHub is asked.
+  late <- function(...) {
+    git(remote$origin, "update-ref", "-d", "refs/heads/main")
+    list(private = FALSE)
+  }
+  expect_equal(publish(j, api = late)$status, "committed")
+  expect_length(git_lines(remote$origin, "branch"), 0L)
+  # A local branch with the name of the remote one does not stand in for it.
+  git(j$root, "branch", "origin/main")
+  expect_match(publish(j)$reason, "must not be published")
+  expect_length(git_lines(remote$origin, "branch"), 0L)
+})

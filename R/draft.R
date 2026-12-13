@@ -12,7 +12,7 @@
 #' @param period A day or a month.
 #' @param current The page as it is now. By default, the file. A page that does not exist is started first.
 #' @param ai What [ai_provider()] returns.
-#' @param api A function called like [gh::gh()]. A private journal asks GitHub whether it still is, before a model is given anything.
+#' @param api A function called like [gh::gh()]. GitHub is asked whether the journal is public before a model is given anything.
 #' @return A list: `text`, the whole page with the draft in it; `note`, what Colette says they did;
 #'   `problems`, what [check_page()] found; and `usable`, `FALSE` when a problem is blocking, for
 #'   example when the author's own words were changed.
