@@ -13,6 +13,17 @@ test_that("a day is written, left, found again, interviewed, drafted and publish
   source <- if (requireNamespace("pkgload", quietly = TRUE) && pkgload::is_dev_package("colette")) pkgload::pkg_path()
   withr::local_envvar(TEST_JOURNAL = j$root, TEST_DAY = yesterday, TEST_SOURCE = source %||% "")
   app <- shinytest2::AppDriver$new(test_path("app"), load_timeout = 60000, timeout = 20000)
+
+  # A first visit starts with the tour, which goes through its steps, and back to where one was.
+  app$wait_for_js("document.getElementById('tour').open")
+  for (step in tour_steps()) {
+    expect_equal(app$get_js("document.querySelector('#tour .step:not([hidden]) h2').textContent"), step$title)
+    expect_equal(app$get_js("document.getElementById('tour').classList.contains('centred')"), is.null(step$at))
+    app$run_js("document.querySelector('#tour [data-move=\"1\"]').click()")
+    app$wait_for_idle()
+  }
+  expect_false(app$get_js("document.getElementById('tour').open"))
+  expect_equal(app$get_value(input = "tab"), "write")
   withr::defer(app$stop())
   go <- function(day) {
     app$run_js(sprintf("Shiny.setInputValue('go', '%s', {priority: 'event'})", day))

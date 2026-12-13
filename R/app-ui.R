@@ -16,6 +16,7 @@ app_ui <- function(journal) {
       shiny::uiOutput("ai_status")
     ),
     shiny::uiOutput("page_header"),
+    tour_dialog(),
     bslib::navset_card_underline(
       id = "tab", full_screen = TRUE,
       bslib::nav_panel("Write", value = "write", write_ui()),
@@ -35,7 +36,8 @@ brand_bar <- function(title) {
       htmltools::span(class = "name", "colette", .noWS = "after"), ", by ",
       htmltools::a(href = "https://tada.science", target = "_blank", rel = "noopener", "tada.science")
     ),
-    htmltools::span(class = "journal", title)
+    htmltools::span(class = "journal", title),
+    tour_button()
   )
 }
 
