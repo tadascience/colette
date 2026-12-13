@@ -211,7 +211,7 @@ gathered_view <- function(journal, gathered, today) {
 
 activity_view <- function(journal, activity) {
   if (is.null(activity)) {
-    return(htmltools::p(class = "text-secondary mt-3", "The activity of this day has not been collected here yet."))
+    return(htmltools::p(class = "text-secondary mt-3", "The activity of this day has not been collected here yet. You can write without it."))
   }
   if (!nrow(activity)) {
     return(htmltools::p(class = "mt-3", "No public activity in the journal's repositories that day."))

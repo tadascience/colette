@@ -33,7 +33,7 @@ Colette drafts the summary of a day, its whole entry, or the overview of a longe
 it is checked, returned, and never written to the journal. Use \code{\link[=write_page]{write_page()}} to keep it.
 }
 \details{
-It is written from what may be public: the collected activity, the journal, and the interview answers
+It is written from what may be public: the collected activity, the notes already in the page, the journal, and the interview answers
 marked public. The overview of a month is written from its entries; that of a quarter or a year from the overviews of its
 months, and from the entries of a month that has none. See \code{\link[=gather_period]{gather_period()}}. The interview records are not given to the model.
 }

@@ -152,6 +152,20 @@ test_that("what was said later is not told as known that day", {
   expect_match(passages_markdown(data.frame(date = day, answer = "x", said = NA_character_), as.Date(day)), "not kept")
 })
 
+test_that("a page can be started and drafted without activity", {
+  j <- local_journal()
+  blank <- scaffold_entry(j, day)
+  expect_equal(blank, "# 10 December 2026\n\n## summary\n\n## Still open\n")
+  expect_error(draft_request(j, day, "page", blank), "nothing to write from")
+  notes <- sub("## summary\n", "## summary\n\nI fixed the gears on paper.\n", blank)
+  request <- draft_request(j, day, "summary", notes)
+  expect_match(request$prompt, "I fixed the gears on paper.", fixed = TRUE)
+  expect_match(request$prompt, "not collected: it is not known", fixed = TRUE)
+  draft <- receive_draft(j, day, "summary", notes, list(text = "Work away from GitHub.\n\nI fixed the gears on paper.", note = "x"))
+  expect_true(draft$usable)
+  expect_equal(status_line(draft$text), "*Draft by Colette (AI) from Ada\u2019s notes.*")
+})
+
 test_that("drafts are given public passages only", {
   j <- with_activity(local_journal())
   ai <- custom_ai(function(...) says("Why?"))
