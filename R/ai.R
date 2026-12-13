@@ -16,7 +16,9 @@
 #'
 #' `ai.model` is passed to [ellmer::chat()] as it is, and ellmer finds the
 #' credentials, usually in an environment variable. Most providers bill each
-#' request; a local model does not.
+#' request to the account that the key belongs to; a local model is free. What
+#' each reply used is kept in the private data, in `ai-usage.csv`, and the
+#' application shows the total of the month.
 #'
 #' `custom_ai()` makes a provider from a function, to use something else than ellmer or to test.
 #'
@@ -32,15 +34,32 @@ ai_provider <- function(journal) {
   model <- journal$private$ai$model
   if (is.null(model)) return(NULL)
   rlang::check_installed("ellmer", "to use AI features.")
-  ellmer_ai(model)
+  ellmer_ai(model, journal)
 }
 
-ellmer_ai <- function(model) {
+ellmer_ai <- function(model, journal) {
   chat <- function(system) ellmer::chat(model, system_prompt = system, echo = "none")
+  # A reply that was paid for is not lost because it could not be counted.
+  count <- function(asked) {
+    tryCatch(log_usage(journal, sub("/.*$", "", model), asked), error = function(e) {
+      cli::cli_warn("Could not count what the model used: {error_text(e)}")
+    })
+  }
   structure(list(
     name = model,
-    ask = function(system, prompt, fields) chat(system)$chat_structured(prompt, type = ellmer_type(fields)),
-    ask_async = function(system, prompt, fields) chat(system)$chat_structured_async(prompt, type = ellmer_type(fields))
+    ask = function(system, prompt, fields) {
+      asked <- chat(system)
+      reply <- asked$chat_structured(prompt, type = ellmer_type(fields))
+      count(asked)
+      reply
+    },
+    ask_async = function(system, prompt, fields) {
+      asked <- chat(system)
+      promises::then(asked$chat_structured_async(prompt, type = ellmer_type(fields)), function(reply) {
+        count(asked)
+        reply
+      })
+    }
   ), class = "colette_ai")
 }
 

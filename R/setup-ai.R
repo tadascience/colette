@@ -138,6 +138,10 @@ service_view <- function(name, current, models = NULL) {
   link <- function(text) htmltools::a(href = service$url, target = "_blank", rel = "noopener", text, .noWS = "after")
   again <- function(label) shiny::actionButton("ai_check", label, class = "btn-sm")
   model <- if (!is.null(current) && startsWith(current, paste0(name, "/"))) substring(current, nchar(name) + 2L) else ""
+  billing <- htmltools::div(
+    class = "colette-invitation small mb-2", htmltools::strong("What it costs. "), billing_text(name),
+    if (name != "ollama") " Colette asks only when you click, one request for each question or draft, and shows the total of the month."
+  )
   if (name == "ollama") {
     if (is.null(models)) return(htmltools::tagList(
       htmltools::p("It is free, and what you say stays on this computer. ", link("Install Ollama"), ", start it, and get a model in it."),
@@ -146,10 +150,13 @@ service_view <- function(name, current, models = NULL) {
     if (!length(models)) return(htmltools::tagList(
       htmltools::p("Ollama is running, without a model. Get one first, see ", link("its site"), "."), again("Look again")
     ))
-    return(shiny::selectInput("ai_model", "Model", models, selected = if (model %in% models) model))
+    return(htmltools::tagList(
+      shiny::selectInput("ai_model", "Model", models, selected = if (model %in% models) model), billing
+    ))
   }
   if (!has_key(service)) return(htmltools::tagList(
-    htmltools::p("It needs a key, which you get from ", link("your account there"), ". The service bills what you use."),
+    htmltools::p("It needs a key, which you get from ", link("your account there"), "."),
+    billing,
     htmltools::p("Add this line to ", htmltools::code(renviron_path(), .noWS = "after"), ", with your key after the equals sign:"),
     htmltools::tags$pre(paste0(service$keys[1], "=")),
     htmltools::p(class = "text-secondary small", "Do not paste a key here: Colette does not ask for it, and does not keep it."),
@@ -157,6 +164,7 @@ service_view <- function(name, current, models = NULL) {
   ))
   htmltools::tagList(
     shiny::textInput("ai_model", "Model (optional)", model, placeholder = "The one that ellmer recommends"),
-    htmltools::p(class = "text-secondary small", "The service bills what you use. ", htmltools::strong("Connect"), " sends it one short question.")
+    billing,
+    htmltools::p(class = "text-secondary small", htmltools::strong("Connect"), " sends one short question, which is charged too.")
   )
 }

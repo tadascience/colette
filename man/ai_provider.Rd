@@ -32,7 +32,9 @@ configuration (see \code{\link[=private_config_path]{private_config_path()}}):
 
 \code{ai.model} is passed to \code{\link[ellmer:chat-any]{ellmer::chat()}} as it is, and ellmer finds the
 credentials, usually in an environment variable. Most providers bill each
-request; a local model does not.
+request to the account that the key belongs to; a local model is free. What
+each reply used is kept in the private data, in \code{ai-usage.csv}, and the
+application shows the total of the month.
 
 \code{custom_ai()} makes a provider from a function, to use something else than ellmer or to test.
 }

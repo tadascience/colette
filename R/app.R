@@ -54,7 +54,7 @@ tell <- function(text, type = "message", session = shiny::getDefaultReactiveDoma
 }
 
 # `connect` makes a provider from the name of a model.
-app_server <- function(journal, ai, api, connect = ellmer_ai) {
+app_server <- function(journal, ai, api, connect = function(model) ellmer_ai(model, journal)) {
   force(journal)
   force(api)
   force(connect)
@@ -477,7 +477,15 @@ app_server <- function(journal, ai, api, connect = ellmer_ai) {
     output$ai_status <- shiny::renderUI({
       state$files
       if (is.null(ai_name())) return(ai_invitation(file.exists(declined)))
-      htmltools::p(class = "colette-legend mb-0", paste0("AI: ", ai_name(), " \u00b7 "), shiny::actionLink("setup_ai", "Change"))
+      # Counted again when a reply arrives.
+      state$thinking
+      state$drafting
+      trying()
+      htmltools::div(
+        class = "colette-legend",
+        paste0("AI: ", ai_name(), " \u00b7 "), shiny::actionLink("setup_ai", "Change"),
+        htmltools::div(usage_text(journal))
+      )
     })
     shiny::observeEvent(input$decline_ai, {
       write_text(data_file(journal, "without-ai"), "")
