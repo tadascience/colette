@@ -29,10 +29,13 @@ journal <- function(path = ".") {
       i = "Use {.fn create_journal} to start one."
     ))
   }
+  config <- read_shared_config(file)
   structure(
     list(
       root = root,
-      config = read_shared_config(file),
+      # Where the journal itself is on GitHub, when it is there.
+      repo = tryCatch(github_remote(root, config$publish$remote), error = function(e) NULL),
+      config = config,
       private = read_private_config(private_config_path(root)),
       data = private_data_path(root)
     ),

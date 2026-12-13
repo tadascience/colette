@@ -120,7 +120,7 @@ entry_repos <- function(journal, entries) {
     if (length(ambiguous)) {
       cli::cli_abort("{.file {path}}: several repositories are called {.val {ambiguous}}. Use {.val owner/name} as the heading.")
     }
-    found <- repos[basename(repos) %in% headings | repos %in% headings]
+    found <- repos[(basename(repos) %in% headings | repos %in% headings) & not_the_journal(journal, repos)]
     data.frame(date = rep(date, length(found)), repo = found)
   }, entries$date, entries$path, texts)
   list(
