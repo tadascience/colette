@@ -1,7 +1,7 @@
 #' Make a website of a public journal
 #'
-#' Adds to a journal what it needs to be a website on GitHub Pages: the latest entries on the first page, the
-#' overviews and the days in a sidebar, a search, and an RSS feed. The entries stay as they are.
+#' Adds to a journal what it needs to be a website on GitHub Pages: a first page with the latest entry, the
+#' graph of the month and the overviews, a calendar and a sidebar to go from day to day, a search, and an RSS feed. The entries stay as they are.
 #'
 #' GitHub makes the website with Quarto each time the journal is published. It needs neither R nor colette. The files are
 #' written once and are yours to change: those that exist are left as they are.
@@ -49,7 +49,7 @@ add_website <- function(journal, url = NULL) {
   branch <- journal$config$publish$branch
   # A JSON string is a YAML string too, whatever it contains.
   values <- lapply(
-    list(title = journal$config$title, repo = paste0("https://github.com/", journal$repo), branch = branch),
+    list(title = journal$config$title, repo = paste0("https://github.com/", journal$repo), branch = branch, open = journal$config$entries$open_heading),
     function(x) as.character(jsonlite::toJSON(x, auto_unbox = TRUE))
   )
   values$url <- url
@@ -57,7 +57,8 @@ add_website <- function(journal, url = NULL) {
 
   templates <- c(
     "_quarto.yml" = "_quarto.yml", "index.qmd" = "index.qmd",
-    "title.lua" = "_website/title.lua", "sidebar.lua" = "_website/sidebar.lua", "feed.lua" = "_website/feed.lua",
+    "title.lua" = "_website/title.lua", "pages.lua" = "_website/pages.lua",
+    "calendar.lua" = "_website/calendar.lua", "feed.lua" = "_website/feed.lua",
     "style.css" = "_website/style.css", "website.yml" = ".github/workflows/website.yml"
   )
   written <- character()
@@ -87,7 +88,7 @@ pages_url <- function(repo) {
 ignore_website <- function(root) {
   file <- file.path(root, ".gitignore")
   text <- if (file.exists(file)) read_text(file) else ""
-  missing <- setdiff(c("/.quarto/", "/_site/", "/_website/sidebar.yml"), strsplit(text, "\n")[[1]])
+  missing <- setdiff(c("/.quarto/", "/_site/", "/_website/sidebar.yml", "/_website/front.md", "/_website/pages.txt"), strsplit(text, "\n")[[1]])
   if (!length(missing)) return(FALSE)
   if (nzchar(text) && !endsWith(text, "\n")) text <- paste0(text, "\n")
   write_text(file, paste0(text, paste0(missing, "\n", collapse = "")))

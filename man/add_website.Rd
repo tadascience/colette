@@ -17,8 +17,8 @@ The paths of the files that were written or changed, relative to the journal, in
 accepts them as \code{files}.
 }
 \description{
-Adds to a journal what it needs to be a website on GitHub Pages: the latest entries on the first page, the
-overviews and the days in a sidebar, a search, and an RSS feed. The entries stay as they are.
+Adds to a journal what it needs to be a website on GitHub Pages: a first page with the latest entry, the
+graph of the month and the overviews, a calendar and a sidebar to go from day to day, a search, and an RSS feed. The entries stay as they are.
 }
 \details{
 GitHub makes the website with Quarto each time the journal is published. It needs neither R nor colette. The files are

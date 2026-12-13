@@ -82,7 +82,7 @@ local commit and colette tells you which file to look at.
 
 ## A website
 
-A public journal can be a website, with the latest entries first, the overviews, a search and an RSS feed:
+A public journal can be a website, with the latest entry, the overviews, a calendar, a search and an RSS feed:
 
 ```{r}
 files <- add_website("~/journal")
@@ -94,7 +94,7 @@ Then open the repository's settings on GitHub and, under *Pages*, choose *GitHub
 the journal will be: `add_website("~/journal", url = "https://example.org/journal")`.
 
 GitHub makes the website with Quarto, from your entries as they are. `_quarto.yml` has its title, links and theme, and is yours to
-change. With [Quarto](https://quarto.org) 1.11 or later on your computer, `quarto preview` shows it before you publish.
+change. To start the website later than the journal, leave pages out of its `render` list, and of the list in `index.qmd`. With [Quarto](https://quarto.org) 1.11 or later on your computer, `quarto preview` shows it before you publish.
 
 A private journal cannot have one: GitHub Pages can be read by anybody.
 
