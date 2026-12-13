@@ -1,5 +1,17 @@
 interview_kinds <- c("daily", "retrospective", "architectural", "contributor", "article", "exploratory")
-marks <- c("public", "internal", "off-record")
+# How far an answer may go, from the widest.
+marks <- c("public", "team", "me", "off-record")
+
+# `internal` is from before there was a difference between a team and oneself: it is read as the narrower.
+as_mark <- function(mark) {
+  if (identical(mark, "internal")) mark <- "me"
+  rlang::arg_match0(mark, marks)
+}
+
+# `here`: the interview is held in this journal.
+may_receive <- function(journal, mark, here) {
+  switch(mark, public = TRUE, team = is_private(journal), me = here, FALSE)
+}
 max_questions <- 8L
 
 #' Interview the author about a day
@@ -9,8 +21,9 @@ max_questions <- 8L
 #' new request that is given the whole conversation, so nothing depends on a provider's memory.
 #'
 #' Each answer has a mark:
-#' - `"public"`: may be quoted in the journal;
-#' - `"internal"`: stays in the record, which is private;
+#' - `"public"`: may be quoted in any journal;
+#' - `"team"`: may be quoted in a private journal;
+#' - `"me"`: stays where the interview is held, in its record, which is private;
 #' - `"off-record"`: used to continue the conversation, and left out of the record. Questions asked after one
 #'   are left out of the record and of the public passages too, since they may repeat what it said. It is erased
 #'   from the saved conversation when the record is written.
@@ -80,6 +93,7 @@ read_interview <- function(journal, id) {
   if (!file.exists(path)) cli::cli_abort("There is no interview {.val {id}}.")
   interview <- jsonlite::fromJSON(read_text(path), simplifyVector = FALSE)
   interview$providers <- as.character(unlist(interview$providers))
+  for (i in answers_of(interview)) interview$turns[[i]]$mark <- as_mark(interview$turns[[i]]$mark)
   interview
 }
 
@@ -122,7 +136,7 @@ ask_question <- function(journal, interview, ai = ai_provider(journal)) {
 give_answer <- function(journal, interview, text, mark = NULL) {
   journal <- journal(journal)
   if (!waiting_for_answer(interview)) cli::cli_abort("There is no question to answer.")
-  mark <- rlang::arg_match0(mark %||% journal$private$interview$default_mark, marks)
+  mark <- as_mark(mark %||% journal$private$interview$default_mark)
   text <- trimws(text)
   if (!nzchar(text)) cli::cli_abort("The answer is empty.")
   interview$turns <- c(interview$turns, list(list(
@@ -133,7 +147,7 @@ give_answer <- function(journal, interview, text, mark = NULL) {
 
 # The interviewee may change their mind about any answer, until the record is written.
 mark_answer <- function(journal, interview, turn, mark) {
-  mark <- rlang::arg_match0(mark, marks)
+  mark <- as_mark(mark)
   stopifnot(turn %in% answers_of(interview), !interview$recorded)
   interview$turns[[turn]]$mark <- mark
   save_interview(journal, interview)
@@ -240,11 +254,11 @@ on_record <- function(interview) {
   interview
 }
 
-# The answers marked public, without their questions: a question may repeat what was said before it, or what Colette read in
+# The answers that this journal may quote, without their questions: a question may repeat what was said before it, or what Colette read in
 # an earlier record.
-passages_of <- function(interview) {
-  public <- Filter(function(turn) turn$speaker == "interviewee" && turn$mark == "public", interview$turns)
-  lapply(public, function(turn) c(list(answer = turn$text), if (!is.null(turn$on)) list(said = turn$on)))
+passages_of <- function(journal, interview) {
+  quotable <- Filter(function(turn) turn$speaker == "interviewee" && may_receive(journal, turn$mark, FALSE), interview$turns)
+  lapply(quotable, function(turn) c(list(answer = turn$text), if (!is.null(turn$on)) list(said = turn$on)))
 }
 
 #' Write the record of an interview
@@ -254,7 +268,7 @@ passages_of <- function(interview) {
 #' it: an interpretation, labelled as theirs, and themes for later. They never rewrite the conversation
 #' itself.
 #'
-#' The answers marked public are also written to `interviews/<id>.public.json`, without their questions, which may repeat
+#' The answers that the journal may quote (marked public, or team in a private journal) are also written to `interviews/<id>.public.json`, without their questions, which may repeat
 #' something private. Only those can reach the journal.
 #'
 #' When the journal dispatches its interviews to others, the passages are those kept in `interview$passages` instead, each
@@ -302,7 +316,7 @@ save_record <- function(journal, interview, notes = NULL, provider = NULL, api =
   folder <- file.path(memory_path(journal), "interviews")
   path <- file.path(folder, paste0(interview$id, ".md"))
   if (file.exists(path)) cli::cli_abort("{.file {path}} already exists. Nothing was written.")
-  passages <- passages_of(interview)
+  passages <- passages_of(journal, interview)
   elsewhere <- list()
   if (dispatches(journal)) {
     journals <- dispatch_journals(journal)

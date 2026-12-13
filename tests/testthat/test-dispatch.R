@@ -44,7 +44,7 @@ test_that("one interview serves four journals, each with its own passages", {
   interview <- answered(
     four$mine,
     c("We released the engine. I am not sure it was ready.", "public"),
-    c("The client is late. I may leave in June.", "internal"),
+    c("The client is late. I may leave in June.", "team"),
     c("Bob was rude.", "off-record")
   )
   colette <- sorting(
@@ -73,7 +73,7 @@ test_that("one interview serves four journals, each with its own passages", {
 
 test_that("a suggestion cannot go further than a mark, nor say what nobody said", {
   four <- local_four()
-  interview <- answered(four$mine, c("The client is late.", "internal"), c("Bob was rude.", "off-record"), c("It works.", "public"))
+  interview <- answered(four$mine, c("The client is late.", "team"), c("Bob was rude.", "off-record"), c("It works.", "public"))
   colette <- sorting("none", "The client is late.\nIt works.", "Bob was rude.\nThe client is very late.\nThe cli", "The client is late.\nnone")
   interview <- suggest_dispatch(four$mine, interview, colette$ai)
   expect_equal(vapply(Filter(function(row) row$kept, interview$passages), function(row) row$text, ""), "It works.")
@@ -95,7 +95,7 @@ test_that("a mark changed after the suggestion still counts", {
   interview <- answered(four$mine, c("It works.", "public"), c("Bob left.", "public"))
   interview <- suggest_dispatch(four$mine, interview, sorting("none", "none", "Bob left.", "It works.\nBob left.")$ai)
   interview <- mark_answer(four$mine, interview, 4L, "off-record")
-  interview <- mark_answer(four$mine, interview, 2L, "internal")
+  interview <- mark_answer(four$mine, interview, 2L, "team")
   record_interview(four$mine, interview, NULL)
   expect_equal(sum(lengths(told(four))), 0L)
   saved <- read_text(interview_path(four$mine, interview$id))
@@ -192,4 +192,32 @@ test_that("in the application, Colette sorts, the person changes it, and the rec
   shiny::testServer(app_server(four$org, NULL, fake_github(), home = four$mine), {
     expect_match(output$interview$html, "One interview serves all your journals")
   })
+})
+
+test_that("what is for the team, or for oneself, goes no further", {
+  four <- local_four()
+  interview <- answered(four$mine, c("For all.", "public"), c("For us.", "team"), c("For me.", "me"), c("For nobody.", "off-record"))
+  all <- "For all.\nFor us.\nFor me.\nFor nobody."
+  record_interview(four$mine, suggest_dispatch(four$mine, interview, sorting(all, all, all, all)$ai), NULL)
+  expect_equal(told(four), list(
+    mine = c("For all.", "For us.", "For me."), blog = "For all.", team = c("For all.", "For us."), org = "For all."
+  ))
+})
+
+test_that("in a journal alone, the marks mean the same", {
+  for (kind in c("public", "private")) {
+    j <- local_journal(config = list(visibility = kind))
+    record_interview(j, answered(j, c("For all.", "public"), c("For us.", "team"), c("For me.", "me")), NULL)
+    expect_equal(public_passages(j, day)$answer, c("For all.", if (kind == "private") "For us."))
+  }
+})
+
+test_that("an answer marked internal, from before, is for oneself", {
+  j <- local_journal(config = list(visibility = "private"), private = list(interview = list(default_mark = "internal")))
+  expect_equal(j$private$interview$default_mark, "me")
+  interview <- answered(j, c("Between us.", "public"))
+  interview$turns[[2]]$mark <- "internal"
+  save_interview(j, interview)
+  record_interview(j, read_interview(j, interview$id), NULL)
+  expect_equal(nrow(public_passages(j, day)), 0L)
 })

@@ -37,13 +37,14 @@ remote and a fake GitHub, and `custom_ai()` makes a fake model. The test in a br
   journal, and a private journal's interview records have their own directory in the memory. The one way out is a passage of an
   interview that the person chose for that journal.
 - Only a private journal holds the interview of several. Colette suggests what goes where, and the person decides. A passage is
-  verbatim, and never goes further than its mark: internal answers to private journals only, off-record ones nowhere.
+  verbatim, and never goes further than its mark: public answers to any journal, team ones to private journals only,
+  those for the person themselves nowhere else, and off-record ones nowhere at all.
 - Work is never lost. A page that changed on disk is not overwritten, typed text is kept as it is typed, and a
   publication that fails leaves a file or a local commit. Nothing is ever pushed by force.
 - A draft is never written to the journal by itself, and cannot be used when it changes the author's own words
   or contains a quotation that nobody said.
 - Nothing said off the record is written down, in a record, a passage or a draft. Drafts are given only the interview
-  passages marked public or, when an interview serves several journals, those that the person chose for this one.
+  passages whose mark allows it (public, or team in a private journal) or, when an interview serves several journals, those that the person chose for this one.
 - Private settings, transcripts and records stay outside the journal. The memory is pushed only to a repository that
   GitHub confirms is private.
 - What matches `privacy.forbidden` is not pushed: pages, earlier local commits and messages are checked.

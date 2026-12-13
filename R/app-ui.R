@@ -325,10 +325,9 @@ interview_view <- function(journal, interview, others, has_ai, busy, dispatch = 
       htmltools::p(
         class = "text-secondary",
         "Your answers are sent to the AI provider, off the record included. The marks decide what is written down afterwards: ",
-        "public answers may be quoted in the journal, internal ones stay in the private record, ",
+        "public answers may be quoted in any journal, team ones in a private journal only, those for me stay in the private record, ",
         "and off-record ones are left out of it.",
-        if (dispatches(journal)) " This one interview serves several journals: at the end, you choose what goes to each. Internal answers can go to private journals only."
-        else if (is_private(journal)) " This journal is private: here, public means that it may be quoted in this journal, and nowhere else."
+        if (dispatches(journal)) " This one interview serves several journals: at the end, you choose what goes to each."
       ),
       start("Start", "btn-primary")
     ))

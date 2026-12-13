@@ -2,7 +2,8 @@
 # `memory.path` in the private configuration, or in the private data directory.
 #
 # - `interviews/DATE-KIND.md`: the record.
-# - `interviews/DATE-KIND.public.json`: the answers marked public, without their questions. The only part
+# - `interviews/DATE-KIND.public.json`: the answers that the journal may quote, without their questions. In a private
+#   journal, those for the team too. The only part
 #   that may reach the journal. Edit it to withdraw a passage.
 #
 # A private journal keeps its records in a directory of its name, under the same one: several may share a memory. A public journal may name the same
@@ -21,13 +22,13 @@ previous_records <- function(journal, before, n = 3L) {
   stats::setNames(vapply(files, read_text, ""), basename(files))
 }
 
-#' The public passages of a day's interviews
+#' The passages of a day's interviews that the journal may quote
 #'
 #' The answers only: a question may repeat something said in private.
 #'
 #' @param journal A [journal()], or its path.
 #' @param date The day.
-#' @return A data frame with a row per answer marked public: `answer`, and `said`, the day it was given (`NA` in older records).
+#' @return A data frame with a row per passage, from an answer marked public, or team in a private journal: `answer`, and `said`, the day it was given (`NA` in older records).
 #' @export
 public_passages <- function(journal, date) {
   journal <- journal(journal)

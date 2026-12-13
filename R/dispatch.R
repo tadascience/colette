@@ -5,8 +5,8 @@
 # suggests which passages belong in which journal, and the person decides.
 #
 # - The conversation and its record stay in the journal where the interview is held.
-# - A passage is verbatim, and goes where its mark allows: "public" anywhere, "internal" to private journals only, and
-#   "off-record" nowhere.
+# - A passage is verbatim, and goes where its mark allows: "public" anywhere, "team" to private journals only, "me"
+#   nowhere but here, and "off-record" nowhere.
 # - Another journal gets nothing but the passages that the person left ticked, in its own memory. It is drafted from them
 #   as from any interview, and knows nothing of the rest.
 
@@ -47,8 +47,6 @@ readers <- function(journal) {
   journal$config$editorial$readers %||% if (is_private(journal)) "those who have access to its private repository" else "everyone"
 }
 
-may_receive <- function(journal, mark) mark == "public" || (mark == "internal" && is_private(journal))
-
 # ---- the passages ----
 #
 # `interview$passages` is a list with a row per passage and journal: `journal` (its id), `turn` (the answer it comes from),
@@ -73,7 +71,7 @@ with_passages <- function(journal, interview, journals) {
 allowed_passages <- function(interview, journals) {
   which(vapply(interview$passages, function(row) {
     to <- journals[[row$journal]]
-    !is.null(to) && may_receive(to, interview$turns[[row$turn]]$mark)
+    !is.null(to) && may_receive(to, interview$turns[[row$turn]]$mark, row$journal == names(journals)[1])
   }, logical(1)))
 }
 
@@ -94,8 +92,8 @@ keep_passage <- function(journal, interview, row, kept) {
 #' ```
 #'
 #' When the interview is over, `suggest_dispatch()` asks Colette which passages belong in which journal. They are copied
-#' word for word from the answers, and only where the mark of the answer allows: a `"public"` one may go anywhere, an
-#' `"internal"` one to private journals only, and an `"off-record"` one nowhere.
+#' word for word from the answers, and only where the mark of the answer allows: a `"public"` one may go anywhere, a
+#' `"team"` one to private journals only, a `"me"` one nowhere but in the journal of the interview, and an `"off-record"` one nowhere.
 #'
 #' Nothing leaves at this point. Look at `interview$passages`, change `kept` where you disagree, and
 #' [record_interview()] writes the passages that are kept in the memory of their journal. The conversation and its record stay in
@@ -132,7 +130,7 @@ dispatch_request <- function(journal, interview) {
     about, "",
     "- For each journal, return the passages that its readers should get, one per line, and nothing else. Return \"none\" when there is none.",
     "- Copy each passage word for word, from one answer. Take the whole answer, or whole sentences of it: never a part that says something else out of its context.",
-    "- An answer marked public may go to any journal. One marked internal may go to private journals only.",
+    "- An answer marked public may go to any journal. One marked team may go to private journals only. One marked me may go to `journal_1` only.",
     "- A mark is a limit, not a destination. Choose by what the passage is about and by who reads the journal. The same passage may go to several journals, when it serves each of them.",
     "- What they think in private, doubts about people, health, money and personal plans go only to the first journal, unless they said who else should know.",
     "- When in doubt, leave a passage out of the wider journal.",
@@ -153,7 +151,7 @@ receive_dispatch <- function(journal, interview, reply) {
   for (i in seq_along(journals)) {
     lines <- trimws(sub("^\\s*([-*>]\\s+)+", "", strsplit(reply[[fields[i]]], "\n")[[1]]))
     for (line in unique(lines[nzchar(lines)])) {
-      turn <- said_in(interview, line, journals[[i]])
+      turn <- said_in(interview, line, journals[[i]], i == 1L)
       # What nobody said, or not for this journal, is dropped: "none" too.
       if (!is.null(turn)) suggested <- c(suggested, list(new_passage(names(journals)[i], turn, line, TRUE)))
     }
@@ -166,11 +164,11 @@ receive_dispatch <- function(journal, interview, reply) {
 }
 
 # The answer that a passage is copied from, among those that may go to this journal. NULL when there is none.
-said_in <- function(interview, passage, journal) {
+said_in <- function(interview, passage, journal, here) {
   for (i in answers_of(interview)) {
     turn <- interview$turns[[i]]
     at <- regexpr(squash(passage), squash(turn$text), fixed = TRUE)
-    if (at < 0 || !may_receive(journal, turn$mark)) next
+    if (at < 0 || !may_receive(journal, turn$mark, here)) next
     # From a beginning of a word to an end of one.
     around <- c(substr(squash(turn$text), at - 1, at - 1), substr(squash(turn$text), at + nchar(squash(passage)), at + nchar(squash(passage))))
     if (!any(grepl("[[:alnum:]]", around))) return(i)
@@ -233,7 +231,7 @@ dispatch_view <- function(journal, interview, journals, busy) {
     htmltools::h2(class = "h6 mt-4", "Where it goes"),
     htmltools::p(
       class = "text-secondary",
-      "Only what is ticked leaves this journal, word for word. The rest of the conversation stays here. An internal answer is not offered to a public journal."
+      "Only what is ticked leaves this journal, word for word. The rest of the conversation stays here. What is for the team is not offered to a public journal, and what is for you stays in this one."
     ),
     lapply(names(journals), function(id) {
       j <- journals[[id]]

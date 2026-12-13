@@ -39,7 +39,7 @@ private_defaults <- function() {
     memory = list(path = NULL, commit = FALSE, push = FALSE),
     persona = list(path = NULL),
     ai = list(model = NULL),
-    interview = list(default_mark = "internal", dispatch_to = character()),
+    interview = list(default_mark = "me", dispatch_to = character()),
     privacy = list(forbidden = character())
   )
 }
@@ -139,8 +139,10 @@ read_private_config <- function(path) {
   if (file.exists(path)) {
     config <- merge_settings(config, read_yaml_file(path), path)
   }
-  if (!isTRUE(config$interview$default_mark %in% c("internal", "public"))) {
-    cli::cli_abort("{.file {path}}: {.field interview.default_mark} must be {.val internal} or {.val public}.")
+  # `internal` was the name of `me`.
+  if (identical(config$interview$default_mark, "internal")) config$interview$default_mark <- "me"
+  if (!isTRUE(config$interview$default_mark %in% c("public", "team", "me"))) {
+    cli::cli_abort("{.file {path}}: {.field interview.default_mark} must be {.val public}, {.val team} or {.val me}.")
   }
   config$interview$dispatch_to <- path.expand(as.character(unlist(config$interview$dispatch_to)))
   config$privacy$forbidden <- as.character(unlist(config$privacy$forbidden))

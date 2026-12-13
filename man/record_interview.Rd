@@ -25,7 +25,7 @@ it: an interpretation, labelled as theirs, and themes for later. They never rewr
 itself.
 }
 \details{
-The answers marked public are also written to \verb{interviews/<id>.public.json}, without their questions, which may repeat
+The answers that the journal may quote (marked public, or team in a private journal) are also written to \verb{interviews/<id>.public.json}, without their questions, which may repeat
 something private. Only those can reach the journal.
 
 When the journal dispatches its interviews to others, the passages are those kept in \code{interview$passages} instead, each

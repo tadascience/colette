@@ -60,8 +60,9 @@ new request that is given the whole conversation, so nothing depends on a provid
 \details{
 Each answer has a mark:
 \itemize{
-\item \code{"public"}: may be quoted in the journal;
-\item \code{"internal"}: stays in the record, which is private;
+\item \code{"public"}: may be quoted in any journal;
+\item \code{"team"}: may be quoted in a private journal;
+\item \code{"me"}: stays where the interview is held, in its record, which is private;
 \item \code{"off-record"}: used to continue the conversation, and left out of the record. Questions asked after one
 are left out of the record and of the public passages too, since they may repeat what it said. It is erased
 from the saved conversation when the record is written.

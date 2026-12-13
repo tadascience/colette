@@ -26,8 +26,8 @@ private configuration (see \code{\link[=private_config_path]{private_config_path
 }\if{html}{\out{</div>}}
 
 When the interview is over, \code{suggest_dispatch()} asks Colette which passages belong in which journal. They are copied
-word for word from the answers, and only where the mark of the answer allows: a \code{"public"} one may go anywhere, an
-\code{"internal"} one to private journals only, and an \code{"off-record"} one nowhere.
+word for word from the answers, and only where the mark of the answer allows: a \code{"public"} one may go anywhere, a
+\code{"team"} one to private journals only, a \code{"me"} one nowhere but in the journal of the interview, and an \code{"off-record"} one nowhere.
 
 Nothing leaves at this point. Look at \code{interview$passages}, change \code{kept} where you disagree, and
 \code{\link[=record_interview]{record_interview()}} writes the passages that are kept in the memory of their journal. The conversation and its record stay in
