@@ -11,10 +11,9 @@ vignette: >
 knitr::opts_chunk$set(eval = FALSE)
 ```
 
-A journal is a Git repository of Markdown files, one per day. colette helps you write
-it: it collects what you did on GitHub, draws graphs, shows your pages as you
-type, and publishes them. If you give it an AI model, Colette can also interview you about
-a day and suggest a summary.
+A journal is a Git repository of Markdown files: one page per day, and one per month. colette helps you write
+it. It collects what you did on GitHub, draws graphs, shows your pages as you
+type, and publishes them. If you give it an AI model, Colette can also interview you and suggest a draft.
 
 ## Start
 
@@ -35,44 +34,53 @@ create_journal(
 run_app("~/journal")
 ```
 
-The first time, a short tour shows what is where. *Tour*, at the top, opens it again.
-
 To open it from a terminal, install the command once:
 
 ```{r}
 install_command()
 ```
 
-`colette ~/journal` opens that journal, and `colette` alone the one in the current directory, or else the ones opened last time.
+`colette ~/journal` opens that journal, and `colette` alone the one in the current directory, or else the one opened last time.
 
-Only the repositories in `repos` are read, and only the public ones unless the journal is private, even when
-`lab/*` matches a private one that you can see. The journal's own repository is left out: writing it is not part of what it tells.
+Only the repositories in `repos` are read. The journal's own repository is left out: writing it is not part of what it tells.
 
 ## A day
 
-1. Choose the day in the calendar. Colette reads what is missing from GitHub, and shows how the day went, repository by repository and
-   hour by hour.
-2. *Start the interview*, if you want one. There is one question at a time, under the graph of the day. At the end, Colette tells you what they understood: agree, or correct it. Then *Draft the entry*.
-   Or start the page yourself: in **Activity**, *Start the page from this* gives a first version with a section
-   per repository, its links, and what is still open. A journal may also follow no repository, with `repos: []`. Without activity, the page starts with its title and empty sections:
-   Colette can draft from the notes you write there.
-3. **Write**: edit it. The page is shown next to it. What you type is kept as you go, outside the journal,
-   until you save.
-4. *Save* writes the file.
-   The graph of the day tells your hours, so it stays in the application unless you choose *Add to the page* in the *Graphs* tab.
-5. *Publish* commits the files you choose and pushes them.
+The application opens on today. Another day is a click in the calendar. Each goes through three steps:
 
-## A month, a year
+1. **Overview.** Colette reads GitHub, and shows how the day went, repository by repository and hour by hour.
+2. **Interview**, if you want one. Three or four questions, one at a time, about what GitHub does not say: why, what was hard, what you
+   learned. Skip one, or choose *Draft now* to stop there. The draft follows.
+3. **Write.** The draft, or a page started from the activity when there was no interview, is in the editor, with a preview next to it. Make it yours. What you type
+   is kept as you go, outside the journal, until you save.
 
-The overview of a period is a post of its own: what the days added up to. Choose *Month* or *Year* above the page.
+*Publish* saves the page, draws the graph of the month again, commits what changed in the journal and pushes it. Before that, it lists the
+files, and asks which pages you edited: their last line then says so.
 
-1. **Activity** gathers the period: its pages in one line each, the days with activity and no entry, the repositories, and
-   the interview answers you marked public. *Collect from GitHub* fills the days that were not checked.
-2. **Graphs**: *Draw again*, so that the page can show them.
-3. *Start the page from this* writes the counts, the graphs and a linked line per page. Or *Suggest the overview*: Colette writes
-   the story from the same material. A month is written from its entries; a year from its monthly overviews, and from the
-   entries of a month that has none.
-4. Edit, save and publish it like a day.
+*Suggest a draft* asks for another at any time. When the page has a text already, the draft is shown next to it, and replaces the summary only if you say so.
+
+## A month
+
+Choose *Month* above the page. The steps are the same. The overview has the graph of the month, the counts, and its days in one line each. The
+interview is about the month as a whole: what runs through it, what changed, what you would do differently. Colette drafts the
+opening of the page from the entries and your answers. The list of the days under it is made by software, and keeps the lines that you rewrote.
+
+Longer reviews that a journal already has stay where they are. colette does not open them, nor change them.
+
+## Public or private
+
+You decide on GitHub, where the repository of the journal is public or private. There is no setting for it in colette, which asks GitHub:
+
+| The repository is | Activity is read from | Publishing |
+| --- | --- | --- |
+| public | the public repositories that you list | pushes |
+| private | the repositories that you list, public and private | pushes |
+| not on GitHub yet | the public repositories that you list | commits here, and pushes nothing |
+| unknown: GitHub does not answer | nothing | commits here, and pushes nothing |
+
+**Think before making a private journal public.** GitHub shows its whole history at once, earlier versions of the pages included, and colette cannot prevent it.
+When it notices, it forgets the activity that it had collected, says so, and pushes nothing until you confirm.
+Starting another journal is safer.
 
 ## Publishing
 
@@ -107,62 +115,12 @@ change. To start the website later than the journal, leave pages out of its `ren
 
 A private journal cannot have one: GitHub Pages can be read by anybody.
 
-## A private journal too
-
-Some work cannot be told in public. It can have a journal of its own, in another repository:
-
-```{r}
-create_journal(
-  "~/journal-private",
-  github = "ada", name = "Ada Lovelace", title = "Ada's private journal",
-  repos = "ada/secret-engine",
-  visibility = "private"
-)
-run_app(c("~/journal", "~/journal-private"))
-```
-
-The menu in the title bar goes from one to the other, and says which one you are writing. The link next to it opens its website, or its repository. A private journal looks different.
-
-- Only a private journal reads private repositories.
-- Each has its own settings, activity, interviews, unsaved text and graphs, and is published on its own. Nothing goes from the private
-  one to the public one. An answer given in one is quoted in that one only.
-- *Publish* first asks GitHub whether the repository is of the kind that `visibility` says. If it is not, or if GitHub does not
-  answer, nothing is pushed.
-- If both journals name the same `memory.path`, the records of the private one go in a directory of its name there: `journal-private/`.
-
-### One interview for all
-
-You have one day, whatever the number of journals. Hold its interview in the most private of them, and name the others in that
-one's private settings:
-
-```yaml
-interview:
-  dispatch_to: [~/journal, ~/work/team-journal, ~/work/journal]
-```
-
-`run_app("~/journal-private")` then opens them all. The day is shown as it went in all of them, and Colette asks about it as a whole. That
-view is only for the screen of the private journal. At the end, once you agreed to the summary, Colette suggests which passages belong in which
-journal, and you tick or untick them:
-
-- a passage is copied word for word, from one answer;
-- a public answer may go to any journal, one for the team to private journals only, one for you stays where the interview is, and an
-  off-record one goes nowhere;
-- nothing leaves before you choose *Write the record*, and what is not ticked stays where the interview is.
-
-The interview is not an entry: its last screen says how far each journal is, and leads there to *Draft the entry*. Each journal is then drafted from its own passages, and knows nothing of the others. Without AI, tick whole answers yourself.
-
-To help Colette choose, say who reads a journal in its `colette.yml`: `editorial: {readers: the team}`. These words are only a
-description: who can read a private repository is decided on GitHub.
-
-Do not make a private journal public later: its history and its collected activity stay. Start another.
-
 ## Settings
 
 `colette.yml` is part of the journal, and as public as it is:
 
 ```yaml
 title: Ada's journal
-visibility: public             # or private. Checked with GitHub before each push
 author:
   github: ada
   name: Ada Lovelace
@@ -186,7 +144,6 @@ editorial:
   co_author: Colette <colette@example.org>
 publish:
   branch: main
-  render: false                # true: render with Quarto first, and stop if it fails
 ```
 
 The rest is private, in a file outside the journal. `private_config_path("~/journal")` says where:
@@ -194,17 +151,13 @@ The rest is private, in a file outside the journal. `private_config_path("~/jour
 ```yaml
 ai:
   model: anthropic             # or claude-code, codex, or what ellmer::chat() accepts
-memory:
-  path: ~/private/editorial    # where interview records go
-  commit: true
-  push: true                   # only if GitHub says that the repository is private
 persona:
   path: ~/team/colette         # another persona than the one in the package
-interview:
-  default_mark: me             # or team, or public
 privacy:
   forbidden: ['acme/secret\b'] # never published: pages and commits that match are stopped
 ```
+
+Settings of earlier versions, such as `visibility`, `memory` or `interview`, do nothing any more, and can be removed.
 
 ## Colette, the AI editor
 
@@ -227,24 +180,14 @@ environment variables, such as `ANTHROPIC_API_KEY` in `~/.Renviron`. You can als
 `ollama/<model>`, does not, and keeps what you say on your computer. colette sends a request only when you click a button that
 asks for one.
 
-**Interviews.** Colette reads the day's activity and asks what it does not say. Each answer has a mark:
+**Interviews.** Colette reads the activity of the day and earlier entries about the same work, and asks what they do not say. An interview is saved after each answer, in a
+file on this computer: close the application and continue tomorrow if you like. The conversation is never published, and goes to nobody but the provider of the model.
 
-| Mark | In the private record | May be quoted in the journal | Sent to the provider |
-| --- | --- | --- | --- |
-| public | yes | yes | yes |
-| team | yes | in a private journal only | yes |
-| me | yes | no, or only in the private journal that holds an interview for several | yes |
-| off-record | no | no | yes |
+Everything that you answer may feed the draft, so read it before you save. *Your answers* shows what you said, to change it or delete it.
+There is no way to speak off the record: what must not be written is better not said.
 
-An interview is saved after each answer. Close the application and continue tomorrow if you like.
-
-It ends with a summary of what Colette understood, for you to agree to or to correct. It is made from everything that is on the record, so read it
-as something that this journal may tell: once you agree, it goes in the private record, and the draft of the day starts from it. What you said is still quoted only where its mark
-allows, and the other journals that the interview serves do not get the summary. If you take an answer
-off the record after that, the summary is dropped, and you can ask for another.
-
-**Drafts.** *Suggest a summary* and *Suggest the entry* show a draft next to your text. It goes into the editor if you say so, and into
-the file when you save. Paragraphs in the first person and quotations are yours: a draft that changes one is refused.
+**Drafts.** Colette writes the summary of a day or the opening of a month, and nothing else in the page. Paragraphs in the first person and quotations are yours: a draft that changes one is refused,
+and so is one that quotes what nobody said.
 
 **Voice.** In your own journal, Colette writes as you: "I merged...". The journal of an organisation or a project says who did what:
 "Ada merged...". `create_journal()` starts a personal one; use `voice = "named"` for the other, or change `editorial: {voice: named}` in
@@ -261,9 +204,8 @@ activity <- refresh_activity(j, "2026-12-11")
 page <- read_page(j, "2026-12-11")
 write_page(j, "2026-12-11", scaffold_entry(j, "2026-12-11", activity), page$hash)
 plot_day(j, "2026-12-11")
-write_activity_graphs(j, "2026-12")
-gather_period(j, "2026-12")
-scaffold_overview(j, "2026-12")
+write_activity_graph(j, "2026-12")
+write_page(j, "2026-12", scaffold_month(j, "2026-12"))
 publish_plan(j)
 publish_journal(j)
 ```
