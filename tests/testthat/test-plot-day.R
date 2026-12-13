@@ -50,7 +50,7 @@ test_that("activity that may be incomplete is known", {
   expect_null(activity_gap(other, "2026-11"))
   refresh_activity(other, today, fake_github())
   expect_null(activity_gap(other, month_of(today)))
-  later <- Sys.time() + 31 * 60
+  later <- Sys.time() + 121 * 60
   expect_match(activity_gap(other, month_of(today), later), "of today was collected at [0-9:]{5}, before")
 })
 
@@ -68,7 +68,7 @@ test_that("a graph collects what is missing before it is drawn", {
     expect_false(is.null(read_activity(j, the_day)))
     session$setInputs(graph_period = the_day)
     expect_no_match(output$graph_action$html, "Collect|disabled")
-    Sys.setFileTime(activity_file(j, the_day), Sys.time() - 31 * 60)
+    Sys.setFileTime(activity_file(j, the_day), Sys.time() - 121 * 60)
     changed()
     session$flushReact()
     expect_match(output$graph_action$html, "disabled.*Add to the page.*Collect from GitHub")
