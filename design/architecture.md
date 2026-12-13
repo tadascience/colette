@@ -93,6 +93,14 @@ needs none of it. The Git history has the code.
 - **Rendering with Quarto before publishing.** GitHub does it for the website, and the application has its preview.
 - **Graphs of a day in a page.** They show somebody's hours. They stay in the application.
 
+## Known limits
+
+Both need something to change at the very moment colette works, and fixing them needs locks and more code than they are worth (Romain, 2026-12-13).
+
+- **Two colettes on a journal that becomes public.** One may finish writing what it collected while the journal was private just after the author accepted, in the other, that it is
+  public. The counts per repository may then name a private one.
+- **A remote that changes during a publication.** The visibility is asked of the repository that the remote names, and Git reads the remote again to push.
+
 ## What is still complex, and why
 
 - **Protected words** (`R/checks.R`). A journal in the first person has paragraphs by its author and by Colette that look alike. Telling them apart needs a record of what was drafted.
