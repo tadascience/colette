@@ -54,6 +54,12 @@ test_that("a day goes from GitHub to publication", {
   # Typed on another page, and left at once: the text is found again, and the file is as it was.
   go(yesterday)
   expect_equal(step(), "write")
+  # The text and its preview go down to the bottom of a tall window, whatever the length of the text.
+  app$set_window_size(1280, 1400)
+  for (pane in c(".colette-editor textarea", ".colette-preview")) {
+    expect_lt(app$get_js(sprintf("window.innerHeight - document.querySelector('%s').getBoundingClientRect().bottom", pane)), 80)
+  }
+  app$set_window_size(1280, 720)
   mine <- entry(yesterday, "Old summary.\n\nI was tired.")
   type(mine)
   go(today)
