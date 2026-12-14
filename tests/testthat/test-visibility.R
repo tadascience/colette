@@ -59,7 +59,7 @@ test_that("nothing of a private repository reaches what a public journal is made
   made <- c(
     question_request(j, interview, github())$prompt, draft_request(j, day, read_page(j, day)$text, github())$prompt,
     draft_request(j, "2026-12", scaffold_month(j, "2026-12"), github())$prompt, scaffold_month(j, "2026-12"),
-    day_timeline(j, day)$repos, gather_month(j, "2026-12")$repos$repo
+    day_activity(j, day)$repo, gather_month(j, "2026-12")$repos$repo
   )
   files <- list.files(c(j$root, j$data), recursive = TRUE, full.names = TRUE)
   made <- c(made, vapply(files, read_text, ""))

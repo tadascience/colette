@@ -17,19 +17,19 @@ BugReports: https://github.com/tadascience/colette/issues
 Encoding: UTF-8
 Language: en-GB
 Depends:
-    R (>= 4.1.0)
+    R (>= 4.2.0)
 Imports:
     bslib,
     cli,
     commonmark,
     ggplot2 (>= 3.5.0),
-    ggtext,
     gh,
     htmltools,
     jsonlite,
     later,
     processx,
     promises,
+    rhythm (>= 0.1.0),
     rlang (>= 1.1.0),
     shiny (>= 1.8.1),
     stats,
@@ -45,6 +45,8 @@ Suggests:
     shinytest2,
     testthat (>= 3.0.0),
     withr
+Remotes:
+    tadascience/rhythm
 VignetteBuilder: knitr
 SystemRequirements: git, quarto (optional)
 Config/testthat/edition: 3

@@ -1,64 +1,78 @@
-# The graph of a month: which repositories were worked on, and when.
+# The graphs of a month and of a day, drawn with rhythm: which repositories were worked on, and when.
+#
+# They are made from the collected activity, not from what the entries say.
 
-#' Draw the activity graph of a month
+#' Draw the activity of a month or of a day
 #'
-#' `plot_activity()` draws a row per repository and a dot for each day with an entry about it. Ribbons join
-#' consecutive days.
+#' `plot_activity()` draws a month: a row per repository, and a dot for each day with activity. `plot_day()` draws a day from
+#' midnight to midnight, with a dot for each half hour. Ribbons join the dots, and are darker where there was more. They show when things
+#' reached GitHub, which is not how long anybody worked.
 #'
-#' The graph reads the entries: a repository is on it when an entry has a `##` heading
-#' with its name and links to it. Entries with the line
-#' `<!-- Omit from activity graphs -->` are skipped. `github-events.csv` says until
-#' when the activity is known, see [refresh_activity()].
+#' A month is drawn from the activity files of the journal, so it can be drawn on any computer. It counts pull requests opened and merged, issues
+#' opened and closed, and commits. A day needs the activity that was collected on this computer, see [refresh_activity()].
 #'
-#' `write_activity_graph()` saves it as `activity.png` in the directory of the month. [publish_journal()] does it for the months that changed.
+#' `write_activity_graph()` saves a month as `activity.png` in its directory. [publish_journal()] does it for the months that changed.
+#'
+#' The graph of a day shows somebody's hours. It stays in the application, unless `colette.yml` has `graphs: {days: true}`: then
+#' [publish_journal()] also saves it next to each entry that it publishes, as `2026-12-11.png`, and the website shows it.
 #'
 #' @param journal A [journal()], or its path.
 #' @param month A month (`"2026-12"`).
-#' @return `plot_activity()` returns a ggplot. `write_activity_graph()` returns the path written, relative to the journal, invisibly.
-#'   Without an entry to draw or without counts, both raise an error of class `colette_no_activity`.
-#' @seealso [plot_day()] for a day.
+#' @param date A day.
+#' @return `plot_activity()` and `plot_day()` return a ggplot. `write_activity_graph()` returns the path written, relative to the journal,
+#'   invisibly. It is an error of class `colette_no_activity` when there is nothing to draw.
 #' @export
 plot_activity <- function(journal, month) {
   journal <- journal(journal)
-  streak_plot(journal, graph_data(journal, month))
+  draw_rhythm(journal, month_rhythm(journal, month))
+}
+
+#' @rdname plot_activity
+#' @export
+plot_day <- function(journal, date) {
+  journal <- journal(journal)
+  draw_rhythm(journal, day_rhythm(journal, date))
 }
 
 #' @rdname plot_activity
 #' @export
 write_activity_graph <- function(journal, month) {
   journal <- journal(journal)
-  path <- graph_file(month)
-  file <- file.path(journal$root, path)
-  temporary <- draw_month(journal, month)
+  save_graph(journal, plot_activity(journal, month), graph_file(month))
+}
+
+graph_file <- function(period) {
+  name <- if (parse_period(period)$kind == "day") paste0(format(as.Date(period)), ".png") else "activity.png"
+  file.path(period_folder(period), name)
+}
+
+save_graph <- function(journal, plot, path) {
+  # Drawn elsewhere first, so that a graph that fails leaves the one that was there.
+  temporary <- graph_image(plot)
   on.exit(unlink(temporary))
+  file <- file.path(journal$root, path)
   dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
   if (!file.copy(temporary, file, overwrite = TRUE)) cli::cli_abort("Could not write {.file {file}}.")
   invisible(path)
 }
 
-# A temporary image of the month.
-draw_month <- function(journal, month) {
-  data <- graph_data(journal, month)
-  file <- tempfile(fileext = ".png")
-  height <- 1.2 + length(data$projects) * 0.317
-  ggplot2::ggsave(file, streak_plot(journal, data), width = 12.7, height = height, dpi = 170, bg = "white")
-  file
-}
+graph_image <- function(plot) rhythm::save_rhythm(plot, tempfile(fileext = ".png"))
 
-# Draws again the graphs of the months that changed files belong to. Returns the files written, and why others could not be.
+# Draws again the graphs that changed files belong to. Returns the files written, and why others could not be.
 redraw_graphs <- function(journal, paths) {
   months <- unique(gsub("/", "-", substr(grep("^[0-9]{4}/[0-9]{2}/", paths, value = TRUE), 1, 7)))
   files <- problems <- character()
-  for (month in months) {
-    tryCatch(
-      files <- c(files, write_activity_graph(journal, month)),
-      error = function(e) problems <<- union(problems, error_text(e))
-    )
+  draw <- function(expr) tryCatch(files <<- c(files, expr), error = function(e) problems <<- union(problems, error_text(e)))
+  for (month in months) draw(write_activity_graph(journal, month))
+  if (journal$config$graphs$days) {
+    pages <- paths[file.exists(file.path(journal$root, paths))]
+    for (day in grep("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", unlist(lapply(pages, path_period)), value = TRUE)) {
+      # Collected on another computer, or a day without activity: what is there stays.
+      if (nrow(day_activity(journal, day))) draw(save_graph(journal, plot_day(journal, day), graph_file(day)))
+    }
   }
   list(files = files, problems = problems)
 }
-
-graph_file <- function(period) file.path(period_folder(period), "activity.png")
 
 no_activity <- function(message) {
   cli::cli_abort(message, class = "colette_no_activity", call = NULL, .envir = parent.frame())
@@ -71,53 +85,46 @@ canonical_repo <- function(journal, repo) {
   ifelse(repo %in% names(renamed), unname(renamed[repo]), repo)
 }
 
-# Which repositories each entry is about: its `##` headings that name a repository it links to.
-entry_repos <- function(journal, entries) {
-  texts <- lapply(file.path(journal$root, entries$path), function(file) strsplit(read_text(file), "\n")[[1]])
-  keep <- !vapply(texts, function(lines) "<!-- Omit from activity graphs -->" %in% lines, logical(1))
-  texts <- texts[keep]
-  entries <- entries[keep, ]
-  links <- unlist(lapply(texts, function(lines) {
-    regmatches(lines, gregexpr("https://github[.]com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/", lines))
-  }))
-  repos <- unique(canonical_repo(journal, sub("^https://github[.]com/(.*)/$", "\\1", links)))
-  rows <- Map(function(date, path, lines) {
-    headings <- sub("^## ", "", grep("^## ", lines, value = TRUE))
-    ambiguous <- Filter(function(name) sum(basename(repos) == name) > 1, intersect(headings, basename(repos)))
-    if (length(ambiguous)) {
-      cli::cli_abort("{.file {path}}: several repositories are called {.val {ambiguous}}. Use {.val owner/name} as the heading.")
-    }
-    found <- repos[(basename(repos) %in% headings | repos %in% headings) & not_the_journal(journal, repos)]
-    data.frame(date = rep(date, length(found)), repo = found)
-  }, entries$date, entries$path, texts)
-  do.call(rbind, c(list(data.frame(date = as.Date(character()), repo = character())), unname(rows)))
-}
-
-graph_data <- function(journal, month) {
+month_rhythm <- function(journal, month) {
   p <- parse_period(month)
   if (p$kind != "month") cli::cli_abort("This graph is for a month. For a day, use {.fn plot_day}.")
-  dates <- seq(p$first, p$last, by = "day")
   path <- activity_files(p$first)$month
-  counts <- check_counts(read_counts(journal, path), path)
-  known <- max(counts$day)
-
-  entries <- list_entries(journal)
-  found <- entry_repos(journal, entries[entries$date >= p$first & entries$date <= p$last, ])
-  activity <- data.frame(day = as.integer(found$date - p$first) + 1L, repo = found$repo)
-  if (!nrow(activity)) {
-    no_activity("No entry of {period_title(p$id)} has a heading for a repository that it links to.")
-  }
-  if (any(activity$day > known)) {
-    no_activity(c("{.file {path}} stops before the latest entry.", i = "Collect the activity of that day first."))
-  }
-  projects <- order_projects(journal, activity)
-  activity$row <- length(projects) + 1 - match(activity$repo, projects)
-  activity$workstream <- workstream_of(journal, activity$repo)
-  activity <- activity[order(activity$repo, activity$day), ]
-  list(
-    dates = dates, calendar = data.frame(day = seq_along(dates), weekday = as.POSIXlt(dates)$wday), cutoff = known + 0.5,
-    activity = activity, runs = activity_runs(activity, dates), projects = projects
+  known <- max(check_counts(read_counts(journal, path), path)$day)
+  by_repo <- read_counts(journal, activity_files(p$first)$repos)
+  activity <- data.frame(
+    time = as.Date(sprintf("%s-01-01", p$year)) + by_repo$day - 1, activity = canonical_repo(journal, by_repo$repo),
+    count = by_repo$events + by_repo$commits
   )
+  known_until <- p$first + known - 1
+  activity <- activity[activity$time >= p$first & activity$time <= min(p$last, known_until) & not_the_journal(journal, activity$activity), ]
+  if (!nrow(activity)) no_activity("There is no activity to draw for {period_title(p$id)}.")
+  rhythm::rhythm(activity, p$id, known_until = known_until, groups = workstreams(journal), tz = journal$config$timezone)
+}
+
+day_rhythm <- function(journal, date) {
+  date <- as.Date(date)
+  activity <- day_activity(journal, date)
+  if (!nrow(activity)) {
+    no_activity(c("There is no activity to draw for {date}.", i = "Collect it first with {.fn refresh_activity}."))
+  }
+  timezone <- journal$config$timezone
+  time <- as.POSIXct(paste(format(date), activity$time), tz = timezone, format = "%Y-%m-%d %H:%M")
+  # A day collected before its end is known until then.
+  known_until <- as.POSIXct(collected_at(journal, date))
+  if (as.Date(known_until, tz = timezone) > date) known_until <- date else known_until <- max(known_until, time)
+  rhythm::rhythm(
+    data.frame(time = time, activity = activity$repo, count = 1), date,
+    known_until = known_until, groups = workstreams(journal), tz = timezone
+  )
+}
+
+# What the author did in a day. It has no rows when nothing is known or happened.
+day_activity <- function(journal, date) {
+  activity <- read_activity(journal, date) %||% new_activity()
+  # What somebody else closed says nothing about the author's day.
+  activity <- activity[activity$type != "issue_closed_by_other", ]
+  activity$repo <- canonical_repo(journal, activity$repo)
+  activity
 }
 
 check_counts <- function(counts, path) {
@@ -139,98 +146,47 @@ check_counts <- function(counts, path) {
   counts
 }
 
-workstream_colours <- function(journal) {
+# The repositories of each workstream, or NULL without any.
+workstreams <- function(journal) {
   streams <- journal$config$graphs$workstreams
-  c(
-    stats::setNames(vapply(streams, function(w) w$colour, ""), vapply(streams, function(w) w$name, "")),
-    Other = journal$config$graphs$other
+  if (length(streams)) {
+    stats::setNames(lapply(streams, function(w) as.character(unlist(w$repos))), vapply(streams, function(w) w$name, ""))
+  }
+}
+
+draw_rhythm <- function(journal, rhythm) {
+  graphs <- journal$config$graphs
+  streams <- graphs$workstreams
+  colours <- if (length(streams)) {
+    c(stats::setNames(vapply(streams, function(w) w$colour, ""), vapply(streams, function(w) w$name, "")), Other = graphs$other)
+  } else {
+    graphs$line
+  }
+  band <- function(i) ggplot2::element_rect(fill = graphs$bands[i])
+  plot(rhythm, colours = colours) + ggplot2::theme(
+    rhythm.band = band(1), rhythm.band.alternate = band(2), rhythm.band.unknown = band(3), rhythm.band.unknown.alternate = band(4)
   )
 }
 
-workstream_of <- function(journal, repo) {
-  streams <- journal$config$graphs$workstreams
-  of <- rep("Other", length(repo))
-  for (stream in streams) of[repo %in% unlist(stream$repos)] <- stream$name
-  factor(of, levels = names(workstream_colours(journal)))
+# For next to a question: low, without a legend, so that it stays readable when it is small.
+compact_image <- function(plot, rows) {
+  file <- tempfile(fileext = ".png")
+  plot <- plot + ggplot2::labs(caption = NULL) + ggplot2::theme(legend.position = "none", plot.margin = ggplot2::margin(2, 24, 2, 8))
+  ggplot2::ggsave(file, plot, width = 14, height = 0.4 + rows * 0.26, dpi = 170, bg = "white")
+  file
 }
 
-# Rows are grouped by workstream, then ordered by first activity.
-order_projects <- function(journal, activity) {
-  projects <- unique(activity$repo)
-  first <- tapply(activity$day, activity$repo, min)[projects]
-  projects[order(workstream_of(journal, projects), first, tolower(projects))]
-}
-
-# Runs of consecutive active days, drawn as ribbons. A weekend without an entry does not end one.
-activity_runs <- function(activity, dates) {
-  joined <- function(a, b) {
-    b - a == 1 || (b - a > 1 && all(as.POSIXlt(dates[seq(a + 1, b - 1)])$wday %in% c(0, 6)))
+# The day in one sentence, under its graph.
+day_totals <- function(activity) {
+  n <- function(type, one, many = paste0(one, "s")) {
+    n <- sum(activity$type == type)
+    if (n) paste(n, if (n == 1) one else many)
   }
-  n <- nrow(activity)
-  starts <- TRUE
-  if (n > 1L) {
-    starts <- c(TRUE, !mapply(joined, activity$day[-n], activity$day[-1]) | activity$repo[-1] != activity$repo[-n])
-  }
-  runs <- do.call(rbind, lapply(split(activity, cumsum(starts)), function(r) {
-    data.frame(row = r$row[1], workstream = r$workstream[1], start = min(r$day), end = max(r$day))
-  }))
-  runs[runs$end > runs$start, ]
-}
-
-streak_plot <- function(journal, data) {
-  bands <- journal$config$graphs$bands
-  cutoff <- data$cutoff
-  calendar <- data$calendar
-  last_edge <- nrow(calendar) + 0.5
-  future <- calendar$day > cutoff
-  weekend <- calendar$weekday %in% c(0, 6)
-  fill <- ifelse(future, ifelse(weekend, bands[4], bands[3]), ifelse(weekend, bands[2], bands[1]))
-  weeks <- calendar$day[calendar$weekday == 1] - 0.5
-  vline <- function(x, ...) ggplot2::geom_vline(xintercept = x, ...)
-  colours <- workstream_colours(journal)
-  projects <- rev(data$projects)
-  rows <- seq_along(projects)
-  limits <- c(0.55, length(projects) + 0.45)
-
-  ggplot2::ggplot() +
-    ggplot2::annotate("rect", xmin = calendar$day - 0.5, xmax = calendar$day + 0.5, ymin = limits[1], ymax = limits[2], fill = fill) +
-    ggplot2::annotate("segment", x = 0.5, xend = cutoff, y = rows, yend = rows, colour = "#A5BACB", linewidth = 0.23) +
-    ggplot2::annotate("segment", x = cutoff, xend = last_edge, y = rows, yend = rows, colour = "#DDE5ED", linewidth = 0.23) +
-    vline(calendar$day[-1] - 0.5, colour = "white", linewidth = 0.28) +
-    vline(weeks[weeks < cutoff], colour = "#8298AD", linewidth = 0.45) +
-    vline(weeks[weeks >= cutoff], colour = "#C4D1DD", linewidth = 0.35) +
-    vline(if (any(future)) cutoff else numeric(), colour = "#65788B", linetype = "dashed", linewidth = 0.35) +
-    ggplot2::geom_segment(
-      data = data$runs,
-      ggplot2::aes(x = .data$start, xend = .data$end, y = .data$row, yend = .data$row, colour = .data$workstream),
-      linewidth = 5.5, alpha = 0.3, lineend = "round"
-    ) +
-    ggplot2::geom_point(
-      data = data$activity, ggplot2::aes(.data$day, .data$row, fill = .data$workstream),
-      shape = 21, size = 3.2, colour = "white", stroke = 0.45
-    ) +
-    ggplot2::scale_x_continuous(
-      breaks = calendar$day, labels = format(data$dates, "%d"), limits = c(0.5, last_edge),
-      expand = ggplot2::expansion(0), position = "top"
-    ) +
-    ggplot2::scale_y_continuous(
-      breaks = rows, limits = limits, expand = ggplot2::expansion(0),
-      labels = sprintf('<span style="color: #727A84;">%s/</span>**%s**', dirname(projects), basename(projects))
-    ) +
-    ggplot2::scale_colour_manual(values = colours, guide = "none") +
-    ggplot2::scale_fill_manual(name = NULL, values = colours) +
-    ggplot2::guides(fill = ggplot2::guide_legend(override.aes = list(size = 3.2))) +
-    ggplot2::theme_minimal(base_size = 12) +
-    ggplot2::theme(
-      panel.grid = ggplot2::element_blank(), axis.title = ggplot2::element_blank(),
-      axis.text = ggplot2::element_text(colour = "#172A3C"),
-      axis.text.x = ggplot2::element_text(face = "bold", size = 9),
-      axis.text.y.left = ggtext::element_markdown(hjust = 0, margin = ggplot2::margin(r = 8)),
-      legend.position = "bottom", plot.margin = ggplot2::margin(6, 8, 6, 8),
-      plot.caption = ggplot2::element_text(hjust = 0.5, colour = "#727A84", size = 10, margin = ggplot2::margin(t = 8))
-    ) +
-    ggplot2::labs(caption = paste(
-      "A dot marks a day with a journal entry for the repository.",
-      "Ribbons join consecutive days, bridging weekends without entries."
-    ))
+  did <- c(
+    n("pr_opened", "PR opened", "PRs opened"), n("pr_merged", "PR merged", "PRs merged"),
+    n("pr_closed", "PR closed unmerged", "PRs closed unmerged"), n("issue_opened", "issue opened", "issues opened"),
+    n("issue_closed", "issue closed", "issues closed"), n("commit", "commit")
+  )
+  where <- length(unique(activity$repo))
+  paste0(and_list(did), ", in ", where, if (where == 1) " repository." else " repositories.")
 }

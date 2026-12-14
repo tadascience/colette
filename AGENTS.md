@@ -49,7 +49,8 @@ Not wanted: several journals, yearly or quarterly reviews, a hosted version, tea
 - An interview stays in a file on this computer, outside the journal. It is sent to the model that the person chose, and nowhere else.
 - What was said later is never told as known at the time.
 - What matches `privacy.forbidden` is not pushed: pages, earlier local commits and messages are checked.
-- The hours of somebody's day are theirs. The graph of a day stays in the application, and a model is given no hours.
+- The hours of somebody's day are theirs. The graph of a day stays in the application unless the journal's `graphs.days` says otherwise,
+  which is never the default, and a model is given no hours.
 - A page says that a person edited it only when that person said so.
 - Colette writes as "I" only in a journal with `editorial.voice: first`, and the status line still says who drafted the page. A paragraph
   is taken for Colette's only when it is, word for word, one that they drafted. Anything else in the first person is the author's.

@@ -6,7 +6,7 @@ Keep a development journal, with help from an AI editor.
 
 colette is an R package with a Shiny application for a journal kept as Markdown
 files in a Git repository. It collects your GitHub activity, draws graphs of
-it, helps you write a page per day and a review per month, and publishes them.
+it with [rhythm](https://tada.science/rhythm/), helps you write a page per day and a review per month, and publishes them.
 
 Colette is also who helps you write: an AI technical editor who can interview you about
 a day or a month and suggest a draft. You decide what goes in. Everything else works without AI.

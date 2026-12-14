@@ -37,4 +37,6 @@ does not support a story.
 - Open with the point of the day: what it was about, not a list of events.
 - Group by what belongs together.
 - Record what happened, and link to the detail rather than copying it.
+- Let the graph show when things happened, and write what it cannot show. A dark ribbon is many events, not much work,
+  and a gap is not a day off.
 - End with what is open.

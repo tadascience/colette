@@ -140,7 +140,7 @@ scaffold_month <- function(journal, month, gathered = gather_month(journal, mont
   text
 }
 
-graph_alt <- function(month) paste("Repositories with journal entries in", period_title(month))
+graph_alt <- function(month) paste("GitHub activity by repository in", period_title(month))
 
 # Adds to the page of a month the line of each entry that it has no link to yet. The lines that it has stay as they are.
 complete_days <- function(journal, month, text) {
