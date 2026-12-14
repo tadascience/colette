@@ -2,10 +2,13 @@
 % Please edit documentation in R/plot.R
 \name{plot_activity}
 \alias{plot_activity}
+\alias{plot_day}
 \alias{write_activity_graph}
-\title{Draw the activity graph of a month}
+\title{Draw the activity of a month or of a day}
 \usage{
 plot_activity(journal, month)
+
+plot_day(journal, date)
 
 write_activity_graph(journal, month)
 }
@@ -13,23 +16,24 @@ write_activity_graph(journal, month)
 \item{journal}{A \code{\link[=journal]{journal()}}, or its path.}
 
 \item{month}{A month (\code{"2026-12"}).}
+
+\item{date}{A day.}
 }
 \value{
-\code{plot_activity()} returns a ggplot. \code{write_activity_graph()} returns the path written, relative to the journal, invisibly.
-Without an entry to draw or without counts, both raise an error of class \code{colette_no_activity}.
+\code{plot_activity()} and \code{plot_day()} return a ggplot. \code{write_activity_graph()} returns the path written, relative to the journal,
+invisibly. It is an error of class \code{colette_no_activity} when there is nothing to draw.
 }
 \description{
-\code{plot_activity()} draws a row per repository and a dot for each day with an entry about it. Ribbons join
-consecutive days.
+\code{plot_activity()} draws a month: a row per repository, and a dot for each day with activity. \code{plot_day()} draws a day from
+midnight to midnight, with a dot for each half hour. Ribbons join the dots, and are darker where there was more. They show when things
+reached GitHub, which is not how long anybody worked.
 }
 \details{
-The graph reads the entries: a repository is on it when an entry has a \verb{##} heading
-with its name and links to it. Entries with the line
-\verb{<!-- Omit from activity graphs -->} are skipped. \code{github-events.csv} says until
-when the activity is known, see \code{\link[=refresh_activity]{refresh_activity()}}.
+A month is drawn from the activity files of the journal, so it can be drawn on any computer. It counts pull requests opened and merged, issues
+opened and closed, and commits. A day needs the activity that was collected on this computer, see \code{\link[=refresh_activity]{refresh_activity()}}.
 
-\code{write_activity_graph()} saves it as \code{activity.png} in the directory of the month. \code{\link[=publish_journal]{publish_journal()}} does it for the months that changed.
-}
-\seealso{
-\code{\link[=plot_day]{plot_day()}} for a day.
+\code{write_activity_graph()} saves a month as \code{activity.png} in its directory. \code{\link[=publish_journal]{publish_journal()}} does it for the months that changed.
+
+The graph of a day shows somebody's hours. It stays in the application, unless \code{colette.yml} has \code{graphs: {days: true}}: then
+\code{\link[=publish_journal]{publish_journal()}} also saves it next to each entry that it publishes, as \verb{2026-12-11.png}, and the website shows it.
 }

@@ -157,10 +157,12 @@ data_image <- function(file, alt) {
 # A graph for the screen only. NULL when there is nothing to draw.
 graph_view <- function(journal, period, compact = FALSE) {
   if (parse_period(period)$kind == "month") {
-    file <- tryCatch(draw_month(journal, period), colette_no_activity = function(e) NULL)
-    if (!is.null(file)) data_image(file, graph_alt(period))
-  } else if (!is.null(day_timeline(journal, period))) {
-    data_image(draw_day(journal, period, compact), paste("Activity during", period_title(period), "by repository and hour"))
+    plot <- tryCatch(plot_activity(journal, period), colette_no_activity = function(e) NULL)
+    if (!is.null(plot)) data_image(graph_image(plot), graph_alt(period))
+  } else if (nrow(day <- day_activity(journal, period))) {
+    plot <- plot_day(journal, period)
+    file <- if (compact) compact_image(plot, length(unique(day$repo))) else graph_image(plot)
+    data_image(file, paste("Activity during", period_title(period), "by repository and hour"))
   }
 }
 
@@ -182,10 +184,10 @@ next_actions <- function(stage, has_ai, busy, written) {
 
 day_view <- function(journal, date, graph, actions) {
   activity <- read_activity(journal, date)
-  day <- day_timeline(journal, date)
+  day <- day_activity(journal, date)
   htmltools::tagList(
     graph,
-    if (!is.null(day)) htmltools::p(class = "totals text-secondary text-center", day_totals(day))
+    if (nrow(day)) htmltools::p(class = "totals text-secondary text-center", day_totals(day))
     else if (!is.null(activity)) htmltools::p(class = "text-secondary", "Nothing on GitHub that day. There may still be something to tell."),
     actions,
     if (!is.null(activity) && nrow(activity)) activity_list(activity)

@@ -95,7 +95,7 @@ test_that("it publishes from the journal's branch only", {
 test_that("the graph of a month is drawn again, and a year's page is left alone", {
   j <- local_journal(git = TRUE)
   remote <- local_remote(j)
-  refresh_activity(j, day, fake_github())
+  refresh_activity(j, day, fake_github(prs = list(gh_item("ada/engine", 1, "Gears", "2026-12-10T09:00:00Z"))))
   write_page(j, day, entry())
   writeLines("# 2026", file.path(j$root, "2026/index.md"))
   result <- publish(j)

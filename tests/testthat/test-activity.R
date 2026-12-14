@@ -44,7 +44,7 @@ test_that("writing the journal is not activity", {
   expect_equal(collect_activity(j, "2026-12-10", api = github)$repo, "lab/belts")
   expect_equal(read_activity(j, "2026-12-10")$repo, "lab/belts")
   expect_equal(gather_month(j, "2026-12")$repos$repo, "lab/belts")
-  expect_equal(entry_repos(j, list_entries(j))$repo, "lab/belts")
+  expect_equal(as.character(month_rhythm(j, "2026-12")$rows$activity), "lab/belts")
 })
 
 test_that("an issue closed by somebody else is not the author's", {
@@ -141,4 +141,30 @@ test_that("collecting says how far it is, and never goes back", {
   expect_false(is.unsorted(done))
   expect_true(all(done >= 0 & done < 1))
   expect_true(all(c("Issues closed", "Who closed issue 3 of 3", "Commits", "Issues opened") %in% text))
+})
+
+test_that("activity that may be incomplete is known", {
+  j <- local_journal()
+  today <- journal_today(j)
+  collected <- function(date, time) Sys.setFileTime(activity_file(j, date), as.POSIXct(paste(date, time), tz = "Europe/Paris"))
+  expect_match(activity_gap(j, "2026-12-10"), "not been collected")
+  expect_match(activity_gap(j, "2026-12"), "not been collected")
+  expect_null(activity_gap(j, format(today + 1)))
+  refresh_activity(j, "2026-12-10", fake_github())
+  # It was collected today, long after that day.
+  if (today > as.Date("2026-12-10")) expect_null(activity_gap(j, "2026-12-10"))
+  collected("2026-12-10", "18:05:00")
+  expect_equal(activity_gap(j, "2026-12-10"), "The activity of 10 December 2026 was collected at 18:05, before the day was over.")
+  expect_match(activity_gap(j, "2026-12"), if (today > as.Date("2026-12-10")) "stops at 10 December 2026" else "18:05")
+  # Before the files start: there is nothing to complete.
+  expect_null(activity_gap(j, "2026-11"))
+  # A month that is over, and that another computer collected.
+  other <- local_journal()
+  refresh_activity(other, "2026-11-30", fake_github())
+  unlink(activity_file(other, "2026-11-30"))
+  expect_null(activity_gap(other, "2026-11"))
+  refresh_activity(other, today, fake_github())
+  expect_null(activity_gap(other, month_of(today)))
+  later <- Sys.time() + 121 * 60
+  expect_match(activity_gap(other, month_of(today), later), "of today was collected at [0-9:]{5}, before")
 })

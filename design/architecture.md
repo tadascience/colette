@@ -72,7 +72,7 @@ Git runs through the `git` command: it follows the user's own credentials, signi
 R/config.R journal.R period.R     settings, pages
 R/visibility.R                    public or private
 R/github.R activity.R             collection, counts, CSV files
-R/plot.R plot-day.R               graphs
+R/plot.R                          graphs, drawn with rhythm
 R/checks.R scaffold.R month.R     checks, and first versions of pages, without AI
 R/git.R publish.R website.R       publication
 R/persona.R ai.R ai-tools.R       the persona and the models

@@ -28,7 +28,9 @@ shared_defaults <- function() {
       other = "#98A2AD",
       line = "#315CB2",
       # past, past alternate (weekends), future, future alternate
-      bands = c("#E9EFF5", "#F4F7FA", "#F8FAFC", "#FCFDFE")
+      bands = c("#E9EFF5", "#F4F7FA", "#F8FAFC", "#FCFDFE"),
+      # Whether the graph of a day, which shows its hours, is published with the entry.
+      days = FALSE
     ),
     publish = list(remote = "origin", branch = "main")
   )
@@ -135,6 +137,9 @@ read_shared_config <- function(path) {
   config$graphs$bands <- as.character(unlist(config$graphs$bands))
   if (length(config$graphs$bands) != 4L) {
     cli::cli_abort("{.file {path}}: {.field graphs.bands} must have four colours.")
+  }
+  if (!rlang::is_bool(config$graphs$days)) {
+    cli::cli_abort("{.file {path}}: {.field graphs.days} must be {.val true} or {.val false}.")
   }
   for (ws in config$graphs$workstreams) {
     if (is.null(ws$name) || is.null(ws$colour) || is.null(ws$repos)) {

@@ -15,7 +15,8 @@ publish_plan <- function(journal) {
   files <- git_changes(journal$root)
   # The files that colette writes, and not a copy of one next to it.
   written <- "^[0-9]{4}/(([0-9]{2}/)?github-events[.]csv|github-events-by-repo[.]csv|[0-9]{2}/activity[.]png)$"
-  files$publish <- grepl(written, files$path) |
+  day_graph <- "^([0-9]{4})/([0-9]{2})/\\1-\\2-[0-9]{2}[.]png$"
+  files$publish <- grepl(written, files$path) | (journal$config$graphs$days & grepl(day_graph, files$path)) |
     !vapply(files$path, function(path) is.null(path_period(path)), logical(1))
   files <- files[order(!files$publish, files$path), ]
   rownames(files) <- NULL
@@ -55,7 +56,7 @@ path_period <- function(path) {
 #' The steps run in an order that cannot lose work:
 #'
 #' 1. Check the pages for what must never be published.
-#' 2. Draw the graphs of the months that changed. One that cannot be drawn is reported, and does not stop the words.
+#' 2. Draw the graphs of the months that changed, and of the days if `colette.yml` has `graphs: {days: true}`. One that cannot be drawn is reported, and does not stop the words.
 #' 3. Commit the files, and only them.
 #' 4. Fetch. If the branch moved, replay the local commits on top of it. A conflict is undone, and
 #'    the commit stays as it was.

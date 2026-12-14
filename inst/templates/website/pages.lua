@@ -193,7 +193,7 @@ if #days > 0 then
   if read(graph) then
     local name = calendar.name(month.month)
     local target = overview(month.folder)
-    local image = "![](" .. graph .. '){fig-alt="Repositories with journal entries in ' .. name .. '"}'
+    local image = "![](" .. graph .. '){fig-alt="GitHub activity by repository in ' .. name .. '"}'
     put("## " .. name .. ", by repository", target and "[" .. image .. "](" .. target .. ")" or image)
   end
 

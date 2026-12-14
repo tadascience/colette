@@ -266,7 +266,9 @@ test_that("a month goes through the same steps, and back to its day", {
   the_day <- format(journal_today(j))
   month <- month_of(the_day)
   write_page(j, the_day, entry(the_day))
-  shiny::testServer(app_server(j, author(), fake_github()), {
+  github <- fake_github(prs = list(gh_item("ada/engine", 1, "Gears", paste0(the_day, "T00:30:00Z"))))
+  refresh_activity(j, the_day, github)
+  shiny::testServer(app_server(j, author(), github), {
     session$setInputs(go = month)
     settle(session, state)
     expect_equal(state$step, "look")

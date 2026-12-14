@@ -136,7 +136,8 @@ graphs:
   workstreams:                 # colours of the graphs
     - name: Engines
       colour: "#036853"
-      repos: [ada/engine]
+      repos: [ada/engine]      # or ada/*
+  days: false                  # true: publish the graph of each day, which shows your hours
 editorial:
   voice: first                 # drafts say "I merged...". Or named: "Ada merged..."
   conventions: [AGENTS.md]     # given to Colette with every draft

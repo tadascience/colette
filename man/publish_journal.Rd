@@ -47,7 +47,7 @@ person who publishes has read what they publish, and Git keeps every version.
 The steps run in an order that cannot lose work:
 \enumerate{
 \item Check the pages for what must never be published.
-\item Draw the graphs of the months that changed. One that cannot be drawn is reported, and does not stop the words.
+\item Draw the graphs of the months that changed, and of the days if \code{colette.yml} has \code{graphs: {days: true}}. One that cannot be drawn is reported, and does not stop the words.
 \item Commit the files, and only them.
 \item Fetch. If the branch moved, replay the local commits on top of it. A conflict is undone, and
 the commit stays as it was.
