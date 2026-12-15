@@ -44,6 +44,18 @@ test_that("a day is told by repository and half hour", {
   expect_error(plot_day(j, "2026-12-12"), class = "colette_no_activity")
 })
 
+test_that("a day is drawn from 06:00 to 22:00, unless there was activity outside", {
+  # In Paris, the busy day goes from 09:05 to 23:30.
+  j <- busy_day()
+  expect_equal(day_hours(day_rhythm(j, day)), c(6, 24))
+  plot <- plot_day(j, day)
+  expect_equal(plot$coordinates$limits$x, c(12.5, 48.5))
+  expect_equal(day_hours(list(dots = data.frame(at = c(20, 30)))), c(6, 22))
+  # 05:30 and 22:00, in the half hours 12 and 45.
+  expect_equal(day_hours(list(dots = data.frame(at = c(12, 45)))), c(5, 23))
+  expect_equal(day_hours(list(dots = data.frame(at = integer()))), c(6, 22))
+})
+
 test_that("a day collected before its end is known until then", {
   j <- busy_day()
   collected <- as.POSIXct(paste(day, "23:45"), tz = "Europe/Paris")
