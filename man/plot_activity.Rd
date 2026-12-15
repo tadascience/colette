@@ -25,7 +25,8 @@ invisibly. It is an error of class \code{colette_no_activity} when there is noth
 }
 \description{
 \code{plot_activity()} draws a month: a row per repository, and a dot for each day with activity. \code{plot_day()} draws a day from
-midnight to midnight, with a dot for each half hour. Ribbons join the dots, and are darker where there was more. They show when things
+06:00 to 22:00, or from the whole hours around the first and last half hours with activity when they are outside that, with a dot for each
+half hour. Ribbons join the dots, and are darker where there was more. They show when things
 reached GitHub, which is not how long anybody worked.
 }
 \details{

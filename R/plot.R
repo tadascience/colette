@@ -5,7 +5,8 @@
 #' Draw the activity of a month or of a day
 #'
 #' `plot_activity()` draws a month: a row per repository, and a dot for each day with activity. `plot_day()` draws a day from
-#' midnight to midnight, with a dot for each half hour. Ribbons join the dots, and are darker where there was more. They show when things
+#' 06:00 to 22:00, or from the whole hours around the first and last half hours with activity when they are outside that, with a dot for each
+#' half hour. Ribbons join the dots, and are darker where there was more. They show when things
 #' reached GitHub, which is not how long anybody worked.
 #'
 #' A month is drawn from the activity files of the journal, so it can be drawn on any computer. It counts pull requests opened and merged, issues
@@ -31,7 +32,24 @@ plot_activity <- function(journal, month) {
 #' @export
 plot_day <- function(journal, date) {
   journal <- journal(journal)
-  draw_rhythm(journal, day_rhythm(journal, date))
+  rhythm <- day_rhythm(journal, date)
+  plot <- draw_rhythm(journal, rhythm)
+  # Zoomed in by the coordinates rather than by the scale: the background of rhythm is drawn by its own coordinates, and the
+  # scale's axis drops the hours that are out of view.
+  # A copy, as ggplot2 makes when it adds coordinates: a ggproto object made from rhythm's would call itself when drawn.
+  coordinates <- rlang::env_clone(plot$coordinates)
+  class(coordinates) <- class(plot$coordinates)
+  coordinates$limits <- list(x = 2 * day_hours(rhythm) + 0.5, y = NULL)
+  plot$coordinates <- coordinates
+  plot
+}
+
+# The hours a day is drawn between: most days, from 06:00 to 22:00, and wider when there was activity outside them.
+day_hours <- function(rhythm, usual = c(6, 22)) {
+  # The half hour at position `at` starts at (at - 1) / 2 hours.
+  at <- rhythm$dots$at
+  if (!length(at)) return(usual)
+  c(min(usual[1], floor((min(at) - 1) / 2)), max(usual[2], ceiling(max(at) / 2)))
 }
 
 #' @rdname plot_activity
