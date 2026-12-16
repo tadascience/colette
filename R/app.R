@@ -219,7 +219,11 @@ app_server <- function(journal, ai, api, connect = model_ai) {
     save <- function() {
       tryCatch({
         page <- write_page(journal, state$period, state$text, state$page$hash)
-        if (state$drafted) keep_drafted(journal, page$period)
+        if (state$drafted) {
+          keep_drafted(journal, page$period)
+          # The ad that Colette chose goes with the draft: kept when the page is.
+          take_pending_ad(journal, page$period)
+        }
         state$drafted <- FALSE
         state$page <- page
         # Only a final line break can differ: the text box does not need a new text for that.
@@ -438,6 +442,7 @@ app_server <- function(journal, ai, api, connect = model_ai) {
         # Straight into the editor when it replaces nothing. Otherwise the author compares, and decides.
         if (found$usable && identical(state$text, current) && !nzchar(narrative(journal, period, base))) {
           put_text(found$text, drafted = TRUE)
+          keep_pending_ad(journal, period, found$ad)
           tell("This is a draft: make it yours. Nothing is saved yet.", session = session)
         } else {
           state$draft <- found
@@ -465,6 +470,7 @@ app_server <- function(journal, ai, api, connect = model_ai) {
         cli::cli_abort("You changed the text since asking for this draft. Ask again, so that your changes are kept.")
       }
       put_text(draft$text, drafted = TRUE)
+      keep_pending_ad(journal, state$period, draft$ad)
     }))
 
     # ---- setting AI up ----

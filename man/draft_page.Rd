@@ -25,8 +25,8 @@ draft_page(
 }
 \value{
 A list: \code{text}, the whole page with the draft in it; \code{note}, what Colette says they did;
-\code{problems}, what \code{\link[=check_page]{check_page()}} found; and \code{usable}, \code{FALSE} when a problem is blocking, for
-example when the author's own words were changed.
+\code{ad}, the \code{id} of the ad that Colette chose, or \code{NULL}; \code{problems}, what \code{\link[=check_page]{check_page()}} found; and \code{usable}, \code{FALSE} when a problem
+is blocking, for example when the author's own words were changed.
 }
 \description{
 Colette drafts the part of a page that tells the story: the summary section of a day's entry, or the review that opens the page of a
@@ -37,4 +37,6 @@ A draft is a suggestion: it is checked, returned, and never written to the journ
 
 It is written from the activity, the interview when there is one, and what the page says already. The review of a month is
 written from its entries too.
+
+When the journal has ads, see \code{\link[=choose_ad]{choose_ad()}}, Colette also chooses the one that fits the page.
 }

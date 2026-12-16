@@ -327,3 +327,21 @@ test_that("a journal that becomes public while it is open stops the interview, a
     expect_equal(questions_asked(state$interview), 1L)
   })
 })
+
+test_that("the ad that Colette chose is kept with the draft, when the page is saved", {
+  j <- local_journal(list(ads = list(file = "ads.yml")))
+  writeLines(c("ads:", "  - id: engine", "    title: The engine"), file.path(j$root, "ads.yml"))
+  the_day <- format(journal_today(j))
+  ai <- custom_ai(function(system, prompt, fields) {
+    if ("text" %in% names(fields)) c(writes("Better."), list(ad = "engine")) else asks("Why?", if ("needed" %in% names(fields)) FALSE)
+  })
+  shiny::testServer(app_server(j, ai, fake_github()), {
+    settle(session, state)
+    session$setInputs(ask_draft = 1)
+    settle(session, state)
+    expect_match(state$text, "Better")
+    expect_null(yaml::read_yaml(file.path(j$root, "ads.yml"))$pages)
+    session$setInputs(save = 1)
+    expect_equal(yaml::read_yaml(file.path(j$root, "ads.yml"))$pages[[the_day]], "engine")
+  })
+})
