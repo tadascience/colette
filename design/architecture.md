@@ -50,6 +50,9 @@ resumed, or continued with another provider, behaves like a new one.
 
 The model writes one thing: the summary of a day, or the opening of a month. The rest of the page is made by software, so that counts, links and lists cannot be wrong.
 
+A journal whose website shows ads names their list as `ads.file` in `colette.yml`. The model then also names the ad that fits the page, from that list. The choice is
+written under `pages` in the same file when the page is saved, and only that line changes: the pages hold no ads, and a draft that is not kept chooses nothing.
+
 An interview has three questions, or four when the model says that one more is needed. The limit is in code.
 
 ## The application

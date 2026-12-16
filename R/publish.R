@@ -17,7 +17,8 @@ publish_plan <- function(journal) {
   written <- "^[0-9]{4}/(([0-9]{2}/)?github-events[.]csv|github-events-by-repo[.]csv|[0-9]{2}/activity[.]png)$"
   day_graph <- "^([0-9]{4})/([0-9]{2})/\\1-\\2-[0-9]{2}[.]png$"
   files$publish <- grepl(written, files$path) | (journal$config$graphs$days & grepl(day_graph, files$path)) |
-    !vapply(files$path, function(path) is.null(path_period(path)), logical(1))
+    !vapply(files$path, function(path) is.null(path_period(path)), logical(1)) |
+    files$path %in% journal$config$ads$file
   files <- files[order(!files$publish, files$path), ]
   rownames(files) <- NULL
 

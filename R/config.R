@@ -32,7 +32,9 @@ shared_defaults <- function() {
       # Whether the graph of a day, which shows its hours, is published with the entry.
       days = FALSE
     ),
-    publish = list(remote = "origin", branch = "main")
+    publish = list(remote = "origin", branch = "main"),
+    # A list of ads, for a journal whose website shows one on each page: Colette chooses one when drafting.
+    ads = list(file = NULL)
   )
 }
 
@@ -140,6 +142,10 @@ read_shared_config <- function(path) {
   }
   if (!rlang::is_bool(config$graphs$days)) {
     cli::cli_abort("{.file {path}}: {.field graphs.days} must be {.val true} or {.val false}.")
+  }
+  ads <- config$ads$file
+  if (!is.null(ads) && !(rlang::is_string(ads) && grepl("^[^/\\\\][^\\\\]*$", ads) && !grepl("(^|/)[.][.](/|$)", ads))) {
+    cli::cli_abort("{.file {path}}: {.field ads.file} must be a path inside the journal, such as {.val _website/ads.yml}.")
   }
   for (ws in config$graphs$workstreams) {
     if (is.null(ws$name) || is.null(ws$colour) || is.null(ws$repos)) {

@@ -345,6 +345,7 @@ draft_view <- function(draft, current) {
   htmltools::div(
     class = "border-bottom p-3 d-flex flex-column gap-2",
     htmltools::div(htmltools::strong("A draft by Colette"), " \u2014 ", draft$note),
+    if (!is.null(draft$ad)) htmltools::div(class = "small text-secondary", "The ad of the page: ", htmltools::code(draft$ad), ", kept when the page is saved."),
     if (nrow(problems)) htmltools::div(
       class = paste("alert mb-0", if (draft$usable) "alert-warning" else "alert-danger"),
       if (!draft$usable) htmltools::p("This draft cannot be used. Ask for another."),
