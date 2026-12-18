@@ -11,7 +11,8 @@ max_questions <- 4L
 #'
 #' An interview is a file on this computer, outside the journal: it is never committed, pushed or published. It has one use, the draft
 #' that follows, see [draft_page()]. Everything that is answered may be told in that draft, which the author reads and edits before
-#' anything is saved. An answer can be changed or removed at any time with `change_answer()`, and a question can be skipped.
+#' anything is saved. An answer can be changed or removed at any time with `change_answer()`, and a question can be skipped. When it is
+#' over, `one_more_question()` asks Colette for another one, past the three or four.
 #'
 #' The questions and the answers are sent to the AI provider.
 #'
@@ -23,7 +24,8 @@ max_questions <- 4L
 #' @param text The answer. An empty one skips the question, and in `change_answer()` removes what was said.
 #' @param turn Which of the `turns` to change.
 #' @param again Start over when there is an interview already. The one before is kept next to it, and is not used any more.
-#' @return An interview: a list with `period`, `turns` and `finished`. `read_interview()` returns `NULL` when there is none.
+#' @return An interview: a list with `period`, `turns`, `finished`, and `wanted` when more questions were asked for. `read_interview()`
+#'   returns `NULL` when there is none.
 #' @name interview
 NULL
 
@@ -85,7 +87,18 @@ give_answer <- function(journal, interview, text = "") {
   if (!waiting_for_answer(interview)) cli::cli_abort("There is no question to answer.")
   # With the day it was given, which may be long after the one it is about.
   interview$turns <- c(interview$turns, list(list(speaker = "author", text = trimws(text), on = format(journal_today(journal)))))
-  interview$finished <- questions_asked(interview) >= max_questions
+  interview$finished <- questions_asked(interview) >= max(max_questions, interview$wanted %||% 0L)
+  save_interview(journal, interview)
+}
+
+#' @rdname interview
+#' @export
+one_more_question <- function(journal, interview) {
+  journal <- journal(journal)
+  if (!interview$finished) cli::cli_abort("The interview is not over: answer its question first.")
+  # How many questions there will be, once this one is asked: the interview ends again after its answer.
+  interview$wanted <- questions_asked(interview) + 1L
+  interview$finished <- FALSE
   save_interview(journal, interview)
 }
 
@@ -124,7 +137,9 @@ question_request <- function(journal, interview, api = gh::gh) {
   p <- parse_period(interview$period)
   daily <- p$kind == "day"
   asked <- questions_asked(interview)
-  optional <- asked >= min_questions
+  # A question that the author asked for is asked: whether one is needed is for the model to say only about the fourth.
+  asked_for <- asked < (interview$wanted %||% 0L)
+  optional <- asked >= min_questions && !asked_for
   today <- journal_today(journal)
   ago <- as.integer(today - p$last)
   author <- journal$config$author$name
@@ -137,7 +152,8 @@ question_request <- function(journal, interview, api = gh::gh) {
     sprintf("- Today is %s.", format(today)),
     if (ago > 0) sprintf("- They look back at a %s that ended %d day%s ago. Keep apart what they knew or decided then and what they learned since: when an answer mixes them, ask.", if (daily) "day" else "month", ago, if (ago == 1) "" else "s"),
     if (!daily && ago <= 0) "- The month is not over yet.",
-    sprintf("- You ask %d questions, and a %dth only when an answer calls for it. Choose the ones that matter most.", min_questions, max_questions),
+    if (asked_for) "- They asked you for one more question, after the others: ask about what matters most that is still not said."
+    else sprintf("- You ask %d questions, and a %dth only when an answer calls for it. Choose the ones that matter most.", min_questions, max_questions),
     "- Ask for what GitHub cannot tell: why, what was decided and against what, what they discovered, what was difficult, what they learned, what they see differently now.",
     "- Each question is about something particular, in the material or in an answer. Follow an answer when it leads somewhere.",
     if (!daily) "- Look for what runs through the month rather than at single days: themes that come back, milestones, decisions that changed the course, lessons. Ask them to step back.",
@@ -154,7 +170,8 @@ question_request <- function(journal, interview, api = gh::gh) {
   prompt <- paste(c(
     if (daily) day_briefing(journal, p) else month_briefing(journal, p),
     material("The conversation so far", transcript(journal, interview)),
-    if (optional) sprintf("Is a %dth question needed?", max_questions) else sprintf("Ask question %d of %d.", asked + 1L, min_questions)
+    if (asked_for) sprintf("Ask question %d, the one more they asked for.", asked + 1L)
+    else if (optional) sprintf("Is a %dth question needed?", max_questions) else sprintf("Ask question %d of %d.", asked + 1L, min_questions)
   ), collapse = "\n")
   list(system = system, prompt = prompt, fields = c(question = "string", if (optional) c(needed = "boolean")))
 }

@@ -6,6 +6,7 @@
 \alias{read_interview}
 \alias{ask_question}
 \alias{give_answer}
+\alias{one_more_question}
 \alias{change_answer}
 \alias{end_interview}
 \title{Interview the author about a day or a month}
@@ -17,6 +18,8 @@ read_interview(journal, period)
 ask_question(journal, interview, ai = ai_provider(journal), api = gh::gh)
 
 give_answer(journal, interview, text = "")
+
+one_more_question(journal, interview)
 
 change_answer(journal, interview, turn, text)
 
@@ -40,7 +43,8 @@ end_interview(journal, interview)
 \item{turn}{Which of the \code{turns} to change.}
 }
 \value{
-An interview: a list with \code{period}, \code{turns} and \code{finished}. \code{read_interview()} returns \code{NULL} when there is none.
+An interview: a list with \code{period}, \code{turns}, \code{finished}, and \code{wanted} when more questions were asked for. \code{read_interview()}
+returns \code{NULL} when there is none.
 }
 \description{
 Colette reads the activity and the journal, and asks three or four questions about what they do not say: why, what was decided, what was
@@ -50,7 +54,8 @@ another day and continued by another model.
 \details{
 An interview is a file on this computer, outside the journal: it is never committed, pushed or published. It has one use, the draft
 that follows, see \code{\link[=draft_page]{draft_page()}}. Everything that is answered may be told in that draft, which the author reads and edits before
-anything is saved. An answer can be changed or removed at any time with \code{change_answer()}, and a question can be skipped.
+anything is saved. An answer can be changed or removed at any time with \code{change_answer()}, and a question can be skipped. When it is
+over, \code{one_more_question()} asks Colette for another one, past the three or four.
 
 The questions and the answers are sent to the AI provider.
 }

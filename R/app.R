@@ -382,9 +382,18 @@ app_server <- function(journal, ai, api, connect = model_ai) {
       if (nzchar(state$busy)) cli::cli_abort("Wait for Colette to finish.")
     }
     stage <- shiny::reactive(interview_stage(state$interview))
+    # What the interview looks like: not the words of the answers, which are changed in their boxes. Drawn again for those, it would
+    # take the keyboard from the box being typed in, and what was typed with it.
+    # A reactiveVal, because it tells only of a value that is not the same.
+    talk_shape <- shiny::reactiveVal()
+    shiny::observe({
+      interview <- state$interview
+      talk_shape(list(interview$period, length(interview$turns), interview$finished, length(answers_of(interview)) > 0))
+    })
     output$talk <- shiny::renderUI({
       if (!has_days()) return()
-      interview <- state$interview
+      talk_shape()
+      interview <- shiny::isolate(state$interview)
       talk_view(interview, !is.null(ai()), state$busy, typed[[typing(interview)]] %||% "")
     })
     # What is being typed, so that it is found again after a look at another day.
@@ -411,6 +420,10 @@ app_server <- function(journal, ai, api, connect = model_ai) {
     }
     shiny::observeEvent(input$interview_start, report(start(!is.null(state$interview))))
     shiny::observeEvent(input$interview_again, report(start(TRUE)))
+    shiny::observeEvent(input$interview_more, report({
+      ready()
+      go_on(one_more_question(journal, state$interview))
+    }))
     shiny::observeEvent(input$interview_continue, report({
       ready()
       go_on(state$interview)
@@ -430,7 +443,6 @@ app_server <- function(journal, ai, api, connect = model_ai) {
       if (waiting_for_answer(interview)) interview <- give_answer(journal, interview, input$answer %||% "")
       go_on(end_interview(journal, interview))
     }))
-    shiny::observeEvent(input$show_answers, shiny::showModal(answers_dialog(state$interview)))
     shiny::observeEvent(input$change_answer, report({
       # A reply on its way is added to the interview as it was when it left.
       if (nzchar(state$busy)) cli::cli_abort("Wait for Colette to finish, then change your answer.")

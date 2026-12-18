@@ -40,6 +40,26 @@ test_that("an interview ends with its fourth answer, without asking a model", {
   expect_error(question_request(j, iv), "finished")
 })
 
+test_that("one more question is asked when asked for, and the interview ends again after its answer", {
+  j <- local_journal()
+  ai <- custom_ai(function(...) asks("And then?", TRUE))
+  iv <- start_interview(j, day)
+  for (i in 1:4) iv <- give_answer(j, ask_question(j, iv, ai), "Yes.")
+  expect_true(iv$finished)
+  expect_error(one_more_question(j, start_interview(j, "2026-12-11")), "not over")
+  iv <- one_more_question(j, iv)
+  expect_false(iv$finished)
+  expect_equal(read_interview(j, day)$wanted, 5L)
+  request <- question_request(j, iv)
+  # Asked for: the model asks it, and is not asked whether it is needed.
+  expect_equal(names(request$fields), "question")
+  expect_match(request$prompt, "Ask question 5, the one more they asked for.", fixed = TRUE)
+  expect_match(request$system, "asked you for one more question", fixed = TRUE)
+  iv <- give_answer(j, ask_question(j, iv, ai), "Still yes.")
+  expect_true(iv$finished)
+  expect_equal(questions_asked(iv), 5L)
+})
+
 test_that("questions are about what GitHub does not say, and never general", {
   j <- with_activity(local_journal())
   system <- question_request(j, start_interview(j, day))$system

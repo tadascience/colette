@@ -180,7 +180,15 @@ test_that("an interview leads to the draft, and one that was left is found where
     expect_equal(state$step, "write")
     # Back on the overview, what was said is there to read.
     expect_match(output$talk$html, "Because.", fixed = TRUE)
-    expect_match(output$talk$html, "Change your answers", fixed = TRUE)
+    expect_match(output$talk$html, 'data-turn="2"', fixed = TRUE)
+    # The last question first.
+    expect_lt(regexpr("So.", output$talk$html, fixed = TRUE), regexpr("Because.", output$talk$html, fixed = TRUE))
+    expect_match(output$talk$html, "One more question", fixed = TRUE)
+    # Changed in its box, an answer is kept, and the interview is not drawn again under the person typing.
+    drawn <- output$talk$html
+    session$setInputs(change_answer = list(turn = 4L, text = "So it goes."))
+    expect_equal(answers(j, the_day)[2], "So it goes.")
+    expect_identical(output$talk$html, drawn)
     expect_match(state$text, "Better.", fixed = TRUE)
     expect_null(state$draft)
     expect_false(read_page(j, the_day)$exists)
@@ -383,4 +391,15 @@ test_that("the Publish button says what waits to be published", {
   html <- as.character(publish_button(pending_publication(plan), "btn-sm"))
   expect_match(html, "badge", fixed = TRUE)
   expect_match(html, 'title="2 files to publish, 1 commit not pushed"', fixed = TRUE)
+})
+
+test_that("what was said stays in sight while Colette thinks, to read only", {
+  interview <- list(period = "2026-12-10", finished = FALSE, turns = list(
+    list(speaker = "colette", text = "Why gears?"), list(speaker = "author", text = "They were loose.", on = "2026-12-10")
+  ))
+  html <- as.character(talk_view(interview, TRUE, "Colette is thinking\u2026"))
+  expect_match(html, "Colette is thinking", fixed = TRUE)
+  expect_match(html, "They were loose.", fixed = TRUE)
+  expect_match(html, "readonly", fixed = TRUE)
+  expect_no_match(as.character(talk_view(interview, TRUE, "")), "readonly", fixed = TRUE)
 })

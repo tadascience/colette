@@ -53,8 +53,8 @@
 .colette-graph img { max-width: 100%; }
 .colette-asks { display: flex; gap: 1.1rem; max-width: 64rem; margin: 1rem auto; }
 .colette-asks > img { flex: 0 0 auto; }
-.colette-asks .question { font-size: clamp(1.35rem, 3vh, 2rem); line-height: 1.35; white-space: pre-wrap; max-height: 34vh; overflow: auto; }
-.colette-asks textarea.form-control { font-size: clamp(1.1rem, 2.3vh, 1.5rem); line-height: 1.45; }
+.colette-asks .question { font-size: clamp(1.1rem, 2.2vh, 1.4rem); line-height: 1.35; white-space: pre-wrap; max-height: 34vh; overflow: auto; }
+.colette-asks textarea.form-control { font-size: clamp(1rem, 1.8vh, 1.15rem); line-height: 1.45; }
 .colette-asks textarea { resize: vertical; max-height: 45vh; }
 @media (max-width: 575px) { .colette-asks > img { display: none; } }
 .colette-step { max-width: 72rem; margin: 0 auto; }
@@ -66,8 +66,9 @@
 .colette-overview { display: grid; grid-template-columns: minmax(0, 3fr) minmax(20rem, 2fr); gap: 2rem; align-items: start; }
 .colette-overview-talk { position: sticky; top: 0; }
 .colette-overview-talk .colette-asks { margin-top: 0; }
-.colette-conversation dt { font-weight: 600; margin-top: .9rem; }
-.colette-conversation dd { white-space: pre-wrap; margin: .2rem 0 0; }
+/* Answers to read again and touch up: the size of text, not of the box one answers in. */
+.colette-asks .colette-conversation textarea.form-control { font-size: .95rem; line-height: 1.5; }
+.colette-conversation textarea[readonly] { background: var(--bs-tertiary-bg); }
 /* Under the words of the interview, past Colette's picture (56px and the gap). */
 .colette-overview-talk .colette-next { justify-content: flex-start; margin: .5rem 0 0 calc(56px + 1.1rem); }
 @media (max-width: 575px) { .colette-overview-talk .colette-next { margin-left: 0; } }

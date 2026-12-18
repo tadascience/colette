@@ -235,9 +235,10 @@ graph_view <- function(journal, period) {
   }
 }
 
-# Under the interview: the page can always be written without it.
+# Under the interview: a page can be started without it. One that is written is opened with Write, at the top.
 write_link <- function(stage, has_ai, busy, written) {
-  label <- if (written) "Open the page" else if (has_ai && stage == "none") "Write without an interview" else "Write the page"
+  if (written) return()
+  label <- if (has_ai && stage == "none") "Write without an interview" else "Write the page"
   htmltools::div(class = "colette-next", shiny::actionButton(
     "start_writing", label, class = if (has_ai) "btn-link" else "btn-primary btn-lg", disabled = busy
   ))
@@ -338,12 +339,12 @@ interview_stage <- function(interview) {
 
 # `typed` is an answer that was started and not sent.
 talk_view <- function(interview, has_ai, busy, typed = "") {
-  if (nzchar(busy)) return(from_colette(htmltools::p(class = "question text-secondary", role = "status", busy)))
+  # What was said stays in sight while Colette thinks, to read only: a change made then would be refused.
+  if (nzchar(busy)) return(from_colette(htmltools::p(class = "question text-secondary", role = "status", busy), said_view(interview, readonly = TRUE)))
   if (!has_ai) return(from_colette(
     htmltools::p(class = "question", "I can interview you about your work, and draft from what you say. It needs AI."),
     shiny::actionButton("setup_ai_here", "Set up AI", class = "btn-primary")
   ))
-  answers <- if (length(answers_of(interview))) shiny::actionButton("show_answers", "Your answers", class = "btn-link btn-sm")
   row <- function(...) htmltools::div(class = "d-flex gap-2 align-items-center flex-wrap", ...)
   stage <- interview_stage(interview)
   if (stage == "none") return(from_colette(
@@ -351,26 +352,27 @@ talk_view <- function(interview, has_ai, busy, typed = "") {
     row(shiny::actionButton("interview_start", "Start the interview", class = "btn-primary btn-lg")),
     htmltools::p(class = "text-secondary small mt-3", "Everything you answer may be told in the draft. The interview itself stays on this computer, and is never published.")
   ))
-  # What was said is in sight, for drafting from it or not: changing it is one click away.
+  # What was said is in sight, and changed where it is, before drafting from it or not.
   if (stage == "done") return(from_colette(
     htmltools::p(class = "question", "You answered my questions."),
     row(
       shiny::actionButton("draft_again", "Draft from your answers", class = "btn-primary"),
-      shiny::actionButton("show_answers", "Change your answers", class = "btn-link btn-sm"),
-      shiny::actionButton("interview_again", "Start over", class = "btn-link btn-sm")
+      shiny::actionButton("interview_more", "One more question"),
+      shiny::actionButton("interview_again", "Start over")
     ),
-    conversation_view(interview)
+    said_view(interview)
   ))
   if (!waiting_for_answer(interview)) return(from_colette(
     # The last request failed, or the interview was left there.
     htmltools::p(class = "question", "What you said is kept. Shall we go on?"),
     row(
       shiny::actionButton("interview_continue", "Continue", class = "btn-primary"),
-      shiny::actionButton("interview_end", "Draft now"), answers
-    )
+      shiny::actionButton("interview_end", "Draft now")
+    ),
+    said_view(interview)
   ))
   from_colette(
-    htmltools::div(class = "colette-legend", sprintf("Question %d of %s", questions_asked(interview), if (questions_asked(interview) > min_questions) max_questions else min_questions)),
+    htmltools::div(class = "colette-legend", sprintf("Question %d of %s", questions_asked(interview), max(interview$wanted %||% 0L, if (questions_asked(interview) > min_questions) max_questions else min_questions))),
     htmltools::p(class = "question", interview$turns[[length(interview$turns)]]$text),
     htmltools::tagAppendAttributes(
       shiny::textAreaInput("answer", NULL, typed, rows = 5, width = "100%"),
@@ -379,35 +381,27 @@ talk_view <- function(interview, has_ai, busy, typed = "") {
     row(
       shiny::actionButton("interview_answer", "Answer", class = "btn-primary", title = "Ctrl+Enter, or Cmd+Enter"),
       shiny::actionButton("interview_skip", "Skip this one"),
-      shiny::actionButton("interview_end", "Draft now", class = "btn-link btn-sm", title = "What you typed is kept"), answers
-    )
+      shiny::actionButton("interview_end", "Draft now", class = "btn-link btn-sm", title = "What you typed is kept")
+    ),
+    said_view(interview)
   )
 }
 
-# The conversation as it was, to read.
-conversation_view <- function(interview) {
-  htmltools::tags$dl(
-    class = "colette-conversation mt-3",
-    lapply(interview$turns, function(turn) {
-      if (turn$speaker == "colette") return(htmltools::tags$dt(turn$text))
-      if (nzchar(trimws(turn$text))) htmltools::tags$dd(turn$text) else htmltools::tags$dd(class = "text-secondary", "Skipped")
-    })
-  )
-}
-
-# The whole conversation. An answer is changed where it is.
-answers_dialog <- function(interview) {
-  shiny::modalDialog(
-    title = "Your answers", size = "l", easyClose = TRUE, footer = shiny::modalButton("Close"),
-    htmltools::p(class = "text-secondary small", "Change them here, or empty one to take it back. The next draft follows what is left."),
-    lapply(seq_along(interview$turns), function(i) {
-      turn <- interview$turns[[i]]
-      if (turn$speaker == "colette") return(htmltools::p(class = "mb-1", htmltools::strong(turn$text)))
+# The questions that were answered or skipped, the last one first, each with its answer in a box. A change is kept when one leaves the box.
+said_view <- function(interview, readonly = FALSE) {
+  turns <- interview$turns
+  answered <- Filter(function(i) turns[[i]]$speaker != "colette" && i > 1L, seq_along(turns))
+  if (!length(answered)) return()
+  htmltools::div(
+    class = "colette-conversation mt-4",
+    htmltools::p(class = "colette-legend", if (readonly) "What you said." else "What you said. Change an answer where it is, or empty it to take it back."),
+    lapply(rev(answered), function(i) htmltools::tagList(
+      htmltools::p(class = "mb-1", htmltools::strong(turns[[i - 1L]]$text)),
       htmltools::tags$textarea(
-        class = "form-control mb-3", `aria-label` = "Answer", rows = 3, placeholder = "Skipped",
-        onchange = sprintf("Shiny.setInputValue('change_answer', {turn: %d, text: this.value}, {priority: 'event'})", i), turn$text
+        class = "form-control mb-3", `aria-label` = "Answer", rows = 3, placeholder = "Skipped", `data-turn` = i, readonly = if (readonly) NA,
+        onchange = sprintf("Shiny.setInputValue('change_answer', {turn: %d, text: this.value}, {priority: 'event'})", i), turns[[i]]$text
       )
-    })
+    ))
   )
 }
 
