@@ -44,6 +44,16 @@ test_that("a day goes from GitHub to publication", {
     "(() => { const box = document.getElementById('%s').getBoundingClientRect(); return box.height > 0 && box.top >= 0 && box.bottom <= window.innerHeight; })()", id
   ))
 
+  # A first visit starts with the tour. Each scene shows next to what it tells about, and the last one ends it.
+  n <- length(colette_tour())
+  for (i in seq_len(n)) {
+    app$wait_for_js(sprintf("trailer.showing('tour', %d) === true", i))
+    app$run_js("document.querySelector('.driver-popover-next-btn').click()")
+  }
+  app$wait_for_js("trailer.state('tour').active === false")
+  app$wait_for_idle()
+  expect_equal(app$get_value(input = "tour_ended"), "done")
+
   # Today, and what happened, without being asked.
   app$wait_for_js("document.querySelector('#look img') !== null")
   app$wait_for_idle()

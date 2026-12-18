@@ -473,6 +473,15 @@ app_server <- function(journal, ai, api, connect = model_ai) {
       keep_pending_ad(journal, state$period, draft$ad)
     }))
 
+    # ---- the tour ----
+
+    # Once to a person: done or closed, it is not offered again. *Tour* opens it again.
+    if (!file.exists(toured_path())) trailer::start_tour("tour", session = session)
+    shiny::observeEvent(input$tour_ended, {
+      dir.create(dirname(toured_path()), recursive = TRUE, showWarnings = FALSE, mode = "0700")
+      write_text(toured_path(), "")
+    })
+
     # ---- setting AI up ----
 
     trying <- shiny::reactiveVal(FALSE)

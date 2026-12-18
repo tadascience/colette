@@ -12,6 +12,7 @@ app_ui <- function(journal) {
     lang = "en",
     theme = bslib::bs_theme(version = 5, primary = "#a64e76"),
     fillable = TRUE,
+    trailer::use_tour(colette_tour()),
     htmltools::tags$head(
       htmltools::tags$link(rel = "stylesheet", href = "colette/colette.css"),
       htmltools::tags$link(rel = "icon", type = "image/svg+xml", href = "colette/colette.svg"),
@@ -35,7 +36,8 @@ brand_bar <- function(journal) {
     class = "colette-brand",
     htmltools::img(src = "colette/colette.svg", alt = "", width = 40, height = 40),
     htmltools::span(class = "name", "colette"),
-    htmltools::span(class = "journal", shiny::uiOutput("journal_name", inline = TRUE))
+    htmltools::span(class = "journal", shiny::uiOutput("journal_name", inline = TRUE)),
+    tour_button()
   )
 }
 
