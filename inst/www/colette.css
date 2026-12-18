@@ -2,7 +2,12 @@
 .colette-brand .name { font-size: 1.3rem; font-weight: 700; }
 .colette-brand a { color: var(--bs-primary); text-decoration: none; }
 .colette-brand a:hover { text-decoration: underline; }
+/* A narrow window puts what does not fit on a second line, and no label is broken. */
+.colette-brand { flex-wrap: wrap; row-gap: .4rem; }
+.colette-brand > *, .colette-brand .btn, .colette-brand [role=status] { white-space: nowrap; }
+.colette-brand .colette-page-bar { display: flex; align-items: center; gap: .5rem; margin-left: 1.5rem; }
 .colette-brand .journal { margin-left: auto; font-size: .85rem; }
+.colette-brand .colette-ai { font-size: .85rem; color: var(--bs-secondary-color); padding-left: .6rem; border-left: 1px solid var(--bs-border-color); }
 .colette-visibility { margin-left: .35rem; font-size: .75rem; font-weight: 400; color: #03523f; }
 .bslib-page-title { flex: 1 1 auto; }
 .colette-calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }

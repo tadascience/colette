@@ -179,11 +179,10 @@ app_server <- function(journal, ai, api, connect = model_ai) {
       htmltools::div(
         class = "d-flex gap-2 align-items-center flex-wrap",
         period_nav(state$period, state$day, today()),
-        htmltools::h1(class = "h4 mb-0 me-auto", period_title(state$period)),
-        step_nav(state$step),
-        shiny::uiOutput("page_actions", inline = TRUE)
+        htmltools::h1(class = "h4 mb-0 me-auto", period_title(state$period))
       )
     })
+    output$steps <- shiny::renderUI(step_nav(state$step))
     output$page_actions <- shiny::renderUI({
       state$files
       published <- published_page(journal, state$period)
@@ -488,8 +487,8 @@ app_server <- function(journal, ai, api, connect = model_ai) {
     failure <- shiny::reactiveVal(NULL)
     output$ai_status <- shiny::renderUI({
       name <- ai()$name
-      htmltools::div(
-        class = "colette-legend",
+      htmltools::span(
+        class = "colette-ai",
         if (is.null(name)) "Without AI \u00b7 " else paste0("AI: ", name, " \u00b7 "),
         shiny::actionLink("setup_ai", if (is.null(name)) "Set up" else "Change")
       )

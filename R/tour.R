@@ -36,7 +36,7 @@ colette_tour <- function() {
     trailer::scene(
       "With or without AI",
       "Interviews and drafts need AI, and the rest does not. Set it up here when you want. It is asked only when you click.",
-      at = "ai_status", side = "right"
+      at = "ai_status", side = "bottom"
     )
 }
 

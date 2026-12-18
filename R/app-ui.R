@@ -18,7 +18,7 @@ app_ui <- function(journal) {
       htmltools::tags$link(rel = "icon", type = "image/svg+xml", href = "colette/colette.svg"),
       htmltools::tags$script(src = "colette/interview.js")
     ),
-    sidebar = bslib::sidebar(width = 290, shiny::uiOutput("calendar"), shiny::uiOutput("pending"), shiny::uiOutput("ai_status")),
+    sidebar = bslib::sidebar(width = 290, shiny::uiOutput("calendar"), shiny::uiOutput("pending")),
     shiny::uiOutput("exposed"),
     shiny::uiOutput("page_header"),
     bslib::navset_hidden(
@@ -36,7 +36,11 @@ brand_bar <- function(journal) {
     class = "colette-brand",
     htmltools::img(src = "colette/colette.svg", alt = "", width = 40, height = 40),
     htmltools::span(class = "name", "colette"),
+    # The steps and what can be done with the page stay at the top, as long as the step below is.
+    htmltools::span(class = "colette-page-bar", shiny::uiOutput("steps", inline = TRUE), shiny::uiOutput("page_actions", inline = TRUE)),
     htmltools::span(class = "journal", shiny::uiOutput("journal_name", inline = TRUE)),
+    # In sight from every step: whether a model can be asked, and which one.
+    shiny::uiOutput("ai_status", inline = TRUE),
     tour_button()
   )
 }
