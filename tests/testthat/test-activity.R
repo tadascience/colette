@@ -168,3 +168,40 @@ test_that("activity that may be incomplete is known", {
   later <- Sys.time() + 121 * 60
   expect_match(activity_gap(other, month_of(today), later), "of today was collected at [0-9:]{5}, before")
 })
+
+# What gh::gh() raises when GitHub refuses a request.
+github_refusal <- function(status, headers = list(), message = "You have exceeded a secondary rate limit.") {
+  rlang::error_cnd(
+    c("github_error", paste0("http_error_", status)),
+    message = paste0("GitHub API error (", status, "): ", message), response_headers = headers
+  )
+}
+
+test_that("GitHub asking to wait is said briefly, and it is not asked again until then", {
+  withr::defer(rm(list = ls(github_pause), envir = github_pause))
+  asked <- 0
+  refusing <- function(...) {
+    asked <<- asked + 1
+    stop(github_refusal(403, list(`retry-after` = "120", `x-ratelimit-remaining` = "4000")))
+  }
+  e <- expect_error(collect_activity(local_journal(), day, api = refusing), class = "colette_github_pause")
+  expect_match(conditionMessage(e), "asked too much")
+  expect_no_match(conditionMessage(e), "Terms of Service")
+  expect_equal(asked, 1)
+  expect_gt(as.numeric(github_pause$until - Sys.time(), units = "secs"), 100)
+  expect_error(collect_activity(local_journal(), day, api = api()), class = "colette_github_pause")
+  expect_equal(asked, 1)
+  github_pause$until <- Sys.time() - 1
+  expect_s3_class(collect_activity(local_journal(), day, api = api()), "data.frame")
+})
+
+test_that("the time to wait comes from GitHub, or is a minute", {
+  expect_equal(github_wait(github_refusal(403, list(`retry-after` = "30"))), 30)
+  reset <- as.character(round(unclass(Sys.time())) + 300)
+  expect_equal(github_wait(github_refusal(403, list(`x-ratelimit-remaining` = "0", `x-ratelimit-reset` = reset))), 300, tolerance = 2)
+  expect_equal(github_wait(github_refusal(403)), 60)
+  expect_equal(github_wait(github_refusal(429, message = "Too many")), 60)
+  expect_null(github_wait(github_refusal(403, message = "Resource not accessible")))
+  expect_null(github_wait(github_refusal(404, message = "Not Found")))
+  expect_null(github_wait(simpleError("offline")))
+})
