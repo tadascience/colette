@@ -402,4 +402,6 @@ test_that("what was said stays in sight while Colette thinks, to read only", {
   expect_match(html, "They were loose.", fixed = TRUE)
   expect_match(html, "readonly", fixed = TRUE)
   expect_no_match(as.character(talk_view(interview, TRUE, "")), "readonly", fixed = TRUE)
+  interview$turns <- c(interview$turns, list(list(speaker = "colette", text = "What next?"), list(speaker = "author", text = "", on = "2026-12-10")))
+  expect_no_match(as.character(talk_view(interview, TRUE, "")), "What next?", fixed = TRUE)
 })

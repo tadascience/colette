@@ -126,7 +126,7 @@ transcript <- function(journal, interview) {
   paste(vapply(interview$turns, function(turn) {
     if (turn$speaker == "colette") return(paste0("**Colette:** ", turn$text))
     when <- if (turn$on > last) paste0(" (said on ", turn$on, ", looking back)")
-    sprintf("**%s**%s: %s", journal$config$author$short_name, when %||% "", if (nzchar(turn$text)) turn$text else "(skipped)")
+    sprintf("**%s**%s: %s", journal$config$author$short_name, when %||% "", if (nzchar(turn$text)) turn$text else "(skipped: leave this subject alone)")
   }, ""), collapse = "\n\n")
 }
 
@@ -159,7 +159,7 @@ question_request <- function(journal, interview, api = gh::gh) {
     if (!daily) "- Look for what runs through the month rather than at single days: themes that come back, milestones, decisions that changed the course, lessons. Ask them to step back.",
     "- Never ask for what the material already says: what they did, how many, when. Do not recite it.",
     "- Never ask a general question, such as whether they want to add something, to elaborate, or whether you missed anything. They add what they want when they edit.",
-    "- A skipped question is not to be asked again in other words.",
+    "- A skipped question closes its subject: they do not want to talk about it. Never come back to it, neither in other words nor from another angle; ask about something else.",
     "- Never say what they think or intend unless they said it. When you offer a reading of your own, say that it is yours.",
     "- One question at a time, in one to three short sentences of plain text. They see it alone on the screen: it must be clear by itself.",
     "- Write in English unless they write in another language: then follow theirs. Do not guess a language from a name.",

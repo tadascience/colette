@@ -16,8 +16,10 @@ test_that("an interview is saved after each turn, and resumed from its file", {
   expect_match(ai$seen$requests[[2]]$prompt, "**Ada** (said on", fixed = TRUE)
   expect_match(ai$seen$requests[[2]]$prompt, "They were loose.", fixed = TRUE)
   expect_match(ai$seen$requests[[2]]$prompt, "Gears", fixed = TRUE)
-  # Skipped, which is not an answer.
+  # Skipped, which is not an answer, and closes its subject.
   iv <- ask_question(j, give_answer(j, iv), ai)
+  expect_match(ai$seen$requests[[3]]$prompt, "(skipped: leave this subject alone)", fixed = TRUE)
+  expect_match(ai$seen$requests[[3]]$system, "Never come back to it, neither in other words nor from another angle", fixed = TRUE)
   iv <- give_answer(j, iv, "Belts.")
   expect_false(iv$finished)
   expect_equal(answers(j, day), c("They were loose.", "Belts."))

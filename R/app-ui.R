@@ -387,10 +387,11 @@ talk_view <- function(interview, has_ai, busy, typed = "") {
   )
 }
 
-# The questions that were answered or skipped, the last one first, each with its answer in a box. A change is kept when one leaves the box.
+# The questions that were answered, the last one first, each with its answer in a box. A change is kept when one leaves the box. A question
+# that was skipped is not shown: there is nothing of the author's in it.
 said_view <- function(interview, readonly = FALSE) {
   turns <- interview$turns
-  answered <- Filter(function(i) turns[[i]]$speaker != "colette" && i > 1L, seq_along(turns))
+  answered <- Filter(function(i) turns[[i]]$speaker != "colette" && i > 1L && nzchar(trimws(turns[[i]]$text)), seq_along(turns))
   if (!length(answered)) return()
   htmltools::div(
     class = "colette-conversation mt-4",
