@@ -18,9 +18,8 @@ app_ui <- function(journal) {
       htmltools::tags$link(rel = "icon", type = "image/svg+xml", href = "colette/colette.svg"),
       htmltools::tags$script(src = "colette/interview.js")
     ),
-    sidebar = bslib::sidebar(width = 290, shiny::uiOutput("calendar"), shiny::uiOutput("pending"), shiny::uiOutput("ai_status")),
+    sidebar = bslib::sidebar(width = 290, shiny::uiOutput("calendar"), shiny::uiOutput("pending")),
     shiny::uiOutput("exposed"),
-    shiny::uiOutput("page_header"),
     bslib::navset_hidden(
       id = "step",
       bslib::nav_panel_hidden("look", scrolling(shiny::uiOutput("notice"), shiny::uiOutput("look"))),
@@ -36,8 +35,18 @@ brand_bar <- function(journal) {
     class = "colette-brand",
     htmltools::img(src = "colette/colette.svg", alt = "", width = 40, height = 40),
     htmltools::span(class = "name", "colette"),
-    htmltools::span(class = "journal", shiny::uiOutput("journal_name", inline = TRUE)),
-    tour_button()
+    # The page, its steps and what can be done with it stay at the top, as long as the step below is.
+    htmltools::span(
+      class = "colette-page-bar",
+      shiny::uiOutput("page_header", inline = TRUE), shiny::uiOutput("steps", inline = TRUE), shiny::uiOutput("page_actions", inline = TRUE)
+    ),
+    htmltools::span(
+      class = "colette-about",
+      htmltools::span(class = "journal", shiny::uiOutput("journal_name", inline = TRUE)),
+      # In sight from every step: whether a model can be asked, and which one.
+      shiny::uiOutput("ai_status", inline = TRUE),
+      tour_button()
+    )
   )
 }
 
@@ -77,6 +86,8 @@ value_button <- function(input, value, label, ...) {
 }
 
 calendar_ui <- function(month, selected, entries, unsaved, today) {
+  # A month's page is about the month: its days would choose nothing on it.
+  if (parse_period(selected)$kind == "month") return(year_ui(month, selected, entries, unsaved, today))
   p <- parse_period(month)
   days <- seq(p$first, p$last, by = "day")
   blank <- (as.POSIXlt(p$first)$wday + 6L) %% 7L
@@ -109,6 +120,34 @@ calendar_ui <- function(month, selected, entries, unsaved, today) {
       cells
     ),
     htmltools::div(class = "colette-legend mt-2", "Shaded: has an entry. Dot: not saved.")
+  )
+}
+
+# The months of the year that `month` is in. `entries` are the months that have a page.
+year_ui <- function(month, selected, entries, unsaved, today) {
+  year <- substr(month, 1, 4)
+  this_month <- month_of(today)
+  cells <- lapply(sprintf("%s-%02d", year, 1:12), function(m) {
+    is_entry <- m %in% entries
+    value_button(
+      "go", m, month.abb[as.integer(substr(m, 6, 7))],
+      class = paste(c(
+        if (is_entry) "entry", if (m == this_month) "today", if (m == selected) "selected", if (m %in% unsaved) "unsaved"
+      ), collapse = " "),
+      disabled = if (m > this_month) NA,
+      `aria-current` = if (m == selected) "date",
+      `aria-label` = paste0(period_title(m), if (is_entry) ", has a page", if (m %in% unsaved) ", not saved")
+    )
+  })
+  htmltools::tagList(
+    htmltools::div(
+      class = "colette-month mb-2",
+      value_button("month", sprintf("%d-%s", as.integer(year) - 1L, substr(month, 6, 7)), "\u2039", class = "btn btn-sm btn-light", `aria-label` = "Previous year"),
+      htmltools::span(class = "title", year),
+      value_button("month", sprintf("%d-%s", as.integer(year) + 1L, substr(month, 6, 7)), "\u203a", class = "btn btn-sm btn-light", `aria-label` = "Next year")
+    ),
+    htmltools::div(class = "colette-calendar months", cells),
+    htmltools::div(class = "colette-legend mt-2", "Shaded: has a page. Dot: not saved.")
   )
 }
 

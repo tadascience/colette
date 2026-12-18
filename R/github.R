@@ -5,7 +5,49 @@
 
 # Journals and their activity are on github.com, also for somebody whose GITHUB_API_URL names another server: there, the same owner/name may be
 # another repository.
-on_github <- function(api, ...) api(..., .api_url = "https://api.github.com")
+on_github <- function(api, ...) {
+  # GitHub says that asking again while it limits a client makes the limit last longer: until the time it gave, it is not asked.
+  if (!is.null(github_pause$until) && Sys.time() < github_pause$until) github_pause_abort()
+  tryCatch(
+    api(..., .api_url = "https://api.github.com"),
+    error = function(e) {
+      wait <- github_wait(e)
+      if (is.null(wait)) stop(e)
+      github_pause$until <- Sys.time() + wait
+      github_pause_abort()
+    }
+  )
+}
+
+github_pause <- new.env()
+
+# Seconds to wait when GitHub refuses because it was asked too much, or NULL for any other error. gh already waits for the hourly limit
+# when that is short; the secondary limit, for many requests in a short time, comes back here. Without a time from GitHub, its
+# documentation says to wait at least a minute.
+github_wait <- function(e) {
+  status <- c(http_error_403 = 403L, http_error_429 = 429L)[intersect(class(e), c("http_error_403", "http_error_429"))]
+  if (!length(status)) return(NULL)
+  heads <- e$response_headers
+  header <- function(name) {
+    value <- heads[[name]]
+    if (length(value)) suppressWarnings(as.numeric(value[[1]])) else NA_real_
+  }
+  after <- header("retry-after")
+  if (!is.na(after)) return(max(after, 1))
+  if (identical(as.character(heads[["x-ratelimit-remaining"]]), "0")) {
+    reset <- header("x-ratelimit-reset")
+    if (!is.na(reset)) return(max(reset - unclass(Sys.time()), 1))
+  }
+  if (status == 429L || grepl("rate limit", conditionMessage(e), ignore.case = TRUE)) 60 else NULL
+}
+
+# The time, and not GitHub's paragraph about its terms of service: that is all the author can act on.
+github_pause_abort <- function() {
+  cli::cli_abort(c(
+    "GitHub was asked too much in a short time, and asks to wait.",
+    i = "Try again after {format(github_pause$until, '%H:%M')}."
+  ), class = "colette_github_pause", call = NULL)
+}
 
 # Search results come 100 at a time, and never more than 1000.
 search_github <- function(what, query, api) {
