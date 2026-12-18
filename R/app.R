@@ -177,9 +177,9 @@ app_server <- function(journal, ai, api, connect = model_ai) {
     })
     output$page_header <- shiny::renderUI({
       htmltools::div(
-        class = "d-flex gap-2 align-items-center flex-wrap",
+        class = "d-flex gap-2 align-items-center",
         period_nav(state$period, state$day, today()),
-        htmltools::h1(class = "h4 mb-0 me-auto", period_title(state$period))
+        htmltools::h1(class = "colette-period mb-0", period_title(state$period))
       )
     })
     output$steps <- shiny::renderUI(step_nav(state$step))

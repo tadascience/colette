@@ -20,7 +20,6 @@ app_ui <- function(journal) {
     ),
     sidebar = bslib::sidebar(width = 290, shiny::uiOutput("calendar"), shiny::uiOutput("pending")),
     shiny::uiOutput("exposed"),
-    shiny::uiOutput("page_header"),
     bslib::navset_hidden(
       id = "step",
       bslib::nav_panel_hidden("look", scrolling(shiny::uiOutput("notice"), shiny::uiOutput("look"))),
@@ -36,12 +35,18 @@ brand_bar <- function(journal) {
     class = "colette-brand",
     htmltools::img(src = "colette/colette.svg", alt = "", width = 40, height = 40),
     htmltools::span(class = "name", "colette"),
-    # The steps and what can be done with the page stay at the top, as long as the step below is.
-    htmltools::span(class = "colette-page-bar", shiny::uiOutput("steps", inline = TRUE), shiny::uiOutput("page_actions", inline = TRUE)),
-    htmltools::span(class = "journal", shiny::uiOutput("journal_name", inline = TRUE)),
-    # In sight from every step: whether a model can be asked, and which one.
-    shiny::uiOutput("ai_status", inline = TRUE),
-    tour_button()
+    # The page, its steps and what can be done with it stay at the top, as long as the step below is.
+    htmltools::span(
+      class = "colette-page-bar",
+      shiny::uiOutput("page_header", inline = TRUE), shiny::uiOutput("steps", inline = TRUE), shiny::uiOutput("page_actions", inline = TRUE)
+    ),
+    htmltools::span(
+      class = "colette-about",
+      htmltools::span(class = "journal", shiny::uiOutput("journal_name", inline = TRUE)),
+      # In sight from every step: whether a model can be asked, and which one.
+      shiny::uiOutput("ai_status", inline = TRUE),
+      tour_button()
+    )
   )
 }
 
