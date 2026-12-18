@@ -40,6 +40,8 @@ To open it from a terminal, install the command once:
 install_command()
 ```
 
+The first time, a short tour shows what is where. *Tour*, at the top, opens it again.
+
 `colette ~/journal` opens that journal, and `colette` alone the one in the current directory, or else the one opened last time.
 
 Only the repositories in `repos` are read. The journal's own repository is left out: writing it is not part of what it tells.
