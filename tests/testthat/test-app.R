@@ -59,7 +59,7 @@ test_that("a day goes from GitHub to publication", {
   app$wait_for_idle()
   expect_equal(step(), "look")
   expect_match(app$get_text("#look"), "1 PR opened, in 1 repository.", fixed = TRUE)
-  expect_true(fits("open_interview"))
+  expect_true(fits("interview_start"))
 
   # Typed on another page, and left at once: the text is found again, and the file is as it was.
   go(yesterday)
@@ -82,7 +82,7 @@ test_that("a day goes from GitHub to publication", {
   expect_match(read_page(j, yesterday)$text, "tired")
 
   go(today)
-  app$click("open_interview")
+  app$click("interview_start")
   for (i in 1:3) {
     app$wait_for_js(sprintf("document.getElementById('talk').textContent.includes('Question %d?')", i))
     app$wait_for_idle()
@@ -161,9 +161,9 @@ test_that("an interview leads to the draft, and one that was left is found where
   the_day <- format(journal_today(j))
   shiny::testServer(app_server(j, author(), fake_github()), {
     settle(session, state)
-    session$setInputs(open_interview = 1)
+    session$setInputs(interview_start = 1)
     settle(session, state)
-    expect_equal(state$step, "talk")
+    expect_equal(state$step, "look")
     expect_match(output$talk$html, "Question 1 of 3", fixed = TRUE)
     session$setInputs(interview_answer = 1)
     expect_equal(questions_asked(state$interview), 1L)
@@ -171,13 +171,24 @@ test_that("an interview leads to the draft, and one that was left is found where
   })
   shiny::testServer(app_server(j, author(), fake_github()), {
     settle(session, state)
-    expect_equal(state$step, "talk")
+    expect_equal(state$step, "look")
     session$setInputs(answer = "Because.", interview_answer = 1)
     settle(session, state)
     session$setInputs(answer = "So.", interview_end = 1)
     settle(session, state)
     expect_equal(answers(j, the_day), c("Because.", "So."))
     expect_equal(state$step, "write")
+    # Back on the overview, what was said is there to read.
+    expect_match(output$talk$html, "Because.", fixed = TRUE)
+    expect_match(output$talk$html, 'data-turn="2"', fixed = TRUE)
+    # The last question first.
+    expect_lt(regexpr("So.", output$talk$html, fixed = TRUE), regexpr("Because.", output$talk$html, fixed = TRUE))
+    expect_match(output$talk$html, "One more question", fixed = TRUE)
+    # Changed in its box, an answer is kept, and the interview is not drawn again under the person typing.
+    drawn <- output$talk$html
+    session$setInputs(change_answer = list(turn = 4L, text = "So it goes."))
+    expect_equal(answers(j, the_day)[2], "So it goes.")
+    expect_identical(output$talk$html, drawn)
     expect_match(state$text, "Better.", fixed = TRUE)
     expect_null(state$draft)
     expect_false(read_page(j, the_day)$exists)
@@ -195,7 +206,7 @@ test_that("a model that fails loses nothing", {
   })
   shiny::testServer(app_server(j, ai, fake_github()), {
     settle(session, state)
-    session$setInputs(open_interview = 1)
+    session$setInputs(interview_start = 1)
     settle(session, state)
     expect_match(output$talk$html, "Shall we go on", fixed = TRUE)
     broken <<- FALSE
@@ -291,7 +302,7 @@ test_that("a month goes through the same steps, and back to its day", {
     expect_match(output$look$html, "Worked on the engine.", fixed = TRUE)
     expect_match(output$look$html, "data:image/png", fixed = TRUE)
     expect_match(output$page_header$html, the_day, fixed = TRUE)
-    session$setInputs(open_interview = 1)
+    session$setInputs(interview_start = 1)
     settle(session, state)
     session$setInputs(answer = "One idea.", interview_end = 1)
     settle(session, state)
@@ -326,7 +337,7 @@ test_that("a journal that becomes public while it is open stops the interview, a
   shiny::testServer(app_server(j, author(), api), {
     settle(session, state)
     open <<- TRUE
-    session$setInputs(open_interview = 1)
+    session$setInputs(interview_start = 1)
     settle(session, state)
     expect_equal(questions_asked(state$interview), 0L)
     expect_match(output$exposed$html, "whole history")
@@ -369,4 +380,28 @@ test_that("a month open shows the months of its year, and the days otherwise", {
   expect_equal(lengths(regmatches(later, gregexpr("disabled", later))), 12)
   days <- as.character(calendar_ui("2026-11", "2026-11-03", character(), character(), as.Date("2026-12-18")))
   expect_match(days, "Mo</span>", fixed = TRUE)
+})
+
+test_that("the Publish button says what waits to be published", {
+  expect_equal(pending_publication(NULL)$count, 0L)
+  plan <- list(files = data.frame(publish = c(TRUE, TRUE, FALSE)), commits = c("abc"))
+  expect_equal(pending_publication(plan), list(count = 3L, text = "2 files to publish, 1 commit not pushed"))
+  quiet <- pending_publication(list(files = data.frame(publish = FALSE), commits = character()))
+  expect_equal(quiet, list(count = 0L, text = "Nothing is waiting to be published."))
+  html <- as.character(publish_button(pending_publication(plan), "btn-sm"))
+  expect_match(html, "badge", fixed = TRUE)
+  expect_match(html, 'title="2 files to publish, 1 commit not pushed"', fixed = TRUE)
+})
+
+test_that("what was said stays in sight while Colette thinks, to read only", {
+  interview <- list(period = "2026-12-10", finished = FALSE, turns = list(
+    list(speaker = "colette", text = "Why gears?"), list(speaker = "author", text = "They were loose.", on = "2026-12-10")
+  ))
+  html <- as.character(talk_view(interview, TRUE, "Colette is thinking\u2026"))
+  expect_match(html, "Colette is thinking", fixed = TRUE)
+  expect_match(html, "They were loose.", fixed = TRUE)
+  expect_match(html, "readonly", fixed = TRUE)
+  expect_no_match(as.character(talk_view(interview, TRUE, "")), "readonly", fixed = TRUE)
+  interview$turns <- c(interview$turns, list(list(speaker = "colette", text = "What next?"), list(speaker = "author", text = "", on = "2026-12-10")))
+  expect_no_match(as.character(talk_view(interview, TRUE, "")), "What next?", fixed = TRUE)
 })

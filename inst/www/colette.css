@@ -10,9 +10,11 @@
 .colette-brand .journal { font-size: .85rem; }
 .colette-brand .colette-ai { font-size: .85rem; color: var(--bs-secondary-color); padding-left: .6rem; border-left: 1px solid var(--bs-border-color); }
 .colette-visibility { margin-left: .35rem; font-size: .75rem; font-weight: 400; color: #03523f; }
-.bslib-page-title { flex: 1 1 auto; }
+.colette-navbar { flex: 0 0 auto; border-bottom: 1px solid var(--bs-border-color); padding: .5rem 0; }
+.colette-main { flex: 1 1 0; min-height: 0; overflow: auto; padding: 1.5rem; }
 /* The warning about a journal that became public is most often empty: it then takes no gap. */
 #exposed:empty { display: none; }
+.colette-calendar-box { width: 16rem; }
 .colette-calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
 .colette-calendar.months { grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .colette-calendar.months button { aspect-ratio: auto; padding: .6rem 0; }
@@ -51,13 +53,24 @@
 .colette-graph img { max-width: 100%; }
 .colette-asks { display: flex; gap: 1.1rem; max-width: 64rem; margin: 1rem auto; }
 .colette-asks > img { flex: 0 0 auto; }
-.colette-asks .question { font-size: clamp(1.35rem, 3vh, 2rem); line-height: 1.35; white-space: pre-wrap; max-height: 34vh; overflow: auto; }
-.colette-asks textarea.form-control { font-size: clamp(1.1rem, 2.3vh, 1.5rem); line-height: 1.45; }
+.colette-asks .question { font-size: clamp(1.1rem, 2.2vh, 1.4rem); line-height: 1.35; white-space: pre-wrap; max-height: 34vh; overflow: auto; }
+.colette-asks textarea.form-control { font-size: clamp(1rem, 1.8vh, 1.15rem); line-height: 1.45; }
 .colette-asks textarea { resize: vertical; max-height: 45vh; }
 @media (max-width: 575px) { .colette-asks > img { display: none; } }
 .colette-step { max-width: 72rem; margin: 0 auto; }
 .colette-step .colette-graph { text-align: center; }
 /* Around the graph, there is the header and what to do next: it shrinks before they leave the screen. */
 .colette-step .colette-graph img { max-height: max(10rem, calc(100vh - 25rem)); }
-.colette-step .colette-strip img { max-height: 24vh; }
+/* Side by side when there is room for both; otherwise the interview follows the day. */
+.colette-step:has(.colette-overview) { max-width: none; }
+.colette-overview { display: grid; grid-template-columns: minmax(0, 3fr) minmax(20rem, 2fr); gap: 2rem; align-items: start; }
+.colette-overview-talk { position: sticky; top: 0; }
+.colette-overview-talk .colette-asks { margin-top: 0; }
+/* Answers to read again and touch up: the size of text, not of the box one answers in. */
+.colette-asks .colette-conversation textarea.form-control { font-size: .95rem; line-height: 1.5; }
+.colette-conversation textarea[readonly] { background: var(--bs-tertiary-bg); }
+/* Under the words of the interview, past Colette's picture (56px and the gap). */
+.colette-overview-talk .colette-next { justify-content: flex-start; margin: .5rem 0 0 calc(56px + 1.1rem); }
+@media (max-width: 575px) { .colette-overview-talk .colette-next { margin-left: 0; } }
+@media (max-width: 991px) { .colette-overview { grid-template-columns: minmax(0, 1fr); } .colette-overview-talk { position: static; } }
 .colette-next { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: center; margin: 1rem 0; }

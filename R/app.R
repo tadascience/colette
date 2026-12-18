@@ -148,7 +148,7 @@ app_server <- function(journal, ai, api, connect = model_ai) {
       state$month <- month_of(state$day)
       state$interview <- read_interview(journal, p$id)
       # Where this page was left.
-      open_step(if (interview_stage(state$interview) == "open") "talk" else if (nzchar(trimws(state$text))) "write" else "look")
+      open_step(if (interview_stage(state$interview) != "open" && nzchar(trimws(state$text))) "write" else "look")
       look()
     }
     # The day to go to from a month: the last one looked at, or else its last entry.
@@ -199,7 +199,7 @@ app_server <- function(journal, ai, api, connect = model_ai) {
         if (is_dirty()) shiny::actionButton("revert", "Discard", class = "btn-sm btn-link"),
         if (state$step == "write" && !is.null(ai())) shiny::actionButton("ask_draft", "Suggest a draft", class = "btn-sm", disabled = nzchar(state$busy)),
         if (is_dirty()) shiny::actionButton("save", "Save", class = "btn-sm"),
-        shiny::actionButton("publish", "Publish\u2026", class = if (state$step == "write") "btn-primary btn-sm" else "btn-sm")
+        publish_button(pending(), class = if (state$step == "write") "btn-primary btn-sm" else "btn-sm")
       )
     })
 
@@ -334,8 +334,18 @@ app_server <- function(journal, ai, api, connect = model_ai) {
     output$look <- shiny::renderUI({
       state$files
       view <- if (parse_period(state$period)$kind == "day") day_view else month_view
-      actions <- next_actions(stage(), !is.null(ai()), nzchar(state$busy) || !is.null(state$looking), state$page$exists || is_dirty())
-      view(journal, state$period, graph(), actions)
+      view(journal, state$period, graph())
+    })
+    # A month is reviewed from its days: without any, there is nothing to ask about, nor to write from.
+    has_days <- shiny::reactive({
+      state$files
+      p <- parse_period(state$period)
+      dates <- list_entries(journal)$date
+      p$kind == "day" || any(dates >= p$first & dates <= p$last)
+    })
+    output$write_link <- shiny::renderUI({
+      if (!has_days()) return()
+      write_link(stage(), !is.null(ai()), nzchar(state$busy) || !is.null(state$looking), state$page$exists || is_dirty())
     })
     output$exposed <- shiny::renderUI({
       state$files
@@ -372,14 +382,19 @@ app_server <- function(journal, ai, api, connect = model_ai) {
       if (nzchar(state$busy)) cli::cli_abort("Wait for Colette to finish.")
     }
     stage <- shiny::reactive(interview_stage(state$interview))
-    output$talk <- shiny::renderUI({
+    # What the interview looks like: not the words of the answers, which are changed in their boxes. Drawn again for those, it would
+    # take the keyboard from the box being typed in, and what was typed with it.
+    # A reactiveVal, because it tells only of a value that is not the same.
+    talk_shape <- shiny::reactiveVal()
+    shiny::observe({
       interview <- state$interview
-      talk_view(interview, !is.null(ai()), state$busy, typed[[typing(interview)]] %||% "")
+      talk_shape(list(interview$period, length(interview$turns), interview$finished, length(answers_of(interview)) > 0))
     })
-    # The day stays in sight of the questions.
-    output$talk_graph <- shiny::renderUI({
-      state$files
-      if (stage() == "open") htmltools::div(class = "colette-strip", graph_view(journal, state$period, compact = TRUE))
+    output$talk <- shiny::renderUI({
+      if (!has_days()) return()
+      talk_shape()
+      interview <- shiny::isolate(state$interview)
+      talk_view(interview, !is.null(ai()), state$busy, typed[[typing(interview)]] %||% "")
     })
     # What is being typed, so that it is found again after a look at another day.
     typed <- new.env()
@@ -400,12 +415,15 @@ app_server <- function(journal, ai, api, connect = model_ai) {
     }
     start <- function(again = FALSE) {
       ready()
-      open_step("talk")
+      open_step("look")
       go_on(start_interview(journal, state$period, again))
     }
-    shiny::observeEvent(input$open_interview, report(if (stage() == "none") start(!is.null(state$interview)) else open_step("talk")))
     shiny::observeEvent(input$interview_start, report(start(!is.null(state$interview))))
     shiny::observeEvent(input$interview_again, report(start(TRUE)))
+    shiny::observeEvent(input$interview_more, report({
+      ready()
+      go_on(one_more_question(journal, state$interview))
+    }))
     shiny::observeEvent(input$interview_continue, report({
       ready()
       go_on(state$interview)
@@ -425,7 +443,6 @@ app_server <- function(journal, ai, api, connect = model_ai) {
       if (waiting_for_answer(interview)) interview <- give_answer(journal, interview, input$answer %||% "")
       go_on(end_interview(journal, interview))
     }))
-    shiny::observeEvent(input$show_answers, shiny::showModal(answers_dialog(state$interview)))
     shiny::observeEvent(input$change_answer, report({
       # A reply on its way is added to the interview as it was when it left.
       if (nzchar(state$busy)) cli::cli_abort("Wait for Colette to finish, then change your answer.")
@@ -544,17 +561,10 @@ app_server <- function(journal, ai, api, connect = model_ai) {
 
     # ---- publication ----
 
-    output$pending <- shiny::renderUI({
+    # Asked of Git when files change, not at each key typed.
+    pending <- shiny::reactive({
       state$files
-      plan <- tryCatch(publish_plan(journal), error = function(e) NULL)
-      if (is.null(plan)) return(htmltools::p(class = "colette-legend", "Not a Git repository yet: nothing can be published."))
-      n <- sum(plan$files$publish)
-      commits <- length(stats::na.omit(plan$commits))
-      text <- c(
-        if (n) sprintf("%d file%s to publish", n, if (n == 1) "" else "s"),
-        if (commits) sprintf("%d commit%s not pushed", commits, if (commits == 1) "" else "s")
-      )
-      htmltools::p(class = "colette-legend", if (length(text)) paste(text, collapse = ", ") else if (anyNA(plan$commits)) "Never published from here." else "Nothing is waiting to be published.")
+      pending_publication(tryCatch(publish_plan(journal), error = function(e) NULL))
     })
     shown <- NULL  # the pages that the dialog named: the click is for these
     shiny::observeEvent(input$publish, report({

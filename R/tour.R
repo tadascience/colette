@@ -12,8 +12,8 @@ colette_tour <- function() {
     ) |>
     trailer::scene(
       "Choose a day",
-      "Each day has a page, and each month too. The shaded days are written.",
-      at = "calendar", side = "right"
+      "Each day has a page, and each month too. The calendar is here: the shaded days are written.",
+      at = "open_calendar"
     ) |>
     trailer::scene(
       "A day or a month",
@@ -21,9 +21,9 @@ colette_tour <- function() {
       at = "[aria-label=Period]"
     ) |>
     trailer::scene(
-      "Three steps",
+      "Two steps",
       paste(
-        "The overview shows what you did on GitHub, and the interview asks about what it does not say: why, what was hard,",
+        "The overview shows what you did on GitHub, and next to it the interview asks about what it does not say: why, what was hard,",
         "what comes next. Then you write the page, with a preview."
       ),
       at = "[aria-label=Steps]"
