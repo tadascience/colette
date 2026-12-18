@@ -49,8 +49,8 @@ test_that("a model is kept only when it answers, and can be dropped", {
   }, name)
   shiny::testServer(app_server(j, NULL, fake_github(), connect), {
     expect_match(output$ai_status$html, "Without AI")
-    expect_match(output$look$html, "Set up AI")
-    expect_no_match(output$look$html, "Start the interview")
+    expect_match(output$talk$html, "Set up AI")
+    expect_no_match(output$talk$html, "Start the interview")
     session$setInputs(ai_service = "openai", ai_model = "wrong", ai_connect = 1)
     wait(session, function() !is.null(failure()))
     expect_match(failure(), "no such model")
@@ -62,7 +62,7 @@ test_that("a model is kept only when it answers, and can be dropped", {
     session$flushReact()
     expect_equal(model(), "openai")
     expect_match(output$ai_status$html, "AI: openai", fixed = TRUE)
-    expect_match(output$look$html, "Start the interview")
+    expect_match(output$talk$html, "Start the interview")
 
     session$setInputs(ai_stop = 1)
     expect_match(output$ai_status$html, "Without AI")

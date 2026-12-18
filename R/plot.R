@@ -186,14 +186,6 @@ draw_rhythm <- function(journal, rhythm) {
   )
 }
 
-# For next to a question: low, without a legend, so that it stays readable when it is small.
-compact_image <- function(plot, rows) {
-  file <- tempfile(fileext = ".png")
-  plot <- plot + ggplot2::labs(caption = NULL) + ggplot2::theme(legend.position = "none", plot.margin = ggplot2::margin(2, 24, 2, 8))
-  ggplot2::ggsave(file, plot, width = 14, height = 0.4 + rows * 0.26, dpi = 170, bg = "white")
-  file
-}
-
 # The day in one sentence, under its graph.
 day_totals <- function(activity) {
   n <- function(type, one, many = paste0(one, "s")) {

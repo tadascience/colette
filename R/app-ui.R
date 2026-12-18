@@ -1,31 +1,41 @@
 # What is shown. There are two kinds of page, a day and a month, and both go through the same steps:
 #
-# - look: what happened;
-# - talk: the interview, one question at a time;
+# - look: what happened, and next to it the interview, one question at a time;
 # - write: the page, with a preview.
+#
+# There is no sidebar: everything that is not the page is in the bar at the top, and the calendar opens from it.
 
 app_ui <- function(journal) {
   shiny::addResourcePath("colette", system.file("www", package = "colette"))
-  bslib::page_sidebar(
-    title = brand_bar(journal),
-    window_title = paste(journal$config$title, "\u00b7 colette"),
+  bslib::page_fillable(
+    title = paste(journal$config$title, "\u00b7 colette"),
     lang = "en",
     theme = bslib::bs_theme(version = 5, primary = "#a64e76"),
-    fillable = TRUE,
+    padding = 0, gap = 0,
     trailer::use_tour(colette_tour()),
     htmltools::tags$head(
       htmltools::tags$link(rel = "stylesheet", href = "colette/colette.css"),
       htmltools::tags$link(rel = "icon", type = "image/svg+xml", href = "colette/colette.svg"),
       htmltools::tags$script(src = "colette/interview.js")
     ),
-    sidebar = bslib::sidebar(width = 290, shiny::uiOutput("calendar"), shiny::uiOutput("pending")),
-    shiny::uiOutput("exposed"),
-    bslib::navset_hidden(
-      id = "step",
-      bslib::nav_panel_hidden("look", scrolling(shiny::uiOutput("notice"), shiny::uiOutput("look"))),
-      bslib::nav_panel_hidden("talk", scrolling(shiny::uiOutput("talk_graph"), shiny::uiOutput("talk"))),
-      bslib::nav_panel_hidden("write", write_ui())
-    )
+    htmltools::div(class = "navbar navbar-static-top colette-navbar", htmltools::div(class = "container-fluid", brand_bar(journal))),
+    bslib::as_fill_carrier(htmltools::tags$main(
+      class = "bslib-page-main bslib-gap-spacing colette-main",
+      shiny::uiOutput("exposed"),
+      bslib::navset_hidden(
+        id = "step",
+        # What happened on the left, and what Colette asks about it on the right: the questions are answered with the day in sight.
+        bslib::nav_panel_hidden("look", scrolling(
+          shiny::uiOutput("notice"),
+          htmltools::div(
+            class = "colette-overview",
+            htmltools::div(class = "colette-overview-day", shiny::uiOutput("look")),
+            htmltools::div(class = "colette-overview-talk", shiny::uiOutput("talk"), shiny::uiOutput("write_link"))
+          )
+        )),
+        bslib::nav_panel_hidden("write", write_ui())
+      )
+    ))
   )
 }
 
@@ -151,6 +161,13 @@ year_ui <- function(month, selected, entries, unsaved, today) {
   )
 }
 
+calendar_icon <- function() {
+  htmltools::HTML(paste0(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">',
+    '<rect x="1.75" y="2.75" width="12.5" height="11.5" rx="1.5"/><path d="M1.75 6.25h12.5M5 1.25v3M11 1.25v3"/></svg>'
+  ))
+}
+
 # Day or month, and the one before or after. `day` is where to go back to.
 period_nav <- function(period, day, today) {
   kind <- parse_period(period)$kind
@@ -167,6 +184,17 @@ period_nav <- function(period, day, today) {
     htmltools::div(
       class = "btn-group",
       value_button("go", step_period(period, -1), "\u2039", class = "btn btn-sm btn-outline-secondary", `aria-label` = paste("Previous", kind)),
+      # The calendar opens over the page, from the date it changes, and leaves the width to the page. It stays open while one
+      # goes from month to month, and goes with the page that is chosen in it: this bar is drawn again.
+      htmltools::div(
+        class = "btn-group",
+        htmltools::tags$button(
+          id = "open_calendar", type = "button", class = "btn btn-sm btn-outline-secondary rounded-0", `aria-label` = "Calendar",
+          `data-bs-toggle` = "dropdown", `data-bs-auto-close` = "outside", `aria-expanded` = "false",
+          calendar_icon()
+        ),
+        htmltools::div(class = "dropdown-menu p-3 colette-calendar-box", shiny::uiOutput("calendar"))
+      ),
       value_button(
         "go", later, "\u203a", class = "btn btn-sm btn-outline-secondary", `aria-label` = paste("Next", kind),
         disabled = if (parse_period(later)$first > as.Date(today)) NA
@@ -176,7 +204,7 @@ period_nav <- function(period, day, today) {
 }
 
 step_nav <- function(step) {
-  steps <- c(look = "Overview", talk = "Interview", write = "Write")
+  steps <- c(look = "Overview", write = "Write")
   htmltools::div(
     class = "btn-group", role = "navigation", `aria-label` = "Steps",
     lapply(names(steps), function(s) value_button(
@@ -196,41 +224,32 @@ data_image <- function(file, alt) {
 }
 
 # A graph for the screen only. NULL when there is nothing to draw.
-graph_view <- function(journal, period, compact = FALSE) {
+graph_view <- function(journal, period) {
   if (parse_period(period)$kind == "month") {
     plot <- tryCatch(plot_activity(journal, period), colette_no_activity = function(e) NULL)
     if (!is.null(plot)) data_image(graph_image(plot), graph_alt(period))
   } else if (nrow(day <- day_activity(journal, period))) {
     plot <- plot_day(journal, period)
-    file <- if (compact) compact_image(plot, length(unique(day$repo))) else graph_image(plot)
+    file <- graph_image(plot)
     data_image(file, paste("Activity during", period_title(period), "by repository and hour"))
   }
 }
 
-# Under the overview: what to do next.
-next_actions <- function(stage, has_ai, busy, written) {
-  write <- function(class) shiny::actionButton(
-    "start_writing", if (written) "Open the page" else if (has_ai && stage == "none") "Write without an interview" else "Write the page", class = class, disabled = busy
-  )
-  talk <- if (has_ai && stage != "done") {
-    shiny::actionButton("open_interview", if (stage == "none") "Start the interview" else "Continue the interview", class = "btn-primary btn-lg", disabled = busy)
-  }
-  htmltools::div(
-    class = "colette-next",
-    talk, write(if (is.null(talk)) "btn-primary btn-lg" else "btn-link"),
-    if (stage == "none" && has_ai) htmltools::span(class = "text-secondary small", "Three or four questions, then a draft to edit."),
-    if (!has_ai) htmltools::span(class = "text-secondary small", "With AI, Colette can interview you and draft from it. ", shiny::actionLink("setup_ai_here", "Set up AI"))
-  )
+# Under the interview: the page can always be written without it.
+write_link <- function(stage, has_ai, busy, written) {
+  label <- if (written) "Open the page" else if (has_ai && stage == "none") "Write without an interview" else "Write the page"
+  htmltools::div(class = "colette-next", shiny::actionButton(
+    "start_writing", label, class = if (has_ai) "btn-link" else "btn-primary btn-lg", disabled = busy
+  ))
 }
 
-day_view <- function(journal, date, graph, actions) {
+day_view <- function(journal, date, graph) {
   activity <- read_activity(journal, date)
   day <- day_activity(journal, date)
   htmltools::tagList(
     graph,
     if (nrow(day)) htmltools::p(class = "totals text-secondary text-center", day_totals(day))
     else if (!is.null(activity)) htmltools::p(class = "text-secondary", "Nothing on GitHub that day. There may still be something to tell."),
-    actions,
     if (!is.null(activity) && nrow(activity)) activity_list(activity)
   )
 }
@@ -257,7 +276,7 @@ activity_list <- function(activity) {
   )
 }
 
-month_view <- function(journal, month, graph, actions) {
+month_view <- function(journal, month, graph) {
   gathered <- gather_month(journal, month)
   counts <- gathered$counts
   days <- gathered$days
@@ -268,8 +287,7 @@ month_view <- function(journal, month, graph, actions) {
       class = "totals text-secondary text-center",
       paste(counts[counted_types], c("PRs opened", "PRs merged", "issues opened", "issues closed"), collapse = " \u00b7 ")
     ),
-    if (any(days$exists)) actions
-    else htmltools::p(class = "text-secondary", "No day of this month has an entry yet: a review is written from them."),
+    if (!any(days$exists)) htmltools::p(class = "text-secondary", "No day of this month has an entry yet: a review is written from them."),
     if (nrow(days)) htmltools::div(class = "table-responsive mt-3", htmltools::tags$table(
       class = "table table-sm",
       htmltools::tags$tbody(lapply(seq_len(nrow(days)), function(i) {
@@ -333,12 +351,15 @@ talk_view <- function(interview, has_ai, busy, typed = "") {
     row(shiny::actionButton("interview_start", "Start the interview", class = "btn-primary btn-lg")),
     htmltools::p(class = "text-secondary small mt-3", "Everything you answer may be told in the draft. The interview itself stays on this computer, and is never published.")
   ))
+  # What was said is in sight, for drafting from it or not: changing it is one click away.
   if (stage == "done") return(from_colette(
     htmltools::p(class = "question", "You answered my questions."),
     row(
       shiny::actionButton("draft_again", "Draft from your answers", class = "btn-primary"),
-      answers, shiny::actionButton("interview_again", "Start over", class = "btn-link btn-sm")
-    )
+      shiny::actionButton("show_answers", "Change your answers", class = "btn-link btn-sm"),
+      shiny::actionButton("interview_again", "Start over", class = "btn-link btn-sm")
+    ),
+    conversation_view(interview)
   ))
   if (!waiting_for_answer(interview)) return(from_colette(
     # The last request failed, or the interview was left there.
@@ -360,6 +381,17 @@ talk_view <- function(interview, has_ai, busy, typed = "") {
       shiny::actionButton("interview_skip", "Skip this one"),
       shiny::actionButton("interview_end", "Draft now", class = "btn-link btn-sm", title = "What you typed is kept"), answers
     )
+  )
+}
+
+# The conversation as it was, to read.
+conversation_view <- function(interview) {
+  htmltools::tags$dl(
+    class = "colette-conversation mt-3",
+    lapply(interview$turns, function(turn) {
+      if (turn$speaker == "colette") return(htmltools::tags$dt(turn$text))
+      if (nzchar(trimws(turn$text))) htmltools::tags$dd(turn$text) else htmltools::tags$dd(class = "text-secondary", "Skipped")
+    })
   )
 }
 
@@ -428,6 +460,29 @@ diff_lines <- function(old, new) {
 # ---- publish ----
 
 # `unmarked`: the pages that do not say that the author edited them as they are now.
+# What is waiting to be published: how many files and commits, and the same in words.
+pending_publication <- function(plan) {
+  if (is.null(plan)) return(list(count = 0L, text = "Not a Git repository yet: nothing can be published."))
+  n <- sum(plan$files$publish)
+  commits <- length(stats::na.omit(plan$commits))
+  text <- c(
+    if (n) sprintf("%d file%s to publish", n, if (n == 1) "" else "s"),
+    if (commits) sprintf("%d commit%s not pushed", commits, if (commits == 1) "" else "s")
+  )
+  list(
+    count = as.integer(n + commits),
+    text = if (length(text)) paste(text, collapse = ", ") else if (anyNA(plan$commits)) "Never published from here." else "Nothing is waiting to be published."
+  )
+}
+
+publish_button <- function(pending, class) {
+  label <- htmltools::tagList(
+    "Publish\u2026",
+    if (pending$count) htmltools::span(class = "badge rounded-pill text-bg-warning ms-1", `aria-hidden` = "true", pending$count)
+  )
+  htmltools::tagAppendAttributes(shiny::actionButton("publish", label, class = class), title = pending$text, `aria-description` = pending$text)
+}
+
 publish_dialog <- function(journal, plan, unmarked) {
   files <- plan$files[plan$files$publish, ]
   others <- plan$files[!plan$files$publish, ]

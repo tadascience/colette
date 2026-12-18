@@ -57,8 +57,8 @@ An interview has three questions, or four when the model says that one more is n
 
 ## The application
 
-One page at a time, and three steps: overview, interview, write. The state of a page is read from its files: an unfinished interview opens on its question, a
-page with a text opens in the editor, any other on the overview.
+One page at a time, and two steps: the overview, with the day on the left and the interview about it on the right, then writing. The state of a page is read
+from its files: an unfinished interview opens on its question, a page with a text opens in the editor, any other on the overview.
 
 - **Text in the editor** is copied to the private data as it is typed, so a crash loses nothing.
 - **Saving** refuses when the file changed on disk since it was opened, and shows the difference.
