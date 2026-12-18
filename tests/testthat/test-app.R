@@ -355,3 +355,18 @@ test_that("the ad that Colette chose is kept with the draft, when the page is sa
     expect_equal(yaml::read_yaml(file.path(j$root, "ads.yml"))$pages[[the_day]], "engine")
   })
 })
+
+test_that("a month open shows the months of its year, and the days otherwise", {
+  html <- as.character(calendar_ui("2026-11", "2026-11", c("2026-10", "2026-11"), "2026-09", as.Date("2026-12-18")))
+  expect_match(html, "November 2026, has a page", fixed = TRUE)
+  expect_match(html, "September 2026, not saved", fixed = TRUE)
+  expect_match(html, "Next year", fixed = TRUE)
+  expect_match(html, "2025-11", fixed = TRUE)
+  expect_no_match(html, "Mo</span>", fixed = TRUE)
+  expect_match(html, 'aria-current="date"[^>]*>Nov<')
+  expect_equal(lengths(regmatches(html, gregexpr("disabled", html))), 0)
+  later <- as.character(calendar_ui("2027-01", "2027-01", character(), character(), as.Date("2026-12-18")))
+  expect_equal(lengths(regmatches(later, gregexpr("disabled", later))), 12)
+  days <- as.character(calendar_ui("2026-11", "2026-11-03", character(), character(), as.Date("2026-12-18")))
+  expect_match(days, "Mo</span>", fixed = TRUE)
+})

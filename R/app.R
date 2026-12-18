@@ -169,7 +169,13 @@ app_server <- function(journal, ai, api, connect = model_ai) {
       state$files
       unsaved_count()
       unsaved <- sub("[.]json$", "", list.files(file.path(journal$data, "unsaved")))
-      calendar_ui(state$month, state$period, format(list_entries(journal)$date), unsaved, today())
+      entries <- if (parse_period(state$period)$kind == "month") {
+        months <- list.files(journal$root, pattern = "^index[.]q?md$", recursive = TRUE)
+        sub("/", "-", dirname(months[grepl("^[0-9]{4}/[0-9]{2}$", dirname(months))]))
+      } else {
+        format(list_entries(journal)$date)
+      }
+      calendar_ui(state$month, state$period, entries, unsaved, today())
     })
     output$journal_name <- shiny::renderUI({
       state$files
@@ -185,12 +191,11 @@ app_server <- function(journal, ai, api, connect = model_ai) {
     output$steps <- shiny::renderUI(step_nav(state$step))
     output$page_actions <- shiny::renderUI({
       state$files
-      published <- published_page(journal, state$period)
-      status <- if (nzchar(state$busy)) state$busy else if (is_dirty()) "Not saved" else if (state$page$exists) "Saved"
+      # Only what needs attention: a page that is saved says nothing.
+      status <- if (nzchar(state$busy)) state$busy else if (is_dirty()) "Not saved"
       htmltools::div(
         class = "d-flex gap-2 align-items-center",
         htmltools::span(class = if (is_dirty()) "text-warning-emphasis" else "text-secondary", role = "status", status),
-        if (!is.null(published)) link_out(published, "Read it"),
         if (is_dirty()) shiny::actionButton("revert", "Discard", class = "btn-sm btn-link"),
         if (state$step == "write" && !is.null(ai())) shiny::actionButton("ask_draft", "Suggest a draft", class = "btn-sm", disabled = nzchar(state$busy)),
         if (is_dirty()) shiny::actionButton("save", "Save", class = "btn-sm"),

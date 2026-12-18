@@ -14,6 +14,8 @@
 /* The warning about a journal that became public is most often empty: it then takes no gap. */
 #exposed:empty { display: none; }
 .colette-calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.colette-calendar.months { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.colette-calendar.months button { aspect-ratio: auto; padding: .6rem 0; }
 .colette-calendar .weekday { text-align: center; font-size: .7rem; color: var(--bs-secondary-color); }
 .colette-calendar button {
   position: relative; aspect-ratio: 1; border: 1px solid transparent; border-radius: 6px;
